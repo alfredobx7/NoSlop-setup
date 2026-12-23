@@ -1,0 +1,46 @@
+name: Bug report
+description: Report a problem with setup, hooks, checks or the dashboard.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        [Search existing issues](https://github.com/alfredobx7/NoSlop-setup/issues) before submitting. This report is public. For a suspected vulnerability, use the [Security page](https://github.com/alfredobx7/NoSlop-setup/security).
+  - type: dropdown
+    id: project
+    attributes:
+      label: Where did the problem occur?
+      options:
+        - A new or empty project
+        - An existing project
+        - The NoSlop-setup repository
+        - Other or unsure
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Operating system and tools
+      description: Include your OS, Node.js version (node --version) and the agent or shell you used. Include the NoSlop version or commit if known.
+      placeholder: Windows 11, Node.js 22.14.0, PowerShell
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce this?
+      description: List the steps or commands in order. Use a sample project and remove private paths.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened instead?
+      description: Include only the relevant error message. Remove tokens, personal information and private project data.
+    validations:
+      required: true
