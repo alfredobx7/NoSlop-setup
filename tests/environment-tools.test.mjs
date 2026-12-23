@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import { chmodSync, existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { chmodSync, existsSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { delimiter, dirname, join } from 'node:path';
 import { test } from 'node:test';
 import {
   createWithFiles,
@@ -104,13 +105,22 @@ test('the version of a program is never asked from the project folder', async (t
   );
 });
 
+function pathWithout(t, names) {
+  const folders = process.env.PATH.split(delimiter);
+  const placeOf = (folder, name) => ['', '.exe', '.cmd'].map((end) => join(folder, `${name}${end}`)).find(existsSync);
+  const without = folders.filter((folder) => !names.some((name) => placeOf(folder, name)));
+  if (process.platform !== 'win32') {
+    const onlyGit = mkdtempSync(join(tmpdir(), 'noslop-git-'));
+    t.after(() => rmSync(onlyGit, { recursive: true, force: true }));
+    symlinkSync(folders.map((folder) => placeOf(folder, 'git')).find(Boolean), join(onlyGit, 'git'));
+    without.unshift(onlyGit);
+  }
+  return [...without, dirname(process.execPath)].join(delimiter);
+}
+
 test('a program that is missing is a problem only when the checks need it', async (t) => {
   const project = createWithFiles(t, { '.nvmrc': '22\n', 'checks/settings.json': minimalSettings() });
-  const { dirname, delimiter } = await import('node:path');
-  const paths = process.env.PATH.split(delimiter);
-  const has = (folder, name) => ['', '.exe', '.cmd'].some((ending) => existsSync(join(folder, `${name}${ending}`)));
-  const without = paths.filter((folder) => !['gitleaks', 'gh'].some((name) => has(folder, name)));
-  useVariables(t, { PATH: [...without, dirname(process.execPath)].join(delimiter) });
+  useVariables(t, { PATH: pathWithout(t, ['gitleaks', 'gh']) });
   const { find } = await openEnvironment(t, project);
   assert.equal(find('Programs', 'gitleaks').state, 'failed');
   assert.match(find('Programs', 'gitleaks').summary, /Not installed on this computer, but the checks need it/);
