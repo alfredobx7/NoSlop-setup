@@ -8,6 +8,7 @@ import { SECRETS } from '../secrets.mjs';
 import { SettingsError } from '../settings.mjs';
 import { settingsFor } from '../settings-for.mjs';
 import { compose } from './compose.mjs';
+import { fileWithNewDesign } from './design-changes.mjs';
 import { problemsIn, problemsInText } from './description.mjs';
 import { canUseGh, linkFor, openWithGh, projectOn } from './github.mjs';
 import { readRow, saveImages } from './images.mjs';
@@ -63,12 +64,10 @@ function checkScreenshots(repository, settings, base, { rows, reason }) {
   if (rows.length > 0 && reason) {
     stop('Use --screenshot or --no-screenshot, not both.');
   }
-  const visible = repository
-    .changesSince(base, { includeUncommitted: false })
-    .filter(({ file, status }) => status !== 'D' && settings.isVisible(file));
-  if (settings.screenshots && visible.length > 0 && rows.length === 0 && !reason) {
+  const changed = settings.screenshots && base ? fileWithNewDesign(repository, settings, base, 'HEAD') : null;
+  if (changed && rows.length === 0 && !reason) {
     stop(
-      `This change can be seen (${visible[0].file}), so it needs images. Take them with node checks/screenshot.mjs, look at them, and add --screenshot "<what to look at> | <before.png or new> | <after.png>". If it is impossible or nothing looks different, use --no-screenshot "<why, with the exact error>".`,
+      `This change looks different on the screen (${changed}), so it needs images. Take them with node checks/screenshot.mjs, look at them, and add --screenshot "<what to look at> | <before.png or new> | <after.png>". If it is impossible or nothing looks different, use --no-screenshot "<why, with the exact error>".`,
     );
   }
 }

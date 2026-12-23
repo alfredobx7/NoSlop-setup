@@ -4,8 +4,7 @@ const CONTINUED_LINE = /[\\`]\r?\n/g;
 const PART =
   /(?<comment>(?<![^\s;|&])#(?=\s)[^\n]*)|(?<separator>&&|\|\||[;|&\n(){}]|\$\()|(?<space>[^\S\n]+)|"(?<path>[A-Za-z]:\\[^"\n]*)"|"(?<double>(?:\\"|`"|[^"])*)"|'(?<single>[^']*)'|(?<plain>\$(?!\()|[^\s;|&(){}"'$]+|["'])/g;
 
-const withoutTexts = (text) =>
-  text.replace(HEREDOC, '$3').replace(HERE_STRING, "''").replace(CONTINUED_LINE, ' ');
+const withoutTexts = (text) => text.replace(HEREDOC, '$3').replace(HERE_STRING, "''").replace(CONTINUED_LINE, ' ');
 
 export function commandsIn(text) {
   const commands = [[]];

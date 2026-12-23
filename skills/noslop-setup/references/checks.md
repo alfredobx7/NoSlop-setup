@@ -24,7 +24,7 @@ The checks run the tools that the user chose in [choices.md](choices.md), the bu
    - Add `--own-hooks <folder>` when the project keeps git hooks in a folder.
    - Add `--list` to see what would happen without writing anything.
 2. Run the commands it prints: install the packages, turn on the git hooks, and try a screenshot. Skip the screenshot when the user said no to screenshots.
-3. If the user wants screenshots, the screenshot works and the project has pages, set `"screenshots": true` in `checks/settings.json`. If it fails, leave it off and tell the user the reason.
+3. If the user wants screenshots, the screenshot works and the project has pages, set `"screenshots": true` in `checks/settings.json`. If it fails, leave it off and tell the user the reason. Images are then needed only when the design changes, such as a dashboard that looks different. New logic in the same file needs none. An image can also prove a result, when it shows something that the tests cannot.
 4. [Keep our folders out of the user's tools](choices.md#keep-our-folders-out-of-the-users-tools): the test runner, and every lint tool or formatter that is not ours.
 5. Adjust what the project needs:
    - `types` in `tsconfig.json`, such as `["node"]`, only when that package is installed.
