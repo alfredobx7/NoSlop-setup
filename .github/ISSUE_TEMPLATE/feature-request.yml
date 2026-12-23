@@ -1,0 +1,27 @@
+name: Feature request
+description: Suggest a change to the way NoSlop works.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        [Search existing requests](https://github.com/alfredobx7/NoSlop-setup/issues) first. If you find a match, add your example there. Keep private project data out of public issues.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe the task and where the current workflow gets in the way.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What would you like to happen?
+      description: Give a concrete example of what you would do and what NoSlop would show or change.
+      placeholder: When I open a failed check, I want to see the first failing file so I can jump straight to it.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What have you tried so far?
+      description: Share a workaround or another approach if you have one.
