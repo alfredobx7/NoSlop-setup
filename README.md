@@ -2,29 +2,106 @@
 
 # NoSlop-setup
 
-A skill for coding agents that makes a project ready for AI-written code. It sets up lint, formatting, types, tests, hooks and a dashboard.
+NoSlop helps you choose which checks a coding agent must pass before it commits or pushes code. It works in new and existing projects and keeps the tools you already use.
 
-It works in an empty folder and in a project that already has code. Tools that already work are kept.
+## From code to merge
 
-## Nothing happens without your yes
+This example shows the recommended workflow with independent review and GitHub checks enabled. You choose which steps to enforce.
 
-- Downloading or copying the skill turns nothing on.
-- The skill first shows one list of what it recommends, with every hook, what it does and the risk without it.
-- One yes installs the list. You can leave out any part, and the skill goes on without it.
-- To take away a hook later, say so in the chat.
+![The agent writes a failing test, implements the change and requests a review. Local checks run before commit and push. GitHub checks the pull request before you merge. Failed checks send the change back for a fix.](assets/workflow.png)
 
-## Use it
+**Before a commit**, the agent runs the relevant tests. With review enabled, a second agent reviews the staged files. Git runs fast checks for lint errors, formatting problems and exposed secrets. Changing the staged files requires another review.
 
-Copy the folder `skills/noslop-setup` to your project:
+**Before a push**, NoSlop runs the full suite on a clean, temporary copy of the commit on your computer. For behavior changes, it also runs the changed test files against the old code to check that they catch the difference.
 
-| Agent       | Copy it to                    | Then write      |
+A successful run saves a **green receipt** for the exact file contents. The push hook verifies that receipt and scans the commit history for secrets. Change the code and you need a new green check.
+
+**On GitHub**, Actions can run the checks again on the pull request. Make those checks required in your branch rules to block merges when they fail. You decide when to merge.
+
+## Get started
+
+1. Install Git and Node.js 22 or newer.
+2. Copy [`skills/noslop-setup`](skills/noslop-setup) into your project at the path below.
+3. Open your agent in the project folder and enter the command.
+
+| Agent       | Destination                   | Command         |
 | ----------- | ----------------------------- | --------------- |
 | Claude Code | `.claude/skills/noslop-setup` | `/noslop-setup` |
 | Codex       | `.agents/skills/noslop-setup` | `$noslop-setup` |
 
-You need git and Node.js 22 or newer. The skill lists everything else that is missing, and installs it after your yes.
+The agent asks what you're building, checks what's already installed and recommends tools and hooks. Review the list and leave out anything you don't want. Installation starts after your approval. NoSlop then introduces deliberate errors in a temporary copy to verify that the tools catch them.
 
-Codex asks you to trust hooks before they run. Open `/hooks` in Codex after the setup.
+**Codex users** should open `/hooks`, review and trust the project hooks, then start a new session.
+
+## Choose your hooks
+
+Hooks run automatically when Git or your agent performs an action.
+
+| Git hook       | What it does                                                             |
+| -------------- | ------------------------------------------------------------------------ |
+| `protect-main` | Blocks direct commits and pushes to the main branch.                     |
+| `check-commit` | Runs fast checks before each commit.                                     |
+| `check-push`   | Blocks new code without a green receipt.                                 |
+| `review`       | Requires a review record for the staged changes before an agent commits. |
+| `ai-names`     | Checks branch names, commit messages and authors for AI attribution.     |
+
+| Agent hook      | What it does                                                                                           |
+| --------------- | ------------------------------------------------------------------------------------------------------ |
+| `dashboard`     | Starts the local dashboard when a session begins.                                                      |
+| `tests-first`   | Requires a test change before implementation unless behavior stays the same and the agent records why. |
+| `no-bypass`     | Blocks commands that try to skip Git hooks.                                                            |
+| `finish-green`  | Checks for unverified new commits when the agent finishes.                                             |
+| `pull-requests` | Requires the project's pull request command and blocks agent merges.                                   |
+| `pstack`        | Requires the agent to read the poteto-mode workflow when installed.                                    |
+
+## Explore the dashboard
+
+Use the check history to follow a run, inspect a failure or compare branches. Each run shows the files, tests and decisions behind the result.
+
+Open **Environment** to see how your project is configured. For example, if a check runs for one developer but not another, compare the active hooks and installed versions.
+
+| Section                     | What you can inspect                                                                                                                                                                                                                                  |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Hooks                       | The hooks Git actually runs, including Husky, and whether each of the 11 NoSlop hooks is on, off or broken. Inspect agent hooks for Claude Code, Codex, Cursor and Gemini CLI, including the event, command, timeout and source file where available. |
+| Code checks                 | Linters, formatters, type checkers, test runners, custom rules and their configuration files, including `checks/settings.json`.                                                                                                                       |
+| Dependencies                | Requested and installed versions across tracked `package.json` files, Python requirements and virtual environments, the lockfile and package manager.                                                                                                 |
+| Programs and versions       | Git, Node.js, the package manager, Gitleaks, GitHub CLI, Claude Code and Codex. Python projects also show Python and uv.                                                                                                                              |
+| Security, agents and GitHub | Secret scanners, Dependabot, Renovate, GitHub Actions and other CI workflows, agent instructions and skills. For `.env` files, the dashboard shows only filenames and whether Git ignores them.                                                       |
+
+<details>
+<summary>Which tools and files does Environment check?</summary>
+
+- **Agent hooks** include project and user settings for Claude Code and Codex, Claude Code's local settings and enabled plugins, `.cursor/hooks.json` and `.gemini/settings.json`.
+- **Linting** covers Biome, ESLint, Oxlint, Stylelint, HTMLHint, Ruff, Flake8 and Pylint. Custom rules can flag comments or timers.
+- **Formatting** covers Biome, Prettier, dprint, Black and Ruff.
+- **Type checking** covers TypeScript, Pyright and mypy.
+- **Tests** include Vitest, Jest, Playwright, Cypress, Mocha, Node's test runner, pytest and unittest.
+- **Python dependencies** come from `pyproject.toml`, `requirements*.txt` and the virtual environment.
+- **Secret scanners** include Gitleaks, detect-secrets and TruffleHog.
+- **Agent instructions** include `AGENTS.md`, `CLAUDE.md` and `GEMINI.md`.
+
+</details>
+
+## Useful commands
+
+Run these from the project folder after setup.
+
+| Command                               | Purpose                                              |
+| ------------------------------------- | ---------------------------------------------------- |
+| `node checks/dashboard.mjs --address` | Find the running dashboard.                          |
+| `node checks/dashboard.mjs`           | Start the dashboard manually.                        |
+| `node checks/check.mjs --fast`        | Check your working files before committing.          |
+| `node checks/format.mjs`              | Format the code.                                     |
+| `node checks/review.mjs`              | Check review status for the staged files.            |
+| `node checks/check.mjs`               | Run the full checks on the latest commit.            |
+| `node checks/pr.mjs`                  | Push the branch and open or update its pull request. |
+
+## Tips
+
+- Keep changes small so reviewers can follow them and failures are easier to trace.
+- After cloning a project, install its dependencies and run `node checks/hooks/turn-on.mjs` to activate Git hooks on that computer.
+- Ask your agent to change a hook in plain language. For example, “Turn off automatic dashboard startup.”
+- If several people can push to the repository, protect the main branch on GitHub as well.
 
 ## Work on this repository
 
