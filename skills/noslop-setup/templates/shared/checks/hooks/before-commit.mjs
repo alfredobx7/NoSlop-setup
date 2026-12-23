@@ -3,6 +3,7 @@ import { checkAndLog } from '../check-and-log.mjs';
 import { hideSecretsInText } from '../hide-in-text.mjs';
 import { SECRETS } from '../secrets.mjs';
 import { settingsFor } from '../settings-for.mjs';
+import { aiMentionsIn } from './ai-mentions.mjs';
 import { aiLinesIn, isAi } from './ai-names.mjs';
 import { isChosen } from './chosen.mjs';
 import { checkOwnHooks } from './own-hooks.mjs';
@@ -57,6 +58,12 @@ export async function checkMessage(repository, file) {
   if (aiLines.length > 0) {
     throw new Stop(
       `The commit message names an AI tool as author. Remove these lines and commit again:\n${aiLines.map((line) => `  ${line.trim()}`).join('\n')}`,
+    );
+  }
+  const mentions = stopsAiNames ? aiMentionsIn(message) : [];
+  if (mentions.length > 0) {
+    throw new Stop(
+      `The commit message names an AI tool: ${mentions.join(', ')}. Write "the agent", or give a file name in backticks.`,
     );
   }
   if (isChosen(repository, 'check-commit') && settingsFor(repository, 'fast').tools.includes(SECRETS)) {

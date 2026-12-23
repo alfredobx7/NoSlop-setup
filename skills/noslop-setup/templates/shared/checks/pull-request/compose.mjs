@@ -29,21 +29,28 @@ const image = (name, commit) =>
     ? `![${name.split('-').at(-1).replace('.png', '')}](../blob/${commit}/${encodeURIComponent(name)}?raw=true)`
     : 'New screen';
 
-function screenshotLines({ commit, rows, reason }) {
+const videoLine = ({ caption, name }, commit) =>
+  `- ${cell(caption)}: [watch the video](../blob/${commit}/${encodeURIComponent(name)})`;
+
+function screenshotLines({ commit, rows, videos, reason }) {
   if (reason) {
     return ['', '## Before and after', '', `No screenshot: ${plain(reason)}`];
   }
-  return rows.length === 0
+  const table = [
+    '',
+    '| What to look at | Before | After |',
+    '|---|---|---|',
+    ...rows.map(
+      ({ caption, before, after }) => `| ${cell(caption)} | ${image(before, commit)} | ${image(after, commit)} |`,
+    ),
+  ];
+  return rows.length + videos.length === 0
     ? []
     : [
         '',
         '## Before and after',
-        '',
-        '| What to look at | Before | After |',
-        '|---|---|---|',
-        ...rows.map(
-          ({ caption, before, after }) => `| ${cell(caption)} | ${image(before, commit)} | ${image(after, commit)} |`,
-        ),
+        ...(rows.length > 0 ? table : []),
+        ...(videos.length > 0 ? ['', ...videos.map((video) => videoLine(video, commit))] : []),
       ];
 }
 

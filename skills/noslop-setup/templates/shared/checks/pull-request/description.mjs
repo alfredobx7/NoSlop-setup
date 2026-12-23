@@ -1,10 +1,13 @@
+import { aiMentionsIn } from '../hooks/ai-mentions.mjs';
 import { aiLinesIn } from '../hooks/ai-names.mjs';
 import { ENGLISH } from '../settings.mjs';
 import { otherLanguageIn } from './language.mjs';
 
 const MOST_WORDS = 200;
 const NEEDED = ["What's new", 'Why'];
-const FILLED_IN = ['Tests run', 'Before and after'];
+const TESTS = 'Tests run';
+const SCREENS = 'Before and after';
+const FILLED_IN = [TESTS, SCREENS];
 const HTML =
   /(?<!\w)<\/?(a|b|br|code|details|div|em|h[1-6]|hr|i|img|kbd|li|ol|p|picture|pre|span|strong|sub|summary|sup|table|td|th|tr|ul|video)(\s+[a-z-]+=[^>]*|\s*\/?)>/i;
 const PLACEHOLDER =
@@ -24,15 +27,29 @@ function sectionsOf(body) {
     });
 }
 
-export function problemsInText(text) {
+const problemsWithAiNames = (text) => [
+  ...aiLinesIn(text).map((line) => `An AI tool is named as author: ${line.trim()}. Take the line away.`),
+  ...aiMentionsIn(text).map(
+    (name) => `The text names an AI tool: ${name}. Write "the agent", or give a file name in backticks.`,
+  ),
+];
+
+export function problemsInText(text, { hooks }) {
   const prose = withoutCode(text);
   return [
     ...(HTML.test(prose) ? [`The text has HTML in it: ${HTML.exec(prose)[0]}. Write plain Markdown.`] : []),
     ...(PLACEHOLDER.test(prose)
       ? [`The text has a placeholder in it: ${PLACEHOLDER.exec(prose)[0]}. Write the real content or take it away.`]
       : []),
-    ...aiLinesIn(text).map((line) => `An AI tool is named as author: ${line.trim()}. Take the line away.`),
+    ...(hooks.includes('ai-names') ? problemsWithAiNames(text) : []),
   ];
+}
+
+function problemsInLength(text) {
+  const words = text.split(/\s+/).filter(Boolean).length;
+  return words > MOST_WORDS
+    ? [`The text has ${words} words, and the limit is ${MOST_WORDS}. Keep only what the reader needs.`]
+    : [];
 }
 
 function problemsInLanguage({ title, body }, { pullRequestLanguage }) {
@@ -44,21 +61,39 @@ function problemsInLanguage({ title, body }, { pullRequestLanguage }) {
     : [];
 }
 
-export function problemsIn({ title, body, isPart }, settings) {
+const missingIn = (find, names) =>
+  names
+    .filter((name) => !find(name)?.text)
+    .map((name) => `"## ${name}" is missing or empty. Write it in short, plain words.`);
+
+const finderIn = (body) => {
   const sections = sectionsOf(body);
-  const find = (name) => sections.find(({ heading }) => sameHeading(heading, name));
-  const words = body.split(/\s+/).filter(Boolean).length;
+  return (name) => sections.find(({ heading }) => sameHeading(heading, name));
+};
+
+export function problemsInPublished({ title, body }, settings, { isNewDesign }) {
+  const text = body.replaceAll('\r\n', '\n');
+  const find = finderIn(text);
+  const written = sectionsOf(text).filter(({ heading }) => !FILLED_IN.some((name) => sameHeading(heading, name)));
+  const beforeSections = text.split(/^## /m)[0];
+  const texts = [beforeSections, ...written.map((section) => section.text)];
+  return [
+    ...missingIn(find, [...NEEDED, TESTS, ...(isNewDesign ? [SCREENS] : [])]),
+    ...problemsInLength(texts.join('\n')),
+    ...[...new Set(texts.flatMap((part) => problemsInLanguage({ title, body: part }, settings)))],
+    ...problemsInText(`${title}\n${text}`, settings),
+  ];
+}
+
+export function problemsIn({ title, body, isPart }, settings) {
+  const find = finderIn(body);
   return [
     ...(title.trim() === '' ? ['The title is empty.'] : []),
-    ...NEEDED.filter((name) => !find(name)?.text).map(
-      (name) => `"## ${name}" is missing or empty. Write it in short, plain words.`,
-    ),
+    ...missingIn(find, NEEDED),
     ...problemsInLanguage({ title, body }, settings),
     ...FILLED_IN.filter(find).map((name) => `Take away "## ${name}". This command fills it in from the real results.`),
-    ...(words > MOST_WORDS
-      ? [`The text has ${words} words, and the limit is ${MOST_WORDS}. Keep only what the reader needs.`]
-      : []),
-    ...problemsInText(`${title}\n${body}`),
+    ...problemsInLength(body),
+    ...problemsInText(`${title}\n${body}`, settings),
     ...(isPart && !PART.test(title)
       ? [
           'This branch builds on another branch, so the title must say which part it is: [feature 2/3] What this part does',

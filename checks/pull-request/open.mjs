@@ -11,7 +11,7 @@ import { compose } from './compose.mjs';
 import { fileWithNewDesign } from './design-changes.mjs';
 import { problemsIn, problemsInText } from './description.mjs';
 import { canUseGh, linkFor, openWithGh, projectOn } from './github.mjs';
-import { readRow, saveImages } from './images.mjs';
+import { readRow, readVideo, saveImages } from './images.mjs';
 import { readLastTime, saveForNextTime } from './last-time.mjs';
 import { pushSafely } from './push.mjs';
 import { findTarget } from './target.mjs';
@@ -38,7 +38,7 @@ function readText(repository, base, file, last) {
 }
 
 function checkTexts(text, extras, settings) {
-  const problems = [...problemsIn(text, settings), ...extras.flatMap(problemsInText)];
+  const problems = [...problemsIn(text, settings), ...extras.flatMap((extra) => problemsInText(extra, settings))];
   if (problems.length > 0) {
     stop(
       `The description is not ready:\n${problems.map((problem) => `  - ${problem}`).join('\n')}\nChange the text in a file, with the title on the first line, and run this again with --text <file>.`,
@@ -60,14 +60,14 @@ async function checkSecrets(repository, settings, texts) {
   }
 }
 
-function checkScreenshots(repository, settings, base, { rows, reason }) {
-  if (rows.length > 0 && reason) {
-    stop('Use --screenshot or --no-screenshot, not both.');
+function checkScreenshots(repository, settings, base, { rows, videos, reason }) {
+  if (rows.length + videos.length > 0 && reason) {
+    stop('Use --screenshot or --video, or --no-screenshot, not both.');
   }
   const changed = settings.screenshots && base ? fileWithNewDesign(repository, settings, base, 'HEAD') : null;
-  if (changed && rows.length === 0 && !reason) {
+  if (changed && rows.length + videos.length === 0 && !reason) {
     stop(
-      `This change looks different on the screen (${changed}), so it needs images. Take them with node checks/screenshot.mjs, look at them, and add --screenshot "<what to look at> | <before.png or new> | <after.png>". If it is impossible or nothing looks different, use --no-screenshot "<why, with the exact error>".`,
+      `This change looks different on the screen (${changed}), so it needs images or a video. Take images with node checks/screenshot.mjs, look at them, and add --screenshot "<what to look at> | <before.png or new> | <after.png>". For movement, record a short video and add --video "<what to look at> | <file.mp4>". If it is impossible, or nothing looks different, use --no-screenshot "<why, with the exact error>".`,
     );
   }
 }
@@ -84,7 +84,7 @@ function checkThatItIsReady(repository) {
 }
 
 export async function openPullRequest(repository, options) {
-  const { text: file, screenshot = [], 'no-screenshot': reason } = options;
+  const { text: file, screenshot = [], video = [], 'no-screenshot': reason } = options;
   const branch = checkThatItIsReady(repository);
   const settings = settingsFor(repository, 'full');
   const project = projectOn(repository) ?? stop('The remote "origin" is not a GitHub project.');
@@ -93,22 +93,28 @@ export async function openPullRequest(repository, options) {
   const { base } = repository.findBase(`origin/${target}`, 'HEAD', { includeUncommitted: false });
   const text = { ...readText(repository, base, file, last), isPart };
   const rows = screenshot.map(readRow);
+  const videos = video.map(readVideo);
   const receipt = readReceipt(repository, repository.treeOf('HEAD'));
   const extras = [
     reason ?? '',
-    ...rows.map(({ caption }) => caption),
+    ...[...rows, ...videos].map(({ caption }) => caption),
     ...receipt.lookAt.map((item) => item.replace(/^.*Reason given: /, '')),
   ];
   checkTexts(text, extras, settings);
   await checkSecrets(repository, settings, [text.title, text.body, ...extras]);
-  checkScreenshots(repository, settings, base, { rows, reason });
-  const images = rows.length > 0 ? saveImages(repository, branch, rows) : null;
+  checkScreenshots(repository, settings, base, { rows, videos, reason });
+  const images = rows.length + videos.length > 0 ? saveImages(repository, branch, rows, videos) : null;
   await pushSafely(repository, [
     { commit: repository.commitOf('HEAD'), ref: `refs/heads/${branch}` },
     ...(images ? [images] : []),
   ]);
   saveForNextTime(repository, { target, ...text });
-  const body = compose(text.body, receipt, { commit: images?.commit, rows: images?.rows ?? [], reason });
+  const body = compose(text.body, receipt, {
+    commit: images?.commit,
+    rows: images?.rows ?? [],
+    videos: images?.videos ?? [],
+    reason,
+  });
   const bodyFile = join(
     repository.mainFolder,
     '.checks',

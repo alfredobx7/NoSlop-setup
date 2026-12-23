@@ -1,0 +1,37 @@
+name: Pull request text
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pull-request-text-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  text:
+    name: Title, text and commits
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Get the code with actions/checkout 7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Get Node.js with actions/setup-node 7.2.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 22
+      - name: Read the title, the text, the branch and the commits
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          SCRIPT: checks/pr-text.mjs
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/base" "$BASE"
+          if [ -f "$RUNNER_TEMP/base/$SCRIPT" ]; then SCRIPT="$RUNNER_TEMP/base/$SCRIPT"; fi
+          node "$SCRIPT"
