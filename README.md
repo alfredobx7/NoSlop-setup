@@ -103,6 +103,10 @@ Run these from the project folder after setup.
 - Ask your agent to change a hook in plain language. For example, “Turn off automatic dashboard startup.”
 - If several people can push to the repository, protect the main branch on GitHub as well.
 
+## Contributing
+
+Want to report a bug, improve the docs or send a fix? Read the [contribution guide](CONTRIBUTING.md) to set up a fork, run the checks and open a pull request.
+
 ## Work on this repository
 
 ```bash
