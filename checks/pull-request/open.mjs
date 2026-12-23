@@ -37,8 +37,8 @@ function readText(repository, base, file, last) {
     : stop('There is no commit to open a pull request for.');
 }
 
-function checkTexts(text, extras) {
-  const problems = [...problemsIn(text), ...extras.flatMap(problemsInText)];
+function checkTexts(text, extras, settings) {
+  const problems = [...problemsIn(text, settings), ...extras.flatMap(problemsInText)];
   if (problems.length > 0) {
     stop(
       `The description is not ready:\n${problems.map((problem) => `  - ${problem}`).join('\n')}\nChange the text in a file, with the title on the first line, and run this again with --text <file>.`,
@@ -99,7 +99,7 @@ export async function openPullRequest(repository, options) {
     ...rows.map(({ caption }) => caption),
     ...receipt.lookAt.map((item) => item.replace(/^.*Reason given: /, '')),
   ];
-  checkTexts(text, extras);
+  checkTexts(text, extras, settings);
   await checkSecrets(repository, settings, [text.title, text.body, ...extras]);
   checkScreenshots(repository, settings, base, { rows, reason });
   const images = rows.length > 0 ? saveImages(repository, branch, rows) : null;

@@ -32,6 +32,10 @@ The checks run the tools that the user chose in [choices.md](choices.md), the bu
    - `alsoCopy` in `checks/settings.json` for files outside git that the tests need. Never name a file with real secrets.
    - Import boundaries, when the project has separate processes or layers (rule 6).
 
+## Pull requests
+
+`node checks/pr.mjs` pushes the branch and opens the pull request. The title and the text are in English. If the user wants another language, set `"pullRequestLanguage": "any"` in `checks/settings.json`.
+
 ## On GitHub
 
 Only for a project on GitHub. Ask the user: **Should GitHub check every pull request too?** Explain in plain words:

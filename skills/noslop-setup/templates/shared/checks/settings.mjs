@@ -4,6 +4,8 @@ export const SETTINGS_FILE = 'checks/settings.json';
 export const TOOL_NAMES = ['biome', 'ast-grep', 'typescript', 'pyright', 'ruff', 'gitleaks'];
 
 const FOLDER_INSIDE = /^(?!\.git(\/|$))(?!\.\.?(\/|$))[\w.-]+(\/(?!\.\.?(\/|$))[\w.-]+)*$/;
+export const ENGLISH = 'English';
+const ANY_LANGUAGE = 'any';
 const MINUTES_IN_A_DAY = 1440;
 
 const DEFAULTS = {
@@ -20,6 +22,7 @@ const DEFAULTS = {
   openLog: true,
   mostMinutes: 30,
   screenshots: false,
+  pullRequestLanguage: ENGLISH,
   visibleFiles: '\\.(css|scss|sass|less|html|jsx|tsx|vue|svelte|astro)$',
   mostCodeLines: 400,
   notCountedFiles: '(^|/)(tests?|__tests__|docs?|lint)/',
@@ -95,6 +98,9 @@ export function readSettings(text) {
     throw new SettingsError(
       `"mostCodeLines" in ${SETTINGS_FILE} is how many lines of code a pull request may change. It must be a whole number from 1.`,
     );
+  }
+  if (![ENGLISH, ANY_LANGUAGE].includes(settings.pullRequestLanguage)) {
+    throw new SettingsError(`"pullRequestLanguage" in ${SETTINGS_FILE} is "${ENGLISH}" or "${ANY_LANGUAGE}".`);
   }
   const matcher = (name) => {
     const pattern = new RegExp(settings[name]);
