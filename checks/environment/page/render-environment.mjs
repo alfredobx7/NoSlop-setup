@@ -1,10 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { release, type } from 'node:os';
+import { property } from '../../log-page/about-check/about-check.mjs';
 import { listBranches } from '../../log-page/branch-list.mjs';
-import { Html, html, plural } from '../../log-page/html.mjs';
-import { icon } from '../../log-page/icons.mjs';
-import { environmentLink, navigation, property } from '../../log-page/navigation.mjs';
-import { headOf, jump, SCRIPT } from '../../log-page/page.mjs';
+import { environmentLink, navigation } from '../../log-page/navigation/navigation.mjs';
+import { headOf } from '../../log-page/page.mjs';
+import { Html, html, plural } from '../../log-page/shared/html.mjs';
+import { icon } from '../../log-page/shared/icons.mjs';
+import { jump, SCRIPT, toolbar } from '../../log-page/toolbar/toolbar.mjs';
 import { countOf, PROBLEM, UNKNOWN } from '../rows.mjs';
 import { environmentSection, inShort, legend } from './rows.mjs';
 
@@ -57,7 +59,7 @@ ${headOf(`${TITLE}: ${environment.project}`, { style: STYLE })}
 <div class="page">
 ${navigation(listBranches(runs, local), null, '/runs/', environmentLink(true))}
 <main>
-<div class="top"><div class="jumps">${jumps}</div><div class="tools"><label><input id="only-stops" type="checkbox"> Only what needs attention</label><button id="open-all" type="button">Open all</button><input id="search" type="search" aria-label="Search" placeholder="Search this page"></div></div>
+${toolbar(jumps, { filter: 'Only what needs attention', search: 'Search this page' })}
 <div class="content environment">
 <h1>${TITLE}</h1>
 ${verdict(sections)}

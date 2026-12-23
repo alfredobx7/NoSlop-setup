@@ -15,7 +15,7 @@ import {
 import { environmentPage } from './environment/page/environment-page.mjs';
 import { Repository } from './git.mjs';
 import { localBranches } from './log-page/branch-list.mjs';
-import { ENVIRONMENT } from './log-page/navigation.mjs';
+import { ENVIRONMENT } from './log-page/navigation/navigation.mjs';
 import { openPage } from './log-page/open-page.mjs';
 import { renderEmptyPage, renderPage } from './log-page/page.mjs';
 import { Log } from './log.mjs';

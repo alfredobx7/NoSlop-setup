@@ -1,0 +1,14 @@
+.icon {
+  flex: none;
+  color: var(--soft);
+}
+.icon.passed {
+  color: var(--ok);
+}
+.icon.failed {
+  color: var(--bad);
+}
+.icon.warned,
+.icon.running {
+  color: var(--look);
+}

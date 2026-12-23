@@ -1,6 +1,6 @@
-import { Html, html } from '../../log-page/html.mjs';
-import { icon } from '../../log-page/icons.mjs';
-import { section } from '../../log-page/sections.mjs';
+import { Html, html } from '../../log-page/shared/html.mjs';
+import { icon } from '../../log-page/shared/icons.mjs';
+import { section } from '../../log-page/sections/sections.mjs';
 import { countOf, OFF, ON, PROBLEM, UNKNOWN } from '../rows.mjs';
 
 const LONGEST_SUMMARY = 220;

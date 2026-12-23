@@ -1,5 +1,5 @@
-import { Html, html, plural } from './html.mjs';
-import { icon } from './icons.mjs';
+import { Html, html, plural } from '../shared/html.mjs';
+import { icon } from '../shared/icons.mjs';
 
 const LONGEST_OUTPUT = 200_000;
 const STATES = {

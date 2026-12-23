@@ -1,7 +1,7 @@
 import { mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { readJson, writeWhileOthersRead, writeWhole } from './files.mjs';
-import { kindOf } from './log-page/html.mjs';
+import { kindOf } from './log-page/shared/html.mjs';
 import { renderPage } from './log-page/page.mjs';
 import { NOT_WRITABLE, whyNotWritable } from './places.mjs';
 
