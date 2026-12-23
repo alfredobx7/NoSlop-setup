@@ -9,3 +9,8 @@ function settingsInFolder(folder) {
 
 export const settingsFor = (repository, mode) =>
   readSettings(mode === 'full' ? repository.read('HEAD', SETTINGS_FILE) : settingsInFolder(repository.folder));
+
+export function settingsAt(repository, revision) {
+  const text = repository.read(revision, SETTINGS_FILE);
+  return text === null ? null : readSettings(text);
+}

@@ -45,6 +45,7 @@ export function checkFiles(isThere, tools) {
 const has = ({ project }, file) => existsSync(join(project, file));
 
 const GITHUB_CHECKS = '.github/workflows/pull-request.yml';
+const GITHUB_TEXT = '.github/workflows/pull-request-text.yml';
 
 const PYTHON_LOCKS = ['uv.lock', 'poetry.lock'];
 const NODE_LOCKS = ['package-lock.json', 'yarn.lock', 'bun.lock', 'bun.lockb'];
@@ -155,6 +156,7 @@ export function planFiles(options) {
               }),
             isWhole: true,
           },
+          { file: GITHUB_TEXT, change: () => readTemplate('github', GITHUB_TEXT), isWhole: true },
         ]
       : []),
     ...hookFiles(options, readTemplate, read),

@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const SCRIPTS = fileURLToPath(new URL('../skills/noslop-setup/scripts/', import.meta.url));
+const TEMPLATE_CHECKS = join(SCRIPTS, '../templates/shared/checks');
 const OUTSIDE_VARIABLES = [
   'GIT_DIR',
   'GIT_WORK_TREE',
@@ -42,6 +43,7 @@ export function createProject(test, files = {}) {
     return { status, output: `${stdout}${stderr}` };
   };
   const runScript = (name, ...args) => run(join(SCRIPTS, name), args);
+  const runCheck = (name, variables) => run(join(TEMPLATE_CHECKS, name), [], variables);
   const runInProject = (file, ...args) => run(join(folder, file), args);
   const runWith = (variables, file) => run(join(folder, file), [], variables);
   const runHook = (input) => {
@@ -70,6 +72,7 @@ export function createProject(test, files = {}) {
     write,
     commit,
     runScript,
+    runCheck,
     runInProject,
     runWith,
     runHook,

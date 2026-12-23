@@ -2,16 +2,16 @@ import { hideSecretsInText } from '../hide-in-text.mjs';
 import { SECRETS } from '../secrets.mjs';
 import { settingsFor } from '../settings-for.mjs';
 import { verify } from '../verify.mjs';
-import { aiLinesIn, isAi, isAiBranch } from './ai-names.mjs';
+import { namesAnAi } from './ai-mentions.mjs';
+import { isAiBranch } from './ai-names.mjs';
 import { isChosen } from './chosen.mjs';
+import { commitTexts } from './commit-texts.mjs';
 import { checkOwnHooks } from './own-hooks.mjs';
 import { isProtected } from './protected-branches.mjs';
 import { Stop } from './stop.mjs';
 
 const NOTHING = /^0+$/;
 const SCREENSHOTS = 'refs/noslop/screenshots/';
-const FIELD = '\x1f';
-const COMMIT = '\x1e';
 
 function readUpdates(input) {
   return input
@@ -43,25 +43,7 @@ function checkTarget(repository, { commit, target, old, branch }) {
   }
 }
 
-function newCommits(repository, commit) {
-  const format = `--format=%h${FIELD}%an${FIELD}%ae${FIELD}%cn${FIELD}%ce${FIELD}%B${COMMIT}`;
-  return repository
-    .git('log', '--no-show-signature', format, commit, '--not', '--remotes')
-    .split(COMMIT)
-    .map((text) => text.trim())
-    .filter(Boolean)
-    .map((text) => {
-      const [hash, author, authorEmail, committer, committerEmail, message] = text.split(FIELD);
-      return {
-        hash,
-        people: [
-          { name: author, email: authorEmail },
-          { name: committer, email: committerEmail },
-        ],
-        message,
-      };
-    });
-}
+const newCommits = (repository, commit) => commitTexts(repository, commit, '--not', '--remotes');
 
 const newFiles = (repository, commit) =>
   repository
@@ -75,12 +57,10 @@ const tagText = (repository, object) =>
     : [];
 
 async function checkTexts(repository, texts) {
-  const named = !isChosen(repository, 'ai-names')
-    ? []
-    : texts.filter(({ people, message }) => people.some(isAi) || aiLinesIn(message).length > 0);
+  const named = !isChosen(repository, 'ai-names') ? [] : texts.filter(namesAnAi);
   if (named.length > 0) {
     throw new Stop(
-      `An AI tool is named as author in: ${named.map(({ hash }) => hash).join(', ')}. Change those commits before the push. They are not published yet, so it is safe.`,
+      `An AI tool is named in the text or as author in: ${named.map(({ hash }) => hash).join(', ')}. Change those commits before the push. They are not published yet, so it is safe.`,
     );
   }
   if (
@@ -101,7 +81,7 @@ async function checkTexts(repository, texts) {
 }
 
 const hasOnlyImages = (repository, commits) =>
-  commits.every(({ hash }) => repository.filesIn(hash).every((file) => file.endsWith('.png')));
+  commits.every(({ hash }) => repository.filesIn(hash).every((file) => /\.(png|mp4|webm|mov|gif)$/.test(file)));
 
 async function checkUpdate(repository, update) {
   if (isChosen(repository, 'protect-main')) {

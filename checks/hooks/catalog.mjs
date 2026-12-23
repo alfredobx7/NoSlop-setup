@@ -19,7 +19,7 @@ export const HOOKS = {
   },
   'ai-names': {
     runsIn: GIT,
-    does: 'Stops commits, branches and pull requests that name an AI tool as author.',
+    does: 'Stops commits, branches and pull requests that name an AI tool.',
     risk: 'An AI tool can be shown as author in the history.',
   },
   dashboard: {
