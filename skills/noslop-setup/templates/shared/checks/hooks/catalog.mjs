@@ -9,7 +9,7 @@ export const HOOKS = {
   },
   'check-commit': {
     runsIn: GIT,
-    does: 'Runs lint, types and the search for secrets at every commit.',
+    does: 'Runs lint, formatting, types and the search for secrets at every commit.',
     risk: 'Errors and secrets can be saved in the history before anyone sees them.',
   },
   'check-push': {
@@ -22,6 +22,11 @@ export const HOOKS = {
     does: 'Stops commits, branches and pull requests that name an AI tool.',
     risk: 'An AI tool can be shown as author in the history.',
   },
+  review: {
+    runsIn: GIT,
+    does: 'Stops a commit from an agent until another agent has reviewed exactly that change. Your own commits go through.',
+    risk: 'The agent can commit mistakes that nobody else has looked for.',
+  },
   dashboard: {
     runsIn: AGENT,
     does: 'Starts the dashboard with every session, before any code is written.',
@@ -31,6 +36,11 @@ export const HOOKS = {
     runsIn: AGENT,
     does: 'Stops code edits until the agent has read poteto-mode from pstack. Does nothing when pstack is not installed.',
     risk: 'The agent can write code without knowing how you want to work.',
+  },
+  'tests-first': {
+    runsIn: AGENT,
+    does: 'Stops code edits on a branch until a test has been added or changed.',
+    risk: 'The agent can write the code first and then a test that only agrees with it.',
   },
   'no-bypass': {
     runsIn: AGENT,

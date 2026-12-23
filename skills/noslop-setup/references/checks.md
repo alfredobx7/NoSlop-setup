@@ -7,11 +7,11 @@ The checks run the tools that the user chose in [choices.md](choices.md), the bu
 1. Add the files, with the project's own commands:
 
    ```bash
-   node <this skill's folder>/scripts/add-checks.mjs --for web --tools biome,ast-grep,gitleaks --tests "node --test" --test-file "node --test"
+   node <this skill's folder>/scripts/add-checks.mjs --for web --tools biome,biome-format,ast-grep,gitleaks --tests "node --test" --test-file "node --test"
    ```
 
    - `--for` is `web` (JavaScript, CSS, HTML), `typescript`, `python`, or several with commas.
-   - `--tools` is what the user said yes to: `biome`, `typescript`, `ruff`, `pyright`, `ast-grep`, `gitleaks`, or `none`. Always write it out, because every tool is added without it.
+   - `--tools` is what the user said yes to: `biome`, `typescript`, `ruff`, `pyright`, `ast-grep`, `gitleaks`, `biome-format`, `ruff-format`, or `none`. Always write it out, because every tool is added without it.
    - `--test-file` must start without a shell. For Vitest: `"node node_modules/vitest/vitest.mjs run"`.
    - `--tests` can be any command, such as `"pnpm vitest run"`.
    - It stops until the step `consent` in `flow.mjs` is done. The hooks and the agents come from that yes, so they are not options here.
@@ -23,7 +23,7 @@ The checks run the tools that the user chose in [choices.md](choices.md), the bu
    - Add `--own-check "<name>=<command>"` for a tool that the project already has, or that the user chose instead of ours. It can be repeated.
    - Add `--own-hooks <folder>` when the project keeps git hooks in a folder.
    - Add `--list` to see what would happen without writing anything.
-2. Run the commands it prints: install the packages, turn on the git hooks, and try a screenshot. Skip the screenshot when the user said no to screenshots.
+2. Run the commands it prints: install the packages, turn on the git hooks, format the code, and try a screenshot. Skip the screenshot when the user said no to screenshots.
 3. If the user wants screenshots, the screenshot works and the project has pages, set `"screenshots": true` in `checks/settings.json`. If it fails, leave it off and tell the user the reason.
 4. [Keep our folders out of the user's tools](choices.md#keep-our-folders-out-of-the-users-tools): the test runner, and every lint tool or formatter that is not ours.
 5. Adjust what the project needs:

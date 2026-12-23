@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { GIT, HOOK_NAMES, hooksIn } from '../templates/shared/checks/hooks/catalog.mjs';
 import { KINDS } from './programs.mjs';
-import { chooseTools } from './chosen-tools.mjs';
+import { chooseTools, usesRuff } from './chosen-tools.mjs';
 import { AGENT_NAMES, dashboardNote } from './agent-hooks.mjs';
 import { readConsent, readConsentOr } from './consent.mjs';
 import { hasPrivateTools, needsOwnRuff, planFiles, settingsElsewhere, writeFiles } from './project-files.mjs';
@@ -20,7 +20,8 @@ It adds only the hooks and agents that the user said yes to in the step "consent
   --project <folder>      The default is the current folder.
   --base <branch>         What changes are compared with. The default is origin/main.
   --github                Also check every pull request on GitHub: at most 400 lines of code, lint and tests. Ask the user first.
-  --tools <names>         Only the tools the user said yes to: biome, typescript, ruff, pyright, ast-grep, gitleaks, or none.
+  --tools <names>         Only the tools the user said yes to: biome, typescript, ruff, pyright, ast-grep, gitleaks,
+                          biome-format, ruff-format, or none.
                           Without it, every tool for --for is added.
   --own-check <n>=<c>     A lint command the project already has: "Project lint=npm run lint". Can be repeated.
   --own-hooks <folder>    The project's own git hooks, such as .githooks. They run before ours.
@@ -88,12 +89,13 @@ function nextSteps(options) {
   return [
     ...(existsSync(resolve(project, 'package.json')) ? [installCommand(project)] : []),
     ...(hasPrivateTools(options) ? ['node checks/install-tools.mjs'] : []),
-    ...(tools.includes('ruff') && !needsOwnRuff(options)
+    ...(usesRuff(tools) && !needsOwnRuff(options)
       ? [
           `${existsSync(resolve(project, 'poetry.lock')) ? 'poetry add --group dev' : 'uv add --dev'} ruff==${versions.python.ruff}`,
         ]
       : []),
     ...(hooksIn(options.hooks, GIT).length > 0 ? ['node checks/hooks/turn-on.mjs'] : []),
+    ...(tools.some((name) => name.endsWith('-format')) ? ['node checks/format.mjs'] : []),
     'node checks/screenshot.mjs --test',
   ]
     .map((command) => `  ${command}`)

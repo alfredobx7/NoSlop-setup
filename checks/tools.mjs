@@ -1,20 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
+import { FORMAT_TOOLS } from './format-tools.mjs';
 import { run } from './process.mjs';
-import { packageFolder, privateToolsIfAny } from './tool-places.mjs';
+import { nodeTool, packageFolder, pythonTool, SUFFIX } from './tool-places.mjs';
 import { checkArguments, readFindings } from './typescript.mjs';
-
-const SUFFIX = process.platform === 'win32' ? '.exe' : '';
-const SCRIPTS = process.platform === 'win32' ? 'Scripts' : 'bin';
-
-function pythonTool(project, name) {
-  const places = [join('.tools', name, 'bin'), join('.venv', SCRIPTS), join('venv', SCRIPTS)];
-  return (
-    [...places.map((place) => join(project, place)), ...privateToolsIfAny().map((folder) => join(folder, name, 'bin'))]
-      .map((place) => join(place, name + SUFFIX))
-      .find(existsSync) ?? name
-  );
-}
 
 function parseJson(text) {
   const start = text.search(/[[{]/);
@@ -24,12 +13,8 @@ function parseJson(text) {
   return JSON.parse(text.slice(start));
 }
 
-const nodeTool = (project, name, script, ...args) => [
-  process.execPath,
-  [join(packageFolder(project, name), ...script), ...args],
-];
-
 const TOOLS = {
+  ...FORMAT_TOOLS,
   biome: {
     title: 'Biome',
     command: (project) =>

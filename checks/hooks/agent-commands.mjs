@@ -103,6 +103,12 @@ export function goesAroundHooks(command) {
   return commandsIn(command).some(isBypass);
 }
 
+export const savesReview = (command) =>
+  commandsIn(command).some(
+    (words) =>
+      words.some((word) => /^--approve(=|$)/.test(word)) && words.some((word) => /(^|[\\/])review\.mjs$/.test(word)),
+  );
+
 export const pullRequestAction = (command) => PULL_REQUEST.exec(command)?.[1] ?? null;
 
 const PATCHED_FILE = /^\*\*\* (?:(?:Add|Update|Delete) File|Move to): (.+)$/gm;

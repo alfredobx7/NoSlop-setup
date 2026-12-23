@@ -14,6 +14,8 @@ const OUTSIDE_VARIABLES = [
   'NODE_TEST_CONTEXT',
   'CLAUDE_CODE_SESSION_ID',
   'CODEX_THREAD_ID',
+  'CLAUDECODE',
+  'CI',
 ];
 
 function cleanVariables() {
@@ -24,7 +26,9 @@ export function createProject(test, files = {}) {
   const folder = mkdtempSync(join(tmpdir(), 'noslop-test-'));
   test.after(() => rmSync(folder, { recursive: true, force: true }));
   const env = cleanVariables();
-  const git = (...args) => execFileSync('git', args, { cwd: folder, encoding: 'utf8', env, stdio: 'pipe' }).trim();
+  const gitWith = (variables, ...args) =>
+    execFileSync('git', args, { cwd: folder, encoding: 'utf8', env: { ...env, ...variables }, stdio: 'pipe' }).trim();
+  const git = (...args) => gitWith({}, ...args);
   const write = (file, text) => {
     mkdirSync(dirname(join(folder, file)), { recursive: true });
     writeFileSync(join(folder, file), text);
@@ -68,6 +72,7 @@ export function createProject(test, files = {}) {
   return {
     folder,
     git,
+    gitWith,
     read,
     write,
     commit,

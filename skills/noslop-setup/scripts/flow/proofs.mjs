@@ -1,17 +1,16 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { hasReceipt } from '../../templates/shared/checks/receipt.mjs';
 import { readSettings, SETTINGS_FILE } from '../../templates/shared/checks/settings.mjs';
 import { AGENT, GIT, hooksIn } from '../../templates/shared/checks/hooks/catalog.mjs';
+import { areGitHooksOn } from '../../templates/shared/checks/hooks/git-hooks-on.mjs';
 import { hookFiles } from '../agent-hooks.mjs';
 import { checkFiles, readTemplate } from '../project-files.mjs';
 import { isMainBranch, proveMainIsProtected } from './protected-main.mjs';
 import { chosenHooks, stepsFor } from './steps.mjs';
 import { tryEveryTool } from './trial.mjs';
 
-const HOOK_FILE = 'pre-push';
-const OURS = /NoSlop|git-hook\.mjs/;
 const MOST_SHOWN = 5;
 
 const readIn = (repository, file) => {
@@ -56,9 +55,7 @@ function proveGitHooks(repository, setup) {
   if (chosenHooks(setup).includes('protect-main')) {
     return proveMainIsProtected(repository, setup);
   }
-  const folder = repository.git('rev-parse', '--path-format=absolute', '--git-path', 'hooks');
-  const places = [join(folder, HOOK_FILE), join(dirname(folder), HOOK_FILE)];
-  return places.some((path) => existsSync(path) && OURS.test(readFileSync(path, 'utf8')))
+  return areGitHooksOn(repository)
     ? null
     : `The git hooks are not on: ${hooksIn(chosenHooks(setup), GIT).join(', ')}. Run node checks/hooks/turn-on.mjs.`;
 }

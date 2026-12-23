@@ -2,9 +2,11 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { Repository } from '../git.mjs';
 import { hasReceipt } from '../receipt.mjs';
-import { filesInPatch, goesAroundHooks, pullRequestAction, readsSkill } from './agent-commands.mjs';
+import { filesInPatch, goesAroundHooks, pullRequestAction, readsSkill, savesReview } from './agent-commands.mjs';
 import { isAgentHookOn } from './chosen.mjs';
+import { warningForGitHooks } from './git-hooks-on.mjs';
 import { adviceToRead, findSkill, isSkillFile, Session } from './pstack.mjs';
+import { needsTestFirst } from './tests-first.mjs';
 
 const TEXT_FILE = /\.(md|mdx|txt|rst)$/i;
 const FORGETS = ['compact', 'clear'];
@@ -31,13 +33,14 @@ function onStart({ project, session, input }) {
   }
   session.rememberStart(project, project.commitOf('HEAD'));
   const skill = isAgentHookOn(project, 'pstack') ? findSkill(project) : null;
-  return skill && !session.hasRead()
-    ? {
-        hookSpecificOutput: {
-          hookEventName: 'SessionStart',
-          additionalContext: `Before you change any code in this project: ${adviceToRead(skill)} Code edits are stopped until then.`,
-        },
-      }
+  const texts = [
+    skill && !session.hasRead()
+      ? `Before you change any code in this project: ${adviceToRead(skill)} Code edits are stopped until then.`
+      : null,
+    warningForGitHooks(project),
+  ].filter(Boolean);
+  return texts.length > 0
+    ? { hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: texts.join('\n') } }
     : null;
 }
 
@@ -48,11 +51,18 @@ function onPrompt({ session, input }) {
   return null;
 }
 
+const knowsItsAgents = () => Boolean(process.env.CLAUDE_PROJECT_DIR);
+
 function beforeCommand({ project, input }) {
   const command = input.tool_input?.command ?? '';
   if (goesAroundHooks(command) && isAgentHookOn(project, 'no-bypass')) {
     return deny(
       'This command goes around the git hooks, so it is stopped. Fix what the hook found and run git again without it. If a hook is wrong, ask the user.',
+    );
+  }
+  if (savesReview(command) && knowsItsAgents() && !input.agent_id && isAgentHookOn(project, 'review')) {
+    return deny(
+      'The agent that wrote the change cannot approve it. Start a separate agent with fresh context, and let it review and run this. node checks/review.mjs says what to give it.',
     );
   }
   const action = pullRequestAction(command);
@@ -95,6 +105,11 @@ function beforeFile({ project, session, input }, file) {
   if (mustRead && !session.hasRead(input.agent_id)) {
     return deny(
       `This edit is stopped, because pstack has not been read in this session. ${adviceToRead(skill)} Then make the edit again.`,
+    );
+  }
+  if (needsTestFirst(target, file)) {
+    return deny(
+      'This edit is stopped, because no test has changed on this branch. Write a test first that fails without the change, and then make the edit. If the behavior stays the same, give the reason with node checks/same-behavior.mjs "<reason>".',
     );
   }
   session.rememberStart(target, target.commitOf('HEAD'));

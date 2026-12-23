@@ -1,7 +1,16 @@
 import { HOOK_NAMES, HOOKS_WITHOUT_A_LIST } from './hooks/catalog.mjs';
 
 export const SETTINGS_FILE = 'checks/settings.json';
-export const TOOL_NAMES = ['biome', 'ast-grep', 'typescript', 'pyright', 'ruff', 'gitleaks'];
+export const TOOL_NAMES = [
+  'biome',
+  'ast-grep',
+  'typescript',
+  'pyright',
+  'ruff',
+  'gitleaks',
+  'biome-format',
+  'ruff-format',
+];
 
 const FOLDER_INSIDE = /^(?!\.git(\/|$))(?!\.\.?(\/|$))[\w.-]+(\/(?!\.\.?(\/|$))[\w.-]+)*$/;
 export const ENGLISH = 'English';
@@ -36,6 +45,14 @@ const ALWAYS_SETTINGS =
   /(^|\/)(\.gitignore|\.ignore|\.gitattributes|pytest\.ini|tox\.ini|setup\.cfg|conftest\.py|(vitest|jest|vite|playwright)\.config\.[^/]+)$|^checks\/(?!.*\.test\.mjs$)/;
 
 export class SettingsError extends Error {}
+
+function patternFrom(name, text) {
+  try {
+    return new RegExp(text);
+  } catch (error) {
+    throw new SettingsError(`"${name}" in ${SETTINGS_FILE} is not a valid pattern: ${error.message}`);
+  }
+}
 
 export function readSettings(text) {
   if (text === null) {
@@ -103,7 +120,7 @@ export function readSettings(text) {
     throw new SettingsError(`"pullRequestLanguage" in ${SETTINGS_FILE} is "${ENGLISH}" or "${ANY_LANGUAGE}".`);
   }
   const matcher = (name) => {
-    const pattern = new RegExp(settings[name]);
+    const pattern = patternFrom(name, settings[name]);
     return (file) => pattern.test(file) && !AGENT_FOLDERS.test(file);
   };
   const isTest = matcher('testFiles');
@@ -125,6 +142,6 @@ export function readSettings(text) {
     isSettings,
     countsAsCode,
     isVisible: (file) => isVisible(file) && !isTest(file),
-    isCode: (file) => isCode(file) && !isTest(file) && !isSettings(file) && !/\.d\.ts$/.test(file),
+    isCode: (file) => isCode(file) && !isTest(file) && !isSettings(file) && !/\.d\.[cm]?ts$/.test(file),
   };
 }

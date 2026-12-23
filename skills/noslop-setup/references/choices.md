@@ -9,7 +9,7 @@ What matters is that each area is covered, not that our tool covers it. A tool t
 | Area             | We recommend                                               | Why, in plain words                                                                                      | Other choices                                                    | Name in `--tools`                                      |
 | ---------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------ |
 | Lint             | Biome for JavaScript, TypeScript and CSS. Ruff for Python. | Finds mistakes before they reach a user. Ours also stops timers, and `useEffect` in React.               | ESLint, Oxlint, Stylelint, Flake8, Pylint                        | `biome`, `ruff`                                        |
-| Formatting       | The same tool: Biome or Ruff                               | Everyone's code looks the same, so changes are easier to read.                                           | Prettier, Black                                                  | none, see [Formatting](#formatting)                    |
+| Formatting       | The same tool: Biome or Ruff                               | Everyone's code looks the same, so changes are easier to read.                                           | Prettier, Black                                                  | `biome-format`, `ruff-format`                          |
 | Types            | TypeScript for TypeScript. Pyright for Python.             | Finds code that uses a value in the wrong way.                                                           | mypy                                                             | `typescript`, `pyright`                                |
 | Tests            | The runner that fits the stack, such as Vitest or pytest   | Shows that the code still works. Our checks also prove that new tests test the change.                   | Any runner. The checks need one, so this area cannot be skipped. | none                                                   |
 | No comments      | Our own rules, run by ast-grep                             | The code has to explain itself. Works next to any lint tool. `WHY:` with a reason and a link is allowed. | Skip it                                                          | `ast-grep`                                             |
@@ -30,7 +30,7 @@ Leave out an area that the project has no code for.
 
 ## From choices to the command
 
-- Give `--tools` with the names of what the user chose, such as `--tools biome,ast-grep,gitleaks`. Always write it out. Without it, every tool is added.
+- Give `--tools` with the names of what the user chose, such as `--tools biome,biome-format,ast-grep,gitleaks`. Always write it out. Without it, every tool is added.
 - Use the same `--tools` for `check-computer.mjs`, so it only asks for programs that are needed.
 - A tool of the user's own is added as `--own-check "<name>=<command>"`. Install and configure it first, with a command that only reads, never `--fix` or `--write`.
 - To add or remove a tool later, run `add-checks.mjs` again with the same options and the whole new list in `--tools`. It changes only what you give in `checks/settings.json`, and keeps the rest. If the project has `.github/workflows/pull-request.yml` and gitleaks is new, copy the step **Install gitleaks** from the template. Remove the files and the package of a tool that is no longer used, after a yes. Write the new choice to `docs/project.md`.
@@ -99,13 +99,9 @@ If the project already uses one of these rules, add to its list. A second entry 
 
 ## Formatting
 
-Our checks do not format code by themselves. On a yes, set it up like this, with a command that only checks as an own check:
+The checks look at the formatting at every commit and before every push. `node checks/format.mjs` formats the code. An older `biome.json` may have the formatter off. Then set `"formatter": { "enabled": true, "includes": ["**", "!checks"] }`. In a project with old code, only files that become unformatted stop.
 
-| Tool     | Set up                                                                             | Own check                             |
-| -------- | ---------------------------------------------------------------------------------- | ------------------------------------- |
-| Biome    | In `biome.json`: `"formatter": { "enabled": true, "includes": ["**", "!checks"] }` | `Format=pnpm exec biome format .`     |
-| Ruff     | Nothing more                                                                       | `Format=uv run ruff format --check .` |
-| Prettier | Install it, and [keep our folders out](#keep-our-folders-out-of-the-users-tools)   | `Format=pnpm exec prettier --check .` |
+Prettier or another formatter that the project already has stays. Add its command that only checks as an own check, such as `Format=pnpm exec prettier --check .`, and [keep our folders out](#keep-our-folders-out-of-the-users-tools).
 
 The project needs `* text=auto eol=lf` in `.gitattributes`. Without it, Windows changes the line endings, and the formatter reports every file.
 
@@ -113,9 +109,9 @@ Biome does not format HTML with these settings. Say so if the project has HTML.
 
 Ask once about the style: tabs or spaces, and single or double quotes. In a project with code, keep the style that the code already has. In Biome, that is `formatter.indentStyle` and `javascript.formatter.quoteStyle`.
 
-Use the project's own package manager in the command. Then format the code once, with `biome format --write .`, `ruff format .` or `prettier --write .`.
+Use the project's own package manager in the command.
 
-In a project that already has code, this changes almost every file. Do it in a pull request of its own, never together with the checks.
+Formatting all the old code at once changes almost every file. Do it in a pull request of its own, never together with the checks.
 
 ## Hooks
 
@@ -126,4 +122,6 @@ In a project that already has code, this changes almost every file. Do it in a p
 - **In Codex,** the user trusts the hooks with `/hooks`. Before that, Codex skips them, so tell the user.
 - **Hooks of their own next to ours:** see the table in [existing.md](existing.md#3-what-the-project-already-has).
 - **A no to `protect-main`:** say once that a direct push to `main` is then not stopped on this computer. Offer branch protection on GitHub instead. Then go on.
+- **`review`** stops only commits from Claude Code and Codex. The user's own commits go through, and so does a merge without conflicts. It adds our hook file for the agent, so the one that wrote the change cannot approve it.
+- **`tests-first`** lets a change without new behavior through after `node checks/same-behavior.mjs "<reason>"`.
 - **Change it later:** `flow.mjs hooks --off dashboard --answer "<words>"`, or `--on`. Then run `node checks/hooks/turn-on.mjs`, commit on a branch, and run the check.

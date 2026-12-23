@@ -87,7 +87,7 @@ test('takes away and adds a hook later, when the user says so', (t) => {
   assert.doesNotMatch(project.read('.claude/settings.json'), /start-dashboard/);
   assert.doesNotMatch(project.read('AGENTS.md'), /poteto-mode/);
   assert.equal(JSON.parse(project.read('checks/settings.json')).hooks.includes('dashboard'), false);
-  flow(project, 'hooks', '--off', 'no-bypass,pull-requests,finish-green', '--answer', 'And those');
+  flow(project, 'hooks', '--off', 'review,tests-first,no-bypass,pull-requests,finish-green', '--answer', 'And those');
   assert.deepEqual(JSON.parse(project.read('.claude/settings.json')).hooks, own.hooks);
   assert.equal(flow(project, 'hooks', '--on', 'dashboard', '--answer', 'Put it back').status, 0);
   assert.match(project.read('.claude/settings.json'), /start-dashboard/);
