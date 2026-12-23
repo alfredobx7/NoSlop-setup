@@ -7,7 +7,7 @@ const OLD_ERRORS = `Old lint=node -e "console.log(require('fs').readdirSync('.')
 const REAL_ERRORS = ['--error', 'Own lint|src-bad.txt|wrong', '--error', 'Old lint|src-new.txt|wrong'];
 
 test('tries every tool with an error that it has to stop', (t) => {
-  const project = createGreenProject(t, '--own-check', OWN_CHECK, '--own-check', OLD_ERRORS);
+  const project = createGreenProject(t, {}, '--own-check', OWN_CHECK, '--own-check', OLD_ERRORS);
   const refuses = (pattern, ...args) => {
     const { status, output } = flow(project, 'done', 'trial', ...args);
     assert.equal(status, 1);

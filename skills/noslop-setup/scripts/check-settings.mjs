@@ -23,10 +23,12 @@ function givenSettings({
   build,
   base,
   screenshots,
+  hooks,
 }) {
   return {
     ...(base ? { base } : {}),
     tools,
+    ...(hooks ? { hooks } : {}),
     tests: { all: tests, file: testFile.split(' ') },
     ...(build ? { build } : {}),
     ...(ownHooks ? { ownHooks } : {}),

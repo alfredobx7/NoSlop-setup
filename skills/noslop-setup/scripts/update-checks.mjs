@@ -1,13 +1,16 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { agentsToUpdate, dashboardNote, hookFiles } from './agent-hooks.mjs';
+import { dashboardNote, hookFiles } from './agent-hooks.mjs';
 import { toolsFor } from './chosen-tools.mjs';
+import { readConsent } from './consent.mjs';
+import { parse, write } from './merge.mjs';
 import { KINDS } from './programs.mjs';
-import { checkFiles, newestVersions, readTemplate } from './project-files.mjs';
+import { checkFiles, newestVersions, readTemplate, rulesFile } from './project-files.mjs';
 import { writeInside } from './stay-inside.mjs';
 
 const TOOLS = 'checks/tools.json';
+const SETTINGS = 'checks/settings.json';
 
 function newer(one, two) {
   const [a, b] = [one, two].map((version) => version.split('.').map(Number));
@@ -31,15 +34,22 @@ function newVersions(text) {
 function update(project) {
   const pathOf = (file) => join(project, file);
   const read = (file) => (existsSync(pathOf(file)) ? readFileSync(pathOf(file), 'utf8') : null);
-  if (read('checks/settings.json') === null) {
+  if (read(SETTINGS) === null) {
     throw new Error(`${project} does not have the NoSlop checks. Add them with add-checks.mjs.`);
   }
   const tools = read(TOOLS);
-  const chosenTools = JSON.parse(read('checks/settings.json')).tools ?? toolsFor(KINDS);
-  const agents = agentsToUpdate((file) => existsSync(pathOf(file)), read);
-  const hooks = hookFiles(agents, readTemplate).map(({ file, change }) => ({ file, text: change(read(file)) }));
+  const consent = readConsent(project);
+  const chosenTools = JSON.parse(read(SETTINGS)).tools ?? toolsFor(KINDS);
+  const settings = {
+    file: SETTINGS,
+    text: write({ ...parse(read(SETTINGS), SETTINGS), hooks: consent.hooks }, read(SETTINGS)),
+  };
+  const hooks = hookFiles(consent, readTemplate, read).map(({ file, change }) => ({ file, text: change(read(file)) }));
+  const rules = rulesFile({ project, tools: chosenTools, ...consent });
   const files = [
+    { file: rules.file, text: rules.change(read(rules.file)) },
     ...checkFiles((file) => read(file) !== null, chosenTools),
+    settings,
     ...hooks,
     ...(tools === null ? [] : [{ file: TOOLS, text: newVersions(tools) }]),
   ];
@@ -47,7 +57,7 @@ function update(project) {
     ({ file, text }) => read(file)?.replaceAll('\r\n', '\n') !== text.replaceAll('\r\n', '\n'),
   );
   writeInside(project, changed);
-  return { changed: changed.map(({ file }) => file), agents };
+  return { changed: changed.map(({ file }) => file), consent };
 }
 
 const hasOldSecretSettings = (project) => {
@@ -58,7 +68,7 @@ const hasOldSecretSettings = (project) => {
 try {
   const { values } = parseArgs({ options: { project: { type: 'string', default: '.' } } });
   const project = resolve(values.project);
-  const { changed, agents } = update(project);
+  const { changed, consent } = update(project);
   console.log(
     changed.length === 0
       ? 'The checks are already up to date.'
@@ -67,7 +77,7 @@ try {
           .concat('checks/')
           .join(
             ', ',
-          )}. Your settings, your own hooks and your own rules are the same as before.\ngit diff shows every change.\n${dashboardNote(agents)}${changed.includes(TOOLS) ? '\nThe tools have new versions: run node checks/install-tools.mjs.' : ''}`,
+          )}. Your settings, your own hooks and your own rules are the same as before.\ngit diff shows every change.\n${dashboardNote(consent)}${changed.includes(TOOLS) ? '\nThe tools have new versions: run node checks/install-tools.mjs.' : ''}`,
   );
   if (hasOldSecretSettings(project)) {
     console.log(

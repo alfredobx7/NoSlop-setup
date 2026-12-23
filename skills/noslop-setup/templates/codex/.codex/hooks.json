@@ -2,6 +2,16 @@
   "hooks": {
     "SessionStart": [
       {
+        "matcher": "^(startup|resume|clear|compact|fork)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"const p=require('path'),f=require('fs'),g=p.join('checks','hooks','claude-hook.mjs');let d=process.cwd();while(!f.existsSync(p.join(d,g))&&p.dirname(d)!==d)d=p.dirname(d);if(f.existsSync(p.join(d,g)))import(require('url').pathToFileURL(p.join(d,g)))\"",
+            "timeout": 30
+          }
+        ]
+      },
+      {
         "matcher": "^(startup|resume|clear|fork)$",
         "hooks": [
           {
@@ -10,6 +20,52 @@
             "async": true,
             "timeout": 86400,
             "statusMessage": "Starting the dashboard"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"const p=require('path'),f=require('fs'),g=p.join('checks','hooks','claude-hook.mjs');let d=process.cwd();while(!f.existsSync(p.join(d,g))&&p.dirname(d)!==d)d=p.dirname(d);if(f.existsSync(p.join(d,g)))import(require('url').pathToFileURL(p.join(d,g)))\"",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "^(Bash|apply_patch)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"const p=require('path'),f=require('fs'),g=p.join('checks','hooks','claude-hook.mjs');let d=process.cwd();while(!f.existsSync(p.join(d,g))&&p.dirname(d)!==d)d=p.dirname(d);if(f.existsSync(p.join(d,g)))import(require('url').pathToFileURL(p.join(d,g)))\"",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "^Bash$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"const p=require('path'),f=require('fs'),g=p.join('checks','hooks','claude-hook.mjs');let d=process.cwd();while(!f.existsSync(p.join(d,g))&&p.dirname(d)!==d)d=p.dirname(d);if(f.existsSync(p.join(d,g)))import(require('url').pathToFileURL(p.join(d,g)))\"",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"const p=require('path'),f=require('fs'),g=p.join('checks','hooks','claude-hook.mjs');let d=process.cwd();while(!f.existsSync(p.join(d,g))&&p.dirname(d)!==d)d=p.dirname(d);if(f.existsSync(p.join(d,g)))import(require('url').pathToFileURL(p.join(d,g)))\"",
+            "timeout": 30
           }
         ]
       }

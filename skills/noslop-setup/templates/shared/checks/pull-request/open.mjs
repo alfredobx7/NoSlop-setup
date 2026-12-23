@@ -8,6 +8,7 @@ import { SECRETS } from '../secrets.mjs';
 import { SettingsError } from '../settings.mjs';
 import { settingsFor } from '../settings-for.mjs';
 import { compose } from './compose.mjs';
+import { fileWithNewDesign } from './design-changes.mjs';
 import { problemsIn, problemsInText } from './description.mjs';
 import { canUseGh, linkFor, openWithGh, projectOn } from './github.mjs';
 import { readRow, saveImages } from './images.mjs';
@@ -36,8 +37,8 @@ function readText(repository, base, file, last) {
     : stop('There is no commit to open a pull request for.');
 }
 
-function checkTexts(text, extras) {
-  const problems = [...problemsIn(text), ...extras.flatMap(problemsInText)];
+function checkTexts(text, extras, settings) {
+  const problems = [...problemsIn(text, settings), ...extras.flatMap(problemsInText)];
   if (problems.length > 0) {
     stop(
       `The description is not ready:\n${problems.map((problem) => `  - ${problem}`).join('\n')}\nChange the text in a file, with the title on the first line, and run this again with --text <file>.`,
@@ -63,12 +64,10 @@ function checkScreenshots(repository, settings, base, { rows, reason }) {
   if (rows.length > 0 && reason) {
     stop('Use --screenshot or --no-screenshot, not both.');
   }
-  const visible = repository
-    .changesSince(base, { includeUncommitted: false })
-    .filter(({ file, status }) => status !== 'D' && settings.isVisible(file));
-  if (settings.screenshots && visible.length > 0 && rows.length === 0 && !reason) {
+  const changed = settings.screenshots && base ? fileWithNewDesign(repository, settings, base, 'HEAD') : null;
+  if (changed && rows.length === 0 && !reason) {
     stop(
-      `This change can be seen (${visible[0].file}), so it needs images. Take them with node checks/screenshot.mjs, look at them, and add --screenshot "<what to look at> | <before.png or new> | <after.png>". If it is impossible or nothing looks different, use --no-screenshot "<why, with the exact error>".`,
+      `This change looks different on the screen (${changed}), so it needs images. Take them with node checks/screenshot.mjs, look at them, and add --screenshot "<what to look at> | <before.png or new> | <after.png>". If it is impossible or nothing looks different, use --no-screenshot "<why, with the exact error>".`,
     );
   }
 }
@@ -100,7 +99,7 @@ export async function openPullRequest(repository, options) {
     ...rows.map(({ caption }) => caption),
     ...receipt.lookAt.map((item) => item.replace(/^.*Reason given: /, '')),
   ];
-  checkTexts(text, extras);
+  checkTexts(text, extras, settings);
   await checkSecrets(repository, settings, [text.title, text.body, ...extras]);
   checkScreenshots(repository, settings, base, { rows, reason });
   const images = rows.length > 0 ? saveImages(repository, branch, rows) : null;

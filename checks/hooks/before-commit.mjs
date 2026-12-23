@@ -4,6 +4,7 @@ import { hideSecretsInText } from '../hide-in-text.mjs';
 import { SECRETS } from '../secrets.mjs';
 import { settingsFor } from '../settings-for.mjs';
 import { aiLinesIn, isAi } from './ai-names.mjs';
+import { isChosen } from './chosen.mjs';
 import { checkOwnHooks } from './own-hooks.mjs';
 import { isProtected } from './protected-branches.mjs';
 import { Stop } from './stop.mjs';
@@ -21,15 +22,15 @@ function filesInCommit(repository) {
 
 export async function beforeCommit(repository) {
   const { branch } = repository;
-  if (isProtected(repository, branch)) {
+  if (isChosen(repository, 'protect-main') && isProtected(repository, branch)) {
     throw new Stop(
       `Commits on ${branch} are blocked, because ${branch} only changes through pull requests. Make a branch and commit there: git switch -c <name>`,
     );
   }
   checkOwnHooks(repository, 'files', filesInCommit(repository));
-  if ((await checkAndLog(repository, 'fast')) !== 0) {
+  if (isChosen(repository, 'check-commit') && (await checkAndLog(repository, 'fast')) !== 0) {
     throw new Stop(
-      'The commit is stopped, because a check failed. Fix what is listed above and commit again. Do not use --no-verify: the push needs a green check anyway.',
+      'The commit is stopped, because a check failed. Fix what is listed above and commit again. Do not use --no-verify.',
     );
   }
 }
@@ -46,16 +47,19 @@ function checkPeople(repository) {
 }
 
 export async function checkMessage(repository, file) {
-  checkPeople(repository);
+  const stopsAiNames = isChosen(repository, 'ai-names');
+  if (stopsAiNames) {
+    checkPeople(repository);
+  }
   const message = readFileSync(file, 'utf8').split(SCISSORS)[0];
   checkOwnHooks(repository, 'commit-msg', [message]);
-  const aiLines = aiLinesIn(message);
+  const aiLines = stopsAiNames ? aiLinesIn(message) : [];
   if (aiLines.length > 0) {
     throw new Stop(
       `The commit message names an AI tool as author. Remove these lines and commit again:\n${aiLines.map((line) => `  ${line.trim()}`).join('\n')}`,
     );
   }
-  if (settingsFor(repository, 'fast').tools.includes(SECRETS)) {
+  if (isChosen(repository, 'check-commit') && settingsFor(repository, 'fast').tools.includes(SECRETS)) {
     const { value, problem } = await hideSecretsInText(repository, message);
     if (problem || value !== message) {
       throw new Stop(

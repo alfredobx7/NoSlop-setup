@@ -21,6 +21,6 @@ test('is ready after every proof, and no longer when something is taken away', (
   const later = flow(project, 'status');
   assert.equal(later.status, 1);
   assert.doesNotMatch(later.output, /The environment is ready/);
-  assert.match(later.output, /main-protected no longer holds/);
+  assert.match(later.output, /git-hooks no longer holds/);
   assert.match(flow(project, 'start').output, /already has the NoSlop checks[\s\S]*Next: retell/);
 });

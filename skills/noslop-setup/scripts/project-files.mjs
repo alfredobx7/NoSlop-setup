@@ -1,7 +1,8 @@
 import { existsSync, lstatSync, readdirSync, readFileSync, readlinkSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { agentsToSetUp, hookFiles } from './agent-hooks.mjs';
+import { hookFiles } from './agent-hooks.mjs';
+import { rulesFor } from './agent-rules.mjs';
 import { privateToolsFile, settingsFile } from './check-settings.mjs';
 import { isFileFor, packagesOf } from './chosen-tools.mjs';
 import { githubChecks } from './github-checks.mjs';
@@ -42,8 +43,6 @@ export function checkFiles(isThere, tools) {
 }
 
 const has = ({ project }, file) => existsSync(join(project, file));
-
-export const agentsIn = (options) => agentsToSetUp(options, (file) => has(options, file));
 
 const GITHUB_CHECKS = '.github/workflows/pull-request.yml';
 
@@ -88,10 +87,6 @@ export const settingsElsewhere = (options) =>
     .map((file) => ({ file, own: ownSettingsFor(options, file) }))
     .filter(({ own }) => own !== null);
 
-const NO_COMMENTS = /^- No comments in code.*$/m;
-const COMMENTS_ALLOWED =
-  '- Comments in code are allowed. The user chose this for the project, and it goes before what a skill says.';
-
 function hasRemovedCommentRules({ project }) {
   const folder = join(project, 'checks', 'rules');
   const settings = join(project, 'checks', 'settings.json');
@@ -101,20 +96,25 @@ function hasRemovedCommentRules({ project }) {
   );
 }
 
-function rulesFor(bansComments) {
-  const rules = readTemplate('rules', 'AGENTS.md');
-  return bansComments ? rules : rules.replace(NO_COMMENTS, COMMENTS_ALLOWED);
-}
+const bansComments = (options) => options.tools.includes('ast-grep') && !hasRemovedCommentRules(options);
+
+export const rulesFile = (options) => ({
+  file: 'AGENTS.md',
+  change: (text) =>
+    addRules(
+      text,
+      rulesFor(readTemplate('rules', 'AGENTS.md'), { bansComments: bansComments(options), hooks: options.hooks }),
+    ),
+});
 
 export function planFiles(options) {
-  const bansComments = options.tools.includes('ast-grep') && !hasRemovedCommentRules(options);
   const { npm: versions, python } = JSON.parse(readTemplate('versions.json'));
   const packages = Object.fromEntries(packagesOf(options.tools).map((name) => [name, versions[name]]));
   const own = {
     ...(has(options, 'package.json') ? {} : { npm: packages }),
     ...(needsOwnRuff(options) ? { python } : {}),
   };
-  const agents = agentsIn(options);
+  const read = (file) => (has(options, file) ? readFileSync(join(options.project, file), 'utf8') : null);
   const folders = [...new Set(['shared', ...options.kinds.flatMap((kind) => FOLDERS[kind])])];
   return [
     ...folders
@@ -122,7 +122,7 @@ export function planFiles(options) {
       .filter(
         ({ file }) =>
           isFileFor(options.tools, file) &&
-          (bansComments || !COMMENT_RULE.test(file)) &&
+          (bansComments(options) || !COMMENT_RULE.test(file)) &&
           ownSettingsFor(options, file) === null,
       ),
     settingsFile(options),
@@ -143,7 +143,7 @@ export function planFiles(options) {
     ...(hasPrivateTools(options) ? [privateToolsFile(options, own)] : []),
     { file: '.gitignore', change: (text) => addLines(text, IGNORED) },
     { file: '.gitattributes', change: (text) => addLines(text, ['/checks/** text eol=lf']) },
-    { file: 'AGENTS.md', change: (text) => addRules(text, rulesFor(bansComments)) },
+    rulesFile(options),
     ...(options.github
       ? [
           {
@@ -157,8 +157,8 @@ export function planFiles(options) {
           },
         ]
       : []),
-    ...hookFiles(agents, readTemplate),
-    ...(agents.some(({ name }) => name === 'Claude Code') && !isSameFile(options.project, 'CLAUDE.md', 'AGENTS.md')
+    ...hookFiles(options, readTemplate, read),
+    ...(options.agents.includes('claude') && !isSameFile(options.project, 'CLAUDE.md', 'AGENTS.md')
       ? [{ file: 'CLAUDE.md', change: (text) => addLines(text, ['@AGENTS.md']) }]
       : []),
   ];

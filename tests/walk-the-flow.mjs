@@ -19,13 +19,13 @@ export function createExistingProject(t) {
   return project;
 }
 
-export function answerUntil(project, last) {
+export function answerUntil(project, last, { hooks = 'all', agents = 'codex' } = {}) {
   const answers = [
     ['retell', '--text', RETELLING],
     ['confirm', '--answer', 'Yes, that is right'],
     ['stack', '--answer', 'Yes, plain JavaScript'],
     ['choices', '--answer', 'Take all your recommendations'],
-    ['consent', '--answer', 'Yes, install it'],
+    ['consent', '--answer', 'Yes, install it', '--hooks', hooks, '--agents', agents],
   ];
   for (const [step, ...rest] of answers) {
     const { status, output } = flow(project, 'done', step, ...rest);
@@ -46,7 +46,6 @@ export function addChecks(project, ...extra) {
     'node --test',
     '--test-file',
     'node --test',
-    '--codex',
     '--base',
     'main',
     ...extra,
@@ -55,22 +54,23 @@ export function addChecks(project, ...extra) {
   assert.equal(status, 0, output);
 }
 
-export function createProtectedProject(t, ...extra) {
+export function createProtectedProject(t, choice, ...extra) {
   const project = createNewProject(t);
-  answerUntil(project, 'consent');
+  answerUntil(project, 'consent', choice);
   project.git('switch', '--quiet', '--create', 'setup');
   flow(project, 'done', 'branch');
   addChecks(project, ...extra);
   flow(project, 'done', 'checks');
   project.runInProject('checks/hooks/turn-on.mjs');
   project.git('add', '--all');
-  flow(project, 'done', 'main-protected');
-  assert.equal(flow(project, 'done', 'dashboard').status, 0);
+  flow(project, 'done', 'git-hooks');
+  flow(project, 'done', 'agent-hooks');
+  assert.match(flow(project, 'status').output, /Next: green/);
   return project;
 }
 
-export function createGreenProject(t, ...extra) {
-  const project = createProtectedProject(t, ...extra);
+export function createGreenProject(t, choice, ...extra) {
+  const project = createProtectedProject(t, choice, ...extra);
   const settings = JSON.parse(project.read('checks/settings.json'));
   project.write('checks/settings.json', `${JSON.stringify({ ...settings, openLog: false }, null, 2)}\n`);
   project.write(
@@ -82,5 +82,15 @@ export function createGreenProject(t, ...extra) {
   assert.equal(check.status, 0, check.output);
   const green = flow(project, 'done', 'green');
   assert.equal(green.status, 0, green.output);
+  return project;
+}
+
+export function createAgreedProject(t, files = {}, choice = {}) {
+  const project = createNewProject(t);
+  answerUntil(project, 'consent', choice);
+  for (const [file, text] of Object.entries(files)) {
+    project.write(file, text);
+  }
+  project.commit('Add the files of the project');
   return project;
 }

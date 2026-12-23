@@ -24,4 +24,7 @@ export function readSetup(repository) {
   return setup;
 }
 
+export const isFromOlderVersion = ({ records: { consent } }) =>
+  consent?.state === 'done' && !(Array.isArray(consent.hooks) && Array.isArray(consent.agents));
+
 export const saveSetup = (repository, setup) => writeWhole(fileOf(repository), `${JSON.stringify(setup, null, 2)}\n`);

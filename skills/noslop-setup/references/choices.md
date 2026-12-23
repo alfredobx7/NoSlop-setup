@@ -14,18 +14,18 @@ What matters is that each area is covered, not that our tool covers it. A tool t
 | Tests            | The runner that fits the stack, such as Vitest or pytest   | Shows that the code still works. Our checks also prove that new tests test the change.                   | Any runner. The checks need one, so this area cannot be skipped. | none                                                   |
 | No comments      | Our own rules, run by ast-grep                             | The code has to explain itself. Works next to any lint tool. `WHY:` with a reason and a link is allowed. | Skip it                                                          | `ast-grep`                                             |
 | Leaked secrets   | gitleaks                                                   | Stops passwords and keys before they are saved in git.                                                   | detect-secrets, or skip it                                       | `gitleaks`                                             |
-| Git hooks        | Ours                                                       | Stop commits and pushes to `main`, and pushes that have not been checked.                                | Keep Husky or hooks of their own, next to ours or instead        | none, see [Git hooks](#git-hooks)                      |
+| Hooks            | All of ours, for git and for the agent                     | Stop mistakes when they happen: pushes to `main`, commits with errors, and an agent that skips a step.   | Any of them, hooks of their own, or none                         | none, see [Hooks](#hooks)                              |
 | Checks on GitHub | Our workflow, and Dependabot alerts                        | The same checks on GitHub's computers. Only for a project on GitHub.                                     | Skip it                                                          | none, `--github`, see [On GitHub](checks.md#on-github) |
 
 Leave out an area that the project has no code for.
 
 ## How to ask
 
-1. Take one area at a time, in the order of the table. Say what it does, what we recommend and why, in one or two sentences. Then ask: our recommendation, something else, or skip it?
-2. Before the first question, say how many areas there are, and that the user can answer "take all your recommendations" at any time.
+1. Show one list with everything that you recommend: each area in the table with the tool, what it does and why, in one sentence. Then every hook from `flow.mjs hooks`, with what it does and the risk without it. Nothing is installed yet, so say that too.
+2. Say that one yes takes the whole list, and that the user can leave out or change any part, such as "everything except the dashboard".
 3. If the user names another tool, use it. Say once what is lost, if anything, and do not argue.
-4. If the user skips an area, say in one sentence what will not be stopped. Then go on.
-5. Show one summary: each area, the choice, and what will be installed. Include what always comes with the checks: the folder `checks/` with the check command and the dashboard, our rules in `AGENTS.md`, extra lines in `.gitignore` and `.gitattributes`, and the hooks for Claude Code or Codex. In Claude Code they also stop code edits until poteto-mode has been read, and stop the agent from opening or merging a pull request with `gh`. Wait for one yes.
+4. If the user leaves something out, say in one sentence what will not be stopped. Then go on. The environment is still ready without it.
+5. Show the final list: each choice, what will be installed, and the files that change. `add-checks.mjs --list` and `check-computer.mjs` print them and change nothing. Include what always comes with the checks: the folder `checks/` with the check command and the dashboard, our rules in `AGENTS.md`, and extra lines in `.gitignore` and `.gitattributes`. If the user already said yes to exactly this list, do not ask again. Save the yes with `done consent`, and with the names of the hooks and the agents.
 6. Write the choices to `docs/project.md`, also what was skipped, so nobody asks again.
 
 ## From choices to the command
@@ -33,7 +33,7 @@ Leave out an area that the project has no code for.
 - Give `--tools` with the names of what the user chose, such as `--tools biome,ast-grep,gitleaks`. Always write it out. Without it, every tool is added.
 - Use the same `--tools` for `check-computer.mjs`, so it only asks for programs that are needed.
 - A tool of the user's own is added as `--own-check "<name>=<command>"`. Install and configure it first, with a command that only reads, never `--fix` or `--write`.
-- To add or remove a tool later, run `add-checks.mjs` again with the same options and the whole new list in `--tools`. It changes only what you give in `checks/settings.json`, and keeps the rest. It writes our block in `AGENTS.md` again, so delete the line about git hooks once more if the user chose none. If the project has `.github/workflows/pull-request.yml` and gitleaks is new, copy the step **Install gitleaks** from the template. Remove the files and the package of a tool that is no longer used, after a yes. Write the new choice to `docs/project.md`.
+- To add or remove a tool later, run `add-checks.mjs` again with the same options and the whole new list in `--tools`. It changes only what you give in `checks/settings.json`, and keeps the rest. If the project has `.github/workflows/pull-request.yml` and gitleaks is new, copy the step **Install gitleaks** from the template. Remove the files and the package of a tool that is no longer used, after a yes. Write the new choice to `docs/project.md`.
 - If the user chose none of our tools, write `--tools none`. At least one `--own-check` is then needed.
 
 Tell the user what is different for a tool of their own:
@@ -117,8 +117,13 @@ Use the project's own package manager in the command. Then format the code once,
 
 In a project that already has code, this changes almost every file. Do it in a pull request of its own, never together with the checks.
 
-## Git hooks
+## Hooks
 
-- **Ours:** run `node checks/hooks/turn-on.mjs`.
-- **Theirs next to ours:** see the table in [existing.md](existing.md#3-what-the-project-already-has).
-- **No hooks:** the setup cannot be done without them, because nothing then stops a direct push to `main`. Explain that to the user. If they still say no, stop at the step `main-protected`, and say that the environment is not ready.
+`flow.mjs hooks` shows every hook, what it does and the risk without it. The names go in `--hooks`, such as `--hooks protect-main,check-push,dashboard`, or `all`, or `none`.
+
+- **Git hooks** work for everyone and for every agent. `node checks/hooks/turn-on.mjs` turns them on.
+- **Agent hooks** work in Claude Code and Codex. Give the ones that the user works with in `--agents`: `claude`, `codex`, `all` or `none`. That a folder such as `.claude/` exists is not a yes.
+- **In Codex,** the user trusts the hooks with `/hooks`. Before that, Codex skips them, so tell the user.
+- **Hooks of their own next to ours:** see the table in [existing.md](existing.md#3-what-the-project-already-has).
+- **A no to `protect-main`:** say once that a direct push to `main` is then not stopped on this computer. Offer branch protection on GitHub instead. Then go on.
+- **Change it later:** `flow.mjs hooks --off dashboard --answer "<words>"`, or `--on`. Then run `node checks/hooks/turn-on.mjs`, commit on a branch, and run the check.

@@ -1,6 +1,8 @@
+import { isDeepStrictEqual } from 'node:util';
+
 const START = '<!-- noslop:start -->';
 const END = '<!-- noslop:end -->';
-const RULES = new RegExp(`${START}[\\s\\S]*?${END}\\n?`);
+const RULES = new RegExp(`${START}[\\s\\S]*?${END}(?:\\r?\\n)?`);
 const BYTE_ORDER_MARK = /^\uFEFF/;
 
 export function parse(text, file) {
@@ -55,40 +57,46 @@ export function addPackages(text, packages) {
   );
 }
 
-export function addRules(text, rules) {
+export function addRules(text, given) {
   if (text === null) {
-    return rules;
+    return given;
   }
+  const isWindows = text.includes('\r\n');
+  const rules = isWindows ? given.replaceAll(/\r?\n/g, '\r\n') : given;
   const count = (mark) => text.split(mark).length - 1;
   if (count(START) !== count(END) || count(START) > 1 || (count(START) === 1 && !RULES.test(text))) {
     throw new Error(`AGENTS.md must have ${START} and ${END} once each, in that order. Nothing was changed.`);
   }
-  return RULES.test(text) ? text.replace(RULES, () => rules) : `${text.trimEnd()}\n\n${rules}`;
+  return RULES.test(text)
+    ? text.replace(RULES, () => rules)
+    : `${text.trimEnd()}${isWindows ? '\r\n\r\n' : '\n\n'}${rules}`;
 }
 
 const OUR_HOOK = /checks\W+hooks\W+(claude-hook|start-dashboard|run-dashboard)\.mjs/;
 
-function mergeHooks(old, ours) {
-  const hooks = { ...old };
-  for (const [event, entries] of Object.entries(ours)) {
-    const others = (hooks[event] ?? [])
+function mergeHooks(old = {}, ours) {
+  const events = [...new Set([...Object.keys(old), ...Object.keys(ours)])];
+  const entriesFor = (event) => {
+    const others = (old[event] ?? [])
       .map((entry) => ({ ...entry, hooks: (entry.hooks ?? []).filter(({ command }) => !OUR_HOOK.test(command ?? '')) }))
       .filter((entry) => entry.hooks.length > 0);
-    hooks[event] = [...others, ...entries];
-  }
-  return hooks;
-}
-
-export function addClaudeSettings(text, template) {
-  const old = parse(text, '.claude/settings.json');
-  const ours = JSON.parse(template);
-  return write(
-    { ...old, attribution: { ...ours.attribution, ...old.attribution }, hooks: mergeHooks(old.hooks, ours.hooks) },
-    text,
+    return [...others, ...(ours[event] ?? [])];
+  };
+  return Object.fromEntries(
+    events.map((event) => [event, entriesFor(event)]).filter(([, entries]) => entries.length > 0),
   );
 }
 
-export function addCodexHooks(text, template) {
-  const old = parse(text, '.codex/hooks.json');
-  return write({ ...old, hooks: mergeHooks(old.hooks, JSON.parse(template).hooks) }, text);
+function withHooks({ hooks: old, ...rest }, ours) {
+  const hooks = mergeHooks(old, ours);
+  return Object.keys(hooks).length > 0 ? { ...rest, hooks } : rest;
 }
+
+export function addClaudeSettings(text, ours, defaults) {
+  const { attribution: old, ...rest } = parse(text, '.claude/settings.json');
+  const isOnlyOurs = isDeepStrictEqual(old, defaults);
+  const attribution = ours.attribution ? { ...ours.attribution, ...old } : isOnlyOurs ? undefined : old;
+  return write({ ...(attribution ? { attribution } : {}), ...withHooks(rest, ours.hooks) }, text);
+}
+
+export const addCodexHooks = (text, ours) => write(withHooks(parse(text, '.codex/hooks.json'), ours.hooks), text);

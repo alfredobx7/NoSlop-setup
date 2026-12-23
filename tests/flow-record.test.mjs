@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createProject } from './temporary-project.mjs';
-import { addChecks, answerUntil, createExistingProject, createNewProject, flow } from './walk-the-flow.mjs';
+import {
+  addChecks,
+  answerUntil,
+  createAgreedProject,
+  createExistingProject,
+  createNewProject,
+  flow,
+} from './walk-the-flow.mjs';
 
 test('refuses the main branch of the project, whatever its name is', (t) => {
   const project = createProject(t);
@@ -17,7 +24,7 @@ test('refuses the main branch of the project, whatever its name is', (t) => {
   addChecks(project);
   flow(project, 'done', 'checks');
   project.runInProject('checks/hooks/turn-on.mjs');
-  const { status, output } = flow(project, 'done', 'main-protected');
+  const { status, output } = flow(project, 'done', 'git-hooks');
   assert.equal(status, 1);
   assert.match(output, /trunk/);
 });
@@ -64,14 +71,15 @@ test('lets the user go on with red tests only after they have run', (t) => {
 });
 
 test('sees that an update has not been made', (t) => {
-  const project = createProject(t);
+  const project = createAgreedProject(t, { 'README.md': '# Name\n' });
   addChecks(project);
   project.write('checks/results.mjs', 'export const old = true;\n');
-  project.commit('Initial commit');
+  project.commit('Add the checks');
+  project.removeSetup();
   assert.match(flow(project, 'start').output, /already has the NoSlop checks/);
-  for (const name of ['retell', 'confirm', 'consent']) {
-    flow(project, 'done', name, name === 'retell' ? '--text' : '--answer', 'Yes');
-  }
+  flow(project, 'done', 'retell', '--text', 'A page for neighbours');
+  flow(project, 'done', 'confirm', '--answer', 'Yes');
+  flow(project, 'done', 'consent', '--answer', 'Yes', '--hooks', 'all', '--agents', 'codex');
   project.git('switch', '--quiet', '--create', 'update');
   flow(project, 'done', 'branch');
   const { status, output } = flow(project, 'done', 'checks');

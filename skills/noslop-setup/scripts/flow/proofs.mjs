@@ -1,12 +1,17 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { hasReceipt } from '../../templates/shared/checks/receipt.mjs';
 import { readSettings, SETTINGS_FILE } from '../../templates/shared/checks/settings.mjs';
-import { checkFiles } from '../project-files.mjs';
+import { AGENT, GIT, hooksIn } from '../../templates/shared/checks/hooks/catalog.mjs';
+import { hookFiles } from '../agent-hooks.mjs';
+import { checkFiles, readTemplate } from '../project-files.mjs';
 import { isMainBranch, proveMainIsProtected } from './protected-main.mjs';
+import { chosenHooks, stepsFor } from './steps.mjs';
 import { tryEveryTool } from './trial.mjs';
 
-const DASHBOARD_HOOKS = { '.claude/settings.json': 'start-dashboard.mjs', '.codex/hooks.json': 'run-dashboard.mjs' };
+const HOOK_FILE = 'pre-push';
+const OURS = /NoSlop|git-hook\.mjs/;
 const MOST_SHOWN = 5;
 
 const readIn = (repository, file) => {
@@ -14,6 +19,7 @@ const readIn = (repository, file) => {
   return existsSync(path) ? readFileSync(path, 'utf8') : null;
 };
 
+const sameJson = (one, two) => isDeepStrictEqual(JSON.parse(one), JSON.parse(two));
 const withoutReturns = (text) => text?.replaceAll('\r\n', '\n');
 
 function proveBranch(repository, { mainBranch }) {
@@ -25,33 +31,50 @@ function proveBranch(repository, { mainBranch }) {
     : null;
 }
 
-function proveChecks(repository) {
+const proveNoOtherHooks = (repository, setup) =>
+  hooksIn(chosenHooks(setup), AGENT).length === 0 ? proveAgentHooks(repository, setup) : null;
+
+function proveChecks(repository, setup) {
   try {
-    const { tools } = readSettings(readIn(repository, SETTINGS_FILE));
+    const { tools, hooks } = readSettings(readIn(repository, SETTINGS_FILE));
+    const agreed = chosenHooks(setup);
+    if (hooks.length !== agreed.length || !agreed.every((name) => hooks.includes(name))) {
+      return `"hooks" in ${SETTINGS_FILE} is not what the user said yes to: ${agreed.join(', ') || 'none'}. Run add-checks.mjs or update-checks.mjs again.`;
+    }
     const old = checkFiles((file) => readIn(repository, file) !== null, tools)
       .filter(({ file, text }) => withoutReturns(readIn(repository, file)) !== withoutReturns(text))
       .map(({ file }) => file);
     return old.length === 0
-      ? null
+      ? proveNoOtherHooks(repository, setup)
       : `${old.length} files are missing or not the newest version, such as ${old.slice(0, MOST_SHOWN).join(', ')}. Run update-checks.mjs in the folder of this program, and show the user git diff.`;
   } catch (error) {
     return error.message;
   }
 }
 
-function startsWith(repository, file, script) {
-  try {
-    const { hooks } = JSON.parse(readIn(repository, file) ?? '{}');
-    return (hooks?.SessionStart ?? []).some((entry) => entry.hooks?.some(({ command }) => command?.includes(script)));
-  } catch {
-    return false;
+function proveGitHooks(repository, setup) {
+  if (chosenHooks(setup).includes('protect-main')) {
+    return proveMainIsProtected(repository, setup);
   }
+  const folder = repository.git('rev-parse', '--path-format=absolute', '--git-path', 'hooks');
+  const places = [join(folder, HOOK_FILE), join(dirname(folder), HOOK_FILE)];
+  return places.some((path) => existsSync(path) && OURS.test(readFileSync(path, 'utf8')))
+    ? null
+    : `The git hooks are not on: ${hooksIn(chosenHooks(setup), GIT).join(', ')}. Run node checks/hooks/turn-on.mjs.`;
 }
 
-function proveDashboard(repository) {
-  return Object.entries(DASHBOARD_HOOKS).some(([file, script]) => startsWith(repository, file, script))
-    ? null
-    : 'No hook starts the dashboard. Run add-checks.mjs again with --claude or --codex, or use "decline" with the answer of the user.';
+function proveAgentHooks(repository, { records: { consent } }) {
+  try {
+    const read = (file) => readIn(repository, file);
+    const wrong = hookFiles(consent, readTemplate, read).filter(
+      ({ file, change }) => read(file) === null || !sameJson(change(read(file)), read(file)),
+    );
+    return wrong.length === 0
+      ? null
+      : `${wrong.map(({ file }) => file).join(' and ')} does not have exactly the hooks that the user said yes to: ${hooksIn(consent.hooks, AGENT).join(', ') || 'none'}. Run add-checks.mjs or update-checks.mjs again.`;
+  } catch (error) {
+    return error.message;
+  }
 }
 
 function proveGreen(repository) {
@@ -63,12 +86,12 @@ function proveGreen(repository) {
 const PROOFS = {
   branch: proveBranch,
   checks: proveChecks,
-  'main-protected': proveMainIsProtected,
-  dashboard: proveDashboard,
+  'git-hooks': proveGitHooks,
+  'agent-hooks': proveAgentHooks,
   green: proveGreen,
   trial: (repository, _setup, errors) => tryEveryTool(repository, errors),
 };
-const STAYS_TRUE = ['checks', 'main-protected', 'dashboard'];
+const STAYS_TRUE = ['checks', 'git-hooks', 'agent-hooks'];
 
 export const prove = (repository, setup, name, errors) => PROOFS[name](repository, setup, errors);
 
@@ -82,8 +105,9 @@ const again = (repository, setup, name) =>
   name === 'trial' ? trialIsOld(repository, setup) : prove(repository, setup, name);
 
 export function firstBroken(repository, setup, { isFinished }) {
+  const needed = stepsFor(setup);
   const names = (isFinished ? STAYS_TRUE : [...STAYS_TRUE, 'green', 'trial']).filter(
-    (name) => setup.records[name]?.state === 'done',
+    (name) => needed.includes(name) && setup.records[name]?.state === 'done',
   );
   const found = names.map((name) => ({ name, find: () => again(repository, setup, name) }));
   for (const { name, find } of found) {

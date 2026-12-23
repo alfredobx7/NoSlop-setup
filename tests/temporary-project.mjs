@@ -5,7 +5,15 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const SCRIPTS = fileURLToPath(new URL('../skills/noslop-setup/scripts/', import.meta.url));
-const OUTSIDE_VARIABLES = ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_PREFIX', 'NODE_TEST_CONTEXT'];
+const OUTSIDE_VARIABLES = [
+  'GIT_DIR',
+  'GIT_WORK_TREE',
+  'GIT_INDEX_FILE',
+  'GIT_PREFIX',
+  'NODE_TEST_CONTEXT',
+  'CLAUDE_CODE_SESSION_ID',
+  'CODEX_THREAD_ID',
+];
 
 function cleanVariables() {
   return Object.fromEntries(Object.entries(process.env).filter(([name]) => !OUTSIDE_VARIABLES.includes(name)));
@@ -25,17 +33,28 @@ export function createProject(test, files = {}) {
     git('add', '--all');
     git('commit', '--quiet', '--allow-empty', '--message', message);
   };
-  const run = (script, args) => {
+  const run = (script, args, variables = {}) => {
     const { status, stdout, stderr } = spawnSync(process.execPath, [script, ...args], {
       cwd: folder,
       encoding: 'utf8',
-      env,
+      env: { ...env, ...variables },
     });
     return { status, output: `${stdout}${stderr}` };
   };
   const runScript = (name, ...args) => run(join(SCRIPTS, name), args);
   const runInProject = (file, ...args) => run(join(folder, file), args);
+  const runWith = (variables, file) => run(join(folder, file), [], variables);
+  const runHook = (input) => {
+    const { stdout } = spawnSync(process.execPath, [join(folder, 'checks/hooks/claude-hook.mjs')], {
+      cwd: folder,
+      encoding: 'utf8',
+      env: { ...env, HOME: folder, USERPROFILE: folder, CLAUDE_PROJECT_DIR: folder },
+      input: JSON.stringify({ session_id: 'test', cwd: folder, ...input }),
+    });
+    return stdout;
+  };
   const removeGit = () => rmSync(join(folder, '.git'), { recursive: true, force: true });
+  const removeSetup = () => rmSync(join(folder, '.git', 'noslop', 'setup.json'));
   const removeHook = (name) => rmSync(join(folder, '.git', 'hooks', name));
   git('init', '--quiet', '--initial-branch', 'main');
   git('config', 'user.name', 'Test Person');
@@ -44,5 +63,18 @@ export function createProject(test, files = {}) {
   for (const [file, text] of Object.entries(files)) {
     write(file, text);
   }
-  return { folder, git, read, write, commit, runScript, runInProject, removeGit, removeHook };
+  return {
+    folder,
+    git,
+    read,
+    write,
+    commit,
+    runScript,
+    runInProject,
+    runWith,
+    runHook,
+    removeGit,
+    removeHook,
+    removeSetup,
+  };
 }

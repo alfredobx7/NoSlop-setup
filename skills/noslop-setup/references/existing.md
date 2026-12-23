@@ -49,7 +49,7 @@ Whatever covers an area and works stays. Never suggest replacing it with ours.
 ## 4. Suggest what is missing
 
 1. Name the areas that are covered in one line, so the user sees that they stay as they are.
-2. Go through only the areas that are missing or do not work, one at a time, as in [How to ask](choices.md#how-to-ask). The rule against comments is our own, so offer it also when the project has a lint tool.
+2. Put only the areas that are missing or do not work in the list, as in [How to ask](choices.md#how-to-ask). The rule against comments is our own, so offer it also when the project has a lint tool.
 3. Run `add-checks.mjs` as in [checks.md](checks.md), with the user's choices and `--list` added. It writes nothing.
 4. Show one list, in plain words, and wait for one yes. Change nothing that is not on it.
    - **Stays as it is:** what the project already has.
@@ -57,7 +57,7 @@ Whatever covers an area and works stays. Never suggest replacing it with ours.
    - **Added:** the tools the user chose, and the new files.
    - **Gets more lines:** for example `package.json` and `.gitignore`.
    - **Left alone:** files that already have other content.
-   - **Hooks:** which exist, whether they are turned on, and what happens to them.
+   - **Hooks:** which exist, whether they are turned on, and what happens to them. Then each of ours, what it does and the risk without it.
    - **To install:** from `check-computer.mjs`.
 
 If the user wants nothing of ours, decline the step `choices` with their answer, and give the report. The list of what the project has is still useful.

@@ -1,4 +1,6 @@
 import { aiLinesIn } from '../hooks/ai-names.mjs';
+import { ENGLISH } from '../settings.mjs';
+import { otherLanguageIn } from './language.mjs';
 
 const MOST_WORDS = 200;
 const NEEDED = ["What's new", 'Why'];
@@ -33,15 +35,25 @@ export function problemsInText(text) {
   ];
 }
 
-export function problemsIn({ title, body, isPart }) {
+function problemsInLanguage({ title, body }, { pullRequestLanguage }) {
+  const found = pullRequestLanguage === ENGLISH ? [title, body].map(otherLanguageIn).find(Boolean) : null;
+  return found
+    ? [
+        `The title or the text is not in English, but in ${found}. Write it in English, and put foreign words in backticks. If the user wants another language, set "pullRequestLanguage": "any" in checks/settings.json after their yes.`,
+      ]
+    : [];
+}
+
+export function problemsIn({ title, body, isPart }, settings) {
   const sections = sectionsOf(body);
   const find = (name) => sections.find(({ heading }) => sameHeading(heading, name));
   const words = body.split(/\s+/).filter(Boolean).length;
   return [
     ...(title.trim() === '' ? ['The title is empty.'] : []),
     ...NEEDED.filter((name) => !find(name)?.text).map(
-      (name) => `"## ${name}" is missing or empty. Write it in short, plain English.`,
+      (name) => `"## ${name}" is missing or empty. Write it in short, plain words.`,
     ),
+    ...problemsInLanguage({ title, body }, settings),
     ...FILLED_IN.filter(find).map((name) => `Take away "## ${name}". This command fills it in from the real results.`),
     ...(words > MOST_WORDS
       ? [`The text has ${words} words, and the limit is ${MOST_WORDS}. Keep only what the reader needs.`]

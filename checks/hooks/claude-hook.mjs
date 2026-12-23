@@ -2,7 +2,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { Repository } from '../git.mjs';
 import { hasReceipt } from '../receipt.mjs';
-import { adviceToRead, findSkill, gateIsOn, isSkillFile, Session } from './pstack.mjs';
+import { filesInPatch, goesAroundHooks, pullRequestAction, readsSkill } from './agent-commands.mjs';
+import { isAgentHookOn } from './chosen.mjs';
+import { adviceToRead, findSkill, isSkillFile, Session } from './pstack.mjs';
 
 const TEXT_FILE = /\.(md|mdx|txt|rst)$/i;
 const FORGETS = ['compact', 'clear'];
@@ -28,7 +30,7 @@ function onStart({ project, session, input }) {
     session.change({ readBy: [] });
   }
   session.rememberStart(project, project.commitOf('HEAD'));
-  const skill = findSkill(project);
+  const skill = isAgentHookOn(project, 'pstack') ? findSkill(project) : null;
   return skill && !session.hasRead()
     ? {
         hookSpecificOutput: {
@@ -40,18 +42,21 @@ function onStart({ project, session, input }) {
 }
 
 function onPrompt({ session, input }) {
-  if (/^\s*\/poteto-mode\b/.test(input.prompt ?? '')) {
+  if (/^\s*[/$]poteto-mode\b/.test(input.prompt ?? '')) {
     session.markRead();
   }
   return null;
 }
 
 function beforeCommand({ project, input }) {
-  const [, action] =
-    /\bgh(?:\.exe)?(?:\s+-\S+(?:\s+[^-\s]\S*)?)*\s+pr(?:\s+-\S+(?:\s+[^-\s]\S*)?)*\s+(create|new|edit|merge)\b/.exec(
-      input.tool_input?.command ?? '',
-    ) ?? [];
-  if (!action || !gateIsOn(project)) {
+  const command = input.tool_input?.command ?? '';
+  if (goesAroundHooks(command) && isAgentHookOn(project, 'no-bypass')) {
+    return deny(
+      'This command goes around the git hooks, so it is stopped. Fix what the hook found and run git again without it. If a hook is wrong, ask the user.',
+    );
+  }
+  const action = pullRequestAction(command);
+  if (!action || !isAgentHookOn(project, 'pull-requests')) {
     return null;
   }
   return deny(
@@ -65,15 +70,28 @@ const isCommand = (input) => ['Bash', 'PowerShell'].includes(input.tool_name);
 
 const beforeTool = (context) => (isCommand(context.input) ? beforeCommand(context) : beforeEdit(context));
 
-function beforeEdit({ project, session, input }) {
-  const file = resolve(input.cwd, input.tool_input?.file_path ?? input.tool_input?.notebook_path ?? '.');
+function filesToEdit({ cwd, tool_name: tool, tool_input: given = {} }) {
+  const files = tool === 'apply_patch' ? filesInPatch(given.command ?? '') : [given.file_path ?? given.notebook_path];
+  return (files.length > 0 ? files : [undefined]).map((file) => resolve(cwd, file ?? '.'));
+}
+
+function beforeEdit(context) {
+  return (
+    filesToEdit(context.input)
+      .map((file) => beforeFile(context, file))
+      .find(Boolean) ?? null
+  );
+}
+
+function beforeFile({ project, session, input }, file) {
   const target = repositoryAt(dirname(file));
   if (!target) {
     return null;
   }
   const isOther = target.commonFolder !== project.commonFolder;
   const skill = findSkill(project);
-  const mustRead = skill && !TEXT_FILE.test(file) && (!isOther || gateIsOn(target));
+  const mustRead =
+    skill && !TEXT_FILE.test(file) && isAgentHookOn(project, 'pstack') && (!isOther || isAgentHookOn(target, 'pstack'));
   if (mustRead && !session.hasRead(input.agent_id)) {
     return deny(
       `This edit is stopped, because pstack has not been read in this session. ${adviceToRead(skill)} Then make the edit again.`,
@@ -87,10 +105,11 @@ function beforeEdit({ project, session, input }) {
 }
 
 function afterRead({ session, input }) {
-  const { file_path: file, offset, limit, skill } = input.tool_input ?? {};
+  const { command, file_path: file, offset, limit, skill } = input.tool_input ?? {};
   const readFile = input.tool_name === 'Read' && isSkillFile(file) && !offset && !limit;
   const usedSkill = input.tool_name === 'Skill' && /(^|:)poteto-mode$/.test(skill ?? '');
-  if (readFile || usedSkill) {
+  const printedFile = isCommand(input) && readsSkill(command ?? '');
+  if (readFile || usedSkill || printedFile) {
     session.markRead(input.agent_id);
   }
   return null;
@@ -100,7 +119,7 @@ function hasUncheckedCommits(folder, first) {
   const repository = existsSync(folder) ? repositoryAt(folder) : null;
   const head = repository?.commitOf('HEAD');
   const isNew = head && head !== first && repository.git('rev-list', '--count', head, '--not', '--remotes') !== '0';
-  return Boolean(isNew) && gateIsOn(repository) && !hasReceipt(repository, head);
+  return Boolean(isNew) && isAgentHookOn(repository, 'finish-green') && !hasReceipt(repository, head);
 }
 
 function onStop({ session, input }) {

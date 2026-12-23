@@ -1,9 +1,11 @@
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { Repository } from '../git.mjs';
 import { NOT_WRITABLE, whyNotWritable } from '../places.mjs';
+import { settingsFor } from '../settings-for.mjs';
+import { GIT, hooksIn } from './catalog.mjs';
 import { ownHookNames } from './own-git-hooks.mjs';
 
 const OURS = ['pre-commit', 'pre-merge-commit', 'commit-msg', 'pre-push'];
@@ -50,11 +52,26 @@ function checkThatNothingIsLost(repository, folder, names, replace) {
   }
 }
 
+function turnOff(folder) {
+  const ours = OURS.map((name) => join(folder, name)).filter(
+    (path) => existsSync(path) && readFileSync(path, 'utf8').includes(SIGN),
+  );
+  ours.forEach((path) => {
+    rmSync(path);
+  });
+  console.log(`The user chose no git hooks, so none are on. Removed: ${ours.length}.`);
+}
+
 function turnOn({ replace }) {
   const here = dirname(fileURLToPath(import.meta.url));
   const repository = new Repository(here);
   const folder = join(repository.commonFolder, 'hooks');
   const own = ownHookNames(repository);
+  const chosen = hooksIn(settingsFor(repository, 'fast').hooks, GIT);
+  if (chosen.length === 0 && own.length === 0) {
+    turnOff(folder);
+    return;
+  }
   const names = [...new Set([...OURS, ...own])];
   checkPlaces(repository, folder, names);
   checkThatNothingIsLost(repository, folder, names, replace);
@@ -65,7 +82,7 @@ function turnOn({ replace }) {
     chmodSync(join(folder, name), 0o755);
   }
   console.log(
-    `The git hooks are on in ${folder}, for every branch and worktree.${own.length > 0 ? ` The project's own hooks run first: ${own.join(', ')}.` : ''}`,
+    `The git hooks are on in ${folder}, for every branch and worktree: ${chosen.join(', ')}.${own.length > 0 ? ` The project's own hooks run first: ${own.join(', ')}.` : ''}`,
   );
 }
 
