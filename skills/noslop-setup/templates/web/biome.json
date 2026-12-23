@@ -1,0 +1,191 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "plugins": [
+    "./checks/biome/no-timers.grit",
+    "./checks/biome/no-use-effect.grit"
+  ],
+  "files": {
+    "includes": [
+      "**",
+      "!**/.claude",
+      "!**/.agents",
+      "!**/.cursor",
+      "!**/.grok",
+      "!**/.opencode",
+      "!**/.checks",
+      "!**/node_modules",
+      "!**/dist",
+      "!**/build",
+      "!**/out",
+      "!**/coverage",
+      "!**/.next",
+      "!**/.nuxt",
+      "!**/.svelte-kit",
+      "!**/.venv",
+      "!**/venv",
+      "!**/*.min.js",
+      "!**/*.min.css"
+    ]
+  },
+  "formatter": {
+    "enabled": false
+  },
+  "assist": {
+    "enabled": false
+  },
+  "html": {
+    "linter": {
+      "enabled": true
+    },
+    "experimentalFullSupportEnabled": true
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "correctness": {
+        "noUndeclaredVariables": "error",
+        "noUnusedVariables": "error",
+        "noUnusedImports": "error",
+        "noUnusedFunctionParameters": "warn",
+        "noUnknownFunction": {
+          "level": "error",
+          "options": {
+            "ignore": [
+              "theme"
+            ]
+          }
+        }
+      },
+      "security": {
+        "noGlobalEval": "error"
+      },
+      "suspicious": {
+        "useIterableCallbackReturn": "warn",
+        "noShadowRestrictedNames": "warn",
+        "noAssignInExpressions": "warn",
+        "noImplicitAnyLet": "warn",
+        "noUnknownAtRules": {
+          "level": "error",
+          "options": {
+            "ignore": [
+              "tailwind"
+            ]
+          }
+        }
+      },
+      "style": {
+        "useTemplate": "warn",
+        "useConst": "warn",
+        "noDescendingSpecificity": "warn",
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "paths": {
+              "react": {
+                "importNames": [
+                  "useEffect",
+                  "useLayoutEffect",
+                  "useInsertionEffect"
+                ],
+                "message": "useEffect is banned: it hides where a change comes from. Derive the value during render, handle actions in the event handler, or use the data and subscription helpers of this project instead."
+              },
+              "timers": "Timer modules are banned: a timer hides a race condition instead of fixing it. Await the promise or listen for the real event instead.",
+              "node:timers": "Timer modules are banned: a timer hides a race condition instead of fixing it. Await the promise or listen for the real event instead.",
+              "timers/promises": "Timer modules are banned: a timer hides a race condition instead of fixing it. Await the promise or listen for the real event instead.",
+              "node:timers/promises": "Timer modules are banned: a timer hides a race condition instead of fixing it. Await the promise or listen for the real event instead."
+            }
+          }
+        }
+      },
+      "complexity": {
+        "noImportantStyles": "warn"
+      },
+      "a11y": {
+        "useAltText": "error",
+        "noLabelWithoutControl": {
+          "level": "warn",
+          "options": {
+            "inputComponents": [
+              "Input",
+              "InputNumber",
+              "TextField",
+              "Textarea",
+              "TextArea",
+              "Select",
+              "Checkbox",
+              "Radio",
+              "Switch",
+              "Slider"
+            ]
+          }
+        },
+        "useButtonType": "warn",
+        "useHeadingContent": "warn",
+        "noRedundantAlt": "warn",
+        "noSvgWithoutTitle": "warn"
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": [
+        "**/*.js"
+      ],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noUnusedVariables": "warn"
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "**/*.ts",
+        "**/*.tsx",
+        "**/*.mts"
+      ],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noUndeclaredVariables": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/__tests__/**"
+      ],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noUndeclaredVariables": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "**/*.html"
+      ],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noUndeclaredVariables": "warn",
+            "noUnusedVariables": "warn"
+          }
+        }
+      }
+    }
+  ],
+  "css": {
+    "parser": {
+      "tailwindDirectives": true,
+      "cssModules": true
+    }
+  }
+}

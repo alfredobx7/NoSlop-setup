@@ -1,0 +1,90 @@
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { delimiter, join } from 'node:path';
+
+const MOST_TIME_TO_STOP = 5000;
+const FROM_A_GIT_HOOK = /^GIT_(DIR|WORK_TREE|INDEX_FILE|PREFIX|OBJECT_DIRECTORY|ALTERNATE_OBJECT_DIRECTORIES)$/;
+const HIDDEN_GIT_SETTINGS = /^GIT_(CONFIG_(COUNT|PARAMETERS|KEY_\d+|VALUE_\d+)|EXTERNAL_DIFF|DIFF_OPTS|ATTR_SOURCE)$/;
+const MAKES_NODE_TESTS_LOOK_GREEN = /^NODE_TEST_CONTEXT$/;
+const NOT_PASSED_ON = [FROM_A_GIT_HOOK, HIDDEN_GIT_SETTINGS, MAKES_NODE_TESTS_LOOK_GREEN];
+
+export function cleanEnvironment() {
+  const kept = Object.entries(process.env).filter(([name]) => !NOT_PASSED_ON.some((pattern) => pattern.test(name)));
+  return { ...Object.fromEntries(kept), GIT_NO_REPLACE_OBJECTS: '1' };
+}
+
+function environmentFor(folder) {
+  const source = join(folder, 'src');
+  const sources = existsSync(join(source, '__init__.py')) ? [folder] : [folder, source].filter(existsSync);
+  return { ...cleanEnvironment(), PYTHONPATH: [...sources, process.env.PYTHONPATH].filter(Boolean).join(delimiter) };
+}
+
+function killGroup(id) {
+  try {
+    process.kill(-id, 'SIGKILL');
+  } catch (error) {
+    if (error.code !== 'ESRCH') {
+      throw error;
+    }
+  }
+}
+
+function stopWithChildren(child) {
+  if (process.platform === 'win32') {
+    spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], {
+      windowsHide: true,
+      timeout: MOST_TIME_TO_STOP,
+      stdio: 'ignore',
+    });
+  } else {
+    killGroup(child.pid);
+  }
+  child.stdout.destroy();
+  child.stderr.destroy();
+  child.unref();
+}
+
+function stopWhenTooSlow(child, mostSeconds, finish) {
+  const limit = AbortSignal.timeout(Math.round(mostSeconds * 1000));
+  const stop = () => {
+    finish(null, null, true);
+    stopWithChildren(child);
+  };
+  limit.addEventListener('abort', stop);
+  child.on('close', () => limit.removeEventListener('abort', stop));
+  child.on('error', () => limit.removeEventListener('abort', stop));
+}
+
+export function run(command, args, { folder, shell = false, mostSeconds = 0, variables = {} }) {
+  const started = Date.now();
+  return new Promise((resolve) => {
+    const child = spawn(command, args, {
+      cwd: folder,
+      env: { ...environmentFor(folder), ...variables },
+      shell,
+      windowsHide: true,
+      detached: mostSeconds > 0 && process.platform !== 'win32',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    const stdout = [];
+    const stderr = [];
+    const finish = (exitCode, startError = null, isTooSlow = false) => {
+      resolve({
+        command: [command, ...args].join(' '),
+        exitCode,
+        startError,
+        isTooSlow,
+        seconds: (Date.now() - started) / 1000,
+        stdout: Buffer.concat(stdout).toString('utf8'),
+        stderr: Buffer.concat(stderr).toString('utf8'),
+      });
+    };
+    child.stdout.on('data', (chunk) => stdout.push(chunk));
+    child.stderr.on('data', (chunk) => stderr.push(chunk));
+    child.on('error', (error) => finish(null, error));
+    child.on('close', (exitCode) => finish(exitCode));
+    if (mostSeconds > 0) {
+      stopWhenTooSlow(child, mostSeconds, finish);
+    }
+  });
+}

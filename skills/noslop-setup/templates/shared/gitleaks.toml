@@ -1,0 +1,41 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "The checksums of the installed files, in the list that the NoSlop installer writes."
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''(^|/)\.(claude|agents|cursor|grok|opencode)/noslop-files\.json$''']
+regexes = ['''^[0-9a-f]{64}$''']
+
+[[rules]]
+id = "password-in-code"
+description = "A password is written in the code. Read it from an environment variable instead, keep the real value in .env, and change the password if it was ever committed."
+regex = '''(?i)\b[a-z_]*(?:password|passwd|pwd)(?:_?[0-9]+|_(?:prod|dev|test|staging))?["'\]]*\s*(?::\s*(?:string|str)\s*)?[:=]\s*["'`]([^"'`\s$%{}<>/]{4,}[0-9][^"'`\s$%{}<>/]{3,})["'`]'''
+secretGroup = 1
+keywords = ["password", "passwd", "pwd"]
+
+[[rules.allowlists]]
+regexes = ['''(?i)example|changeme|placeholder|your[-_]''']
+paths = ['''(?i)(^|/)(tests?|fixtures|__tests__)/''', '''(?i)(^|/)test_[^/]+\.py$''', '''(?i)\.(test|spec)\.[a-z]+$''']
+
+[[rules]]
+id = "password-in-address"
+description = "An address contains a password. Read the whole address from an environment variable instead, keep the real value in .env, and change the password if it was ever committed."
+regex = '''(?i)\b[a-z][a-z0-9+]*://[^\s:/@"'`]*:([^\s:/@"'`$%{}<>]{4,})@[a-z0-9.-]+'''
+secretGroup = 1
+keywords = ["://"]
+
+[[rules.allowlists]]
+regexTarget = "match"
+regexes = ['''(?i)@(localhost|127\.0\.0\.1|db|postgres|redis|mysql)$''', '''(?i)example|changeme|placeholder|your[-_]|:(password|pass|postgres|root|secret)@''']
+
+[[rules]]
+id = "check-suppression"
+description = "Turning off a check is banned. Remove this text and fix the code that the check complains about instead. If the check itself is wrong, ask the user."
+regex = '''ast-grep-ignore|gitleaks:allow'''
+path = '''\.(?:[cm]?[jt]sx?|py|css|html)$'''
+keywords = ["ast-grep-ignore", "gitleaks:allow"]
+
+[[rules.allowlists]]
+paths = ['''(^|/)\.(claude|agents|cursor|grok|opencode)/''']

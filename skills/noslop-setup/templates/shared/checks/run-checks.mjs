@@ -1,0 +1,121 @@
+import { stripVTControlCharacters } from 'node:util';
+import { checkCode } from './code-checks.mjs';
+import { withCopyOf } from './code-copy.mjs';
+import { thingsToLookAt } from './look-at.mjs';
+import { runOwnCheck } from './own-checks.mjs';
+import { run } from './process.mjs';
+import { checkProof } from './proof.mjs';
+import { outputOf, problemAs, skipped } from './results.mjs';
+import { filesIn, testsIn } from './run-details.mjs';
+import { toolTitle } from './tools.mjs';
+
+const LAST_LINES = 40;
+const MOST_FAILURES = 15;
+const FAILURE = /^\s*(not ok\b|✖|✗|×|FAIL(ED)?\b|--- FAIL)/;
+const ONLY_IN_YOUR_FOLDER =
+  'The check runs on a copy of the commit. If it needs a file that is not in git, name the file in "alsoCopy" in checks/settings.json.';
+
+function importantLines(output) {
+  const lines = output.trim().split('\n');
+  const failures = lines
+    .slice(0, -LAST_LINES)
+    .filter((line) => FAILURE.test(stripVTControlCharacters(line)))
+    .slice(0, MOST_FAILURES);
+  return [
+    ...(failures.length > 0 ? ['Lines that look like failures:', ...failures] : []),
+    'The last lines:',
+    ...lines.slice(-LAST_LINES),
+  ].join('\n');
+}
+
+async function checkCommand(name, command, folder, { mostMinutes, mostSeconds }) {
+  const result = await run(command, [], { folder, shell: true, mostSeconds });
+  const output = outputOf(result);
+  const common = { name, command, seconds: result.seconds, exitCode: result.exitCode, output };
+  if (result.isTooSlow) {
+    return {
+      ...common,
+      state: 'failed',
+      summary: 'did not finish',
+      findings: [
+        problemAs(
+          `${command} did not finish in ${mostMinutes} minutes, so it was stopped. Look for a test that waits for something that never happens, or a program that was started and left running. If it really needs more time, change "mostMinutes" in checks/settings.json.\n${importantLines(output)}`,
+        ),
+      ],
+    };
+  }
+  return result.exitCode === 0
+    ? { ...common, state: 'passed', summary: 'exit code 0', findings: [] }
+    : {
+        ...common,
+        state: 'failed',
+        summary: `exit code ${result.exitCode}`,
+        findings: [problemAs(`${command} failed. ${ONLY_IN_YOUR_FOLDER}\n${importantLines(output)}`)],
+      };
+}
+
+const PROOF = 'New tests prove the change';
+
+const planned = (name, command, state) => ({
+  ...skipped(name, command, state === 'running' ? 'started' : 'has not started'),
+  state,
+});
+
+async function runFull(context, changes, noNewTest, onProgress) {
+  const { repository, settings } = context;
+  return withCopyOf(repository, 'HEAD', settings.alsoCopy, async (folder) => {
+    const slow = [
+      ...(settings.build
+        ? [['Build', settings.build, () => checkCommand('Build', settings.build, folder, settings)]]
+        : []),
+      ...settings.ownChecks.map((check) => [check.name, check.command, () => runOwnCheck(context, check)]),
+      ['Tests', settings.tests.all, () => checkCommand('Tests', settings.tests.all, folder, settings)],
+      [PROOF, settings.tests.file.join(' '), () => checkProof({ ...context, folder }, changes, noNewTest)],
+    ];
+    const waiting = slow.map(([name, command]) => planned(name, command, 'waiting'));
+    onProgress([...settings.tools.map((name) => planned(toolTitle(name), toolTitle(name), 'running')), ...waiting]);
+    const checks = await checkCode({ ...context, folder, changes });
+    for (const [index, [name, command, start]] of slow.entries()) {
+      onProgress([...checks, planned(name, command, 'running'), ...waiting.slice(index + 1)]);
+      const isStopped = checks.some(({ state }) => state === 'failed');
+      checks.push(isStopped ? skipped(name, command, 'did not run, because an earlier check stopped') : await start());
+    }
+    return checks;
+  });
+}
+
+export async function runChecks(repository, settings, { mode, noNewTest, onProgress }) {
+  const includeUncommitted = mode === 'fast';
+  const { base, note } = repository.findBase(settings.base, 'HEAD', { includeUncommitted });
+  const changes = repository.changesSince(base, { includeUncommitted });
+  const context = { repository, settings, base, mode };
+  const checks = includeUncommitted
+    ? await checkCode({ ...context, folder: repository.folder, changes })
+    : await runFull(context, changes, noNewTest, onProgress);
+  const lookAt = [
+    ...(includeUncommitted && settings.ownChecks.length > 0
+      ? [
+          `Not run here, only in the check before a push: ${settings.ownChecks.map(({ name }) => name).join(', ')}${settings.tools.length === 0 ? '. Nothing else is chosen, so this check looked at nothing' : ''}`,
+        ]
+      : []),
+    ...(note ? [note] : []),
+    ...(noNewTest ? [`No new test for this change. Reason given: ${noNewTest}`] : []),
+    ...(settings.alsoCopy.length > 0
+      ? [`These files are outside git and were copied in: ${settings.alsoCopy.join(', ')}`]
+      : []),
+    ...(base ? thingsToLookAt(repository, settings, base, changes) : []),
+  ];
+  const details = {
+    files: filesIn(settings, changes),
+    tests: includeUncommitted
+      ? null
+      : testsIn(repository, settings, changes, 'HEAD', checks.find(({ proofs }) => proofs)?.proofs),
+  };
+  return {
+    checks,
+    lookAt,
+    base,
+    ...details,
+    comparedWith: base ? `${settings.base} (${base.slice(0, 7)})` : 'nothing, this is the first code',
+  };
+}

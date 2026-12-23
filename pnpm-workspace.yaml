@@ -1,0 +1,4 @@
+onlyBuiltDependencies:
+  - "@ast-grep/cli"
+allowBuilds:
+  "@ast-grep/cli": true

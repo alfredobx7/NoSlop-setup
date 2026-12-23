@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1842" height="531" viewBox="0 0 1842 531" role="img" aria-labelledby="title description">
+  <title id="title">NoSlop-setup</title>
+  <desc id="description">Pixel block letters with a turquoise-to-pink neon gradient on a dark background, surrounded by a thin rounded gradient border.</desc>
+  <defs>
+    <linearGradient id="frame" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0" stop-color="#00f1d8"/>
+      <stop offset=".48" stop-color="#71a5c1"/>
+      <stop offset="1" stop-color="#ed55b3"/>
+    </linearGradient>
+    <linearGradient id="letter" gradientUnits="userSpaceOnUse" x1="129" y1="0" x2="1713" y2="0">
+      <stop offset="0" stop-color="#00f0d7"/>
+      <stop offset=".19" stop-color="#00d6dc"/>
+      <stop offset=".29" stop-color="#00bce9"/>
+      <stop offset=".39" stop-color="#379ae7"/>
+      <stop offset=".50" stop-color="#9f57da"/>
+      <stop offset=".75" stop-color="#bd54da"/>
+      <stop offset="1" stop-color="#f25eae"/>
+    </linearGradient>
+    <filter id="glow" x="-10%" y="-30%" width="120%" height="160%">
+      <feGaussianBlur stdDeviation="11"/>
+    </filter>
+    <g id="wordmark">
+      <rect x="129" y="113" width="51" height="31"/>
+      <rect x="129" y="147" width="68" height="31"/>
+      <rect x="129" y="181" width="34" height="31"/>
+      <rect x="129" y="215" width="34" height="31"/>
+      <rect x="129" y="249" width="34" height="31"/>
+      <rect x="129" y="283" width="34" height="31"/>
+      <rect x="129" y="317" width="34" height="31"/>
+      <rect x="248" y="113" width="34" height="31"/>
+      <rect x="248" y="147" width="34" height="31"/>
+      <rect x="248" y="181" width="34" height="31"/>
+      <rect x="248" y="215" width="34" height="31"/>
+      <rect x="214" y="249" width="68" height="31"/>
+      <rect x="231" y="283" width="51" height="31"/>
+      <rect x="248" y="317" width="34" height="31"/>
+      <rect x="180" y="181" width="34" height="31"/>
+      <rect x="197" y="215" width="34" height="31"/>
+      <rect x="317" y="181" width="102" height="31"/>
+      <rect x="300" y="215" width="34" height="31"/>
+      <rect x="402" y="215" width="34" height="31"/>
+      <rect x="300" y="249" width="34" height="31"/>
+      <rect x="402" y="249" width="34" height="31"/>
+      <rect x="300" y="283" width="34" height="31"/>
+      <rect x="402" y="283" width="34" height="31"/>
+      <rect x="317" y="317" width="102" height="31"/>
+      <rect x="453" y="113" width="119" height="31"/>
+      <rect x="453" y="147" width="34" height="31"/>
+      <rect x="453" y="181" width="34" height="31"/>
+      <rect x="453" y="215" width="119" height="31"/>
+      <rect x="538" y="249" width="34" height="31"/>
+      <rect x="538" y="283" width="34" height="31"/>
+      <rect x="453" y="317" width="119" height="31"/>
+      <rect x="590" y="113" width="34" height="31"/>
+      <rect x="590" y="147" width="34" height="31"/>
+      <rect x="590" y="181" width="34" height="31"/>
+      <rect x="590" y="215" width="34" height="31"/>
+      <rect x="590" y="249" width="34" height="31"/>
+      <rect x="590" y="283" width="34" height="31"/>
+      <rect x="590" y="317" width="34" height="31"/>
+      <rect x="658" y="181" width="102" height="31"/>
+      <rect x="641" y="215" width="34" height="31"/>
+      <rect x="743" y="215" width="34" height="31"/>
+      <rect x="641" y="249" width="34" height="31"/>
+      <rect x="743" y="249" width="34" height="31"/>
+      <rect x="641" y="283" width="34" height="31"/>
+      <rect x="743" y="283" width="34" height="31"/>
+      <rect x="658" y="317" width="102" height="31"/>
+      <rect x="794" y="181" width="102" height="31"/>
+      <rect x="794" y="215" width="34" height="31"/>
+      <rect x="879" y="215" width="34" height="31"/>
+      <rect x="794" y="249" width="34" height="31"/>
+      <rect x="879" y="249" width="34" height="31"/>
+      <rect x="794" y="283" width="34" height="31"/>
+      <rect x="879" y="283" width="34" height="31"/>
+      <rect x="794" y="317" width="102" height="31"/>
+      <rect x="794" y="351" width="34" height="31"/>
+      <rect x="794" y="385" width="34" height="31"/>
+      <rect x="931" y="249" width="85" height="31"/>
+      <rect x="1033" y="181" width="119" height="31"/>
+      <rect x="1033" y="215" width="34" height="31"/>
+      <rect x="1033" y="249" width="119" height="31"/>
+      <rect x="1118" y="283" width="34" height="31"/>
+      <rect x="1033" y="317" width="119" height="31"/>
+      <rect x="1186" y="181" width="102" height="31"/>
+      <rect x="1169" y="215" width="34" height="31"/>
+      <rect x="1271" y="215" width="34" height="31"/>
+      <rect x="1169" y="249" width="136" height="31"/>
+      <rect x="1169" y="283" width="34" height="31"/>
+      <rect x="1186" y="317" width="102" height="31"/>
+      <rect x="1356" y="113" width="34" height="31"/>
+      <rect x="1356" y="147" width="34" height="31"/>
+      <rect x="1322" y="181" width="102" height="31"/>
+      <rect x="1356" y="215" width="34" height="31"/>
+      <rect x="1356" y="249" width="34" height="31"/>
+      <rect x="1356" y="283" width="34" height="31"/>
+      <rect x="1356" y="317" width="68" height="31"/>
+      <rect x="1441" y="181" width="34" height="31"/>
+      <rect x="1543" y="181" width="34" height="31"/>
+      <rect x="1441" y="215" width="34" height="31"/>
+      <rect x="1543" y="215" width="34" height="31"/>
+      <rect x="1441" y="249" width="34" height="31"/>
+      <rect x="1543" y="249" width="34" height="31"/>
+      <rect x="1441" y="283" width="34" height="31"/>
+      <rect x="1543" y="283" width="34" height="31"/>
+      <rect x="1458" y="317" width="102" height="31"/>
+      <rect x="1594" y="181" width="102" height="31"/>
+      <rect x="1594" y="215" width="34" height="31"/>
+      <rect x="1679" y="215" width="34" height="31"/>
+      <rect x="1594" y="249" width="34" height="31"/>
+      <rect x="1679" y="249" width="34" height="31"/>
+      <rect x="1594" y="283" width="34" height="31"/>
+      <rect x="1679" y="283" width="34" height="31"/>
+      <rect x="1594" y="317" width="102" height="31"/>
+      <rect x="1594" y="351" width="34" height="31"/>
+      <rect x="1594" y="385" width="34" height="31"/>
+    </g>
+  </defs>
+  <rect width="1842" height="531" fill="#101419"/>
+  <rect x="30.5" y="31.5" width="1781" height="467" rx="38" fill="none" stroke="url(#frame)" stroke-width="5"/>
+  <use xlink:href="#wordmark" fill="url(#letter)" filter="url(#glow)" opacity=".86"/>
+  <use xlink:href="#wordmark" fill="url(#letter)"/>
+</svg>

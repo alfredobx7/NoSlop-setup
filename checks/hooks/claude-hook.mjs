@@ -1,0 +1,147 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { Repository } from '../git.mjs';
+import { hasReceipt } from '../receipt.mjs';
+import { adviceToRead, findSkill, gateIsOn, isSkillFile, Session } from './pstack.mjs';
+
+const TEXT_FILE = /\.(md|mdx|txt|rst)$/i;
+const FORGETS = ['compact', 'clear'];
+
+function repositoryAt(path) {
+  const folder = existsSync(path) ? path : dirname(path);
+  if (folder !== path) {
+    return repositoryAt(folder);
+  }
+  try {
+    return new Repository(folder);
+  } catch {
+    return null;
+  }
+}
+
+const deny = (reason) => ({
+  hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason },
+});
+
+function onStart({ project, session, input }) {
+  if (FORGETS.includes(input.source)) {
+    session.change({ readBy: [] });
+  }
+  session.rememberStart(project, project.commitOf('HEAD'));
+  const skill = findSkill(project);
+  return skill && !session.hasRead()
+    ? {
+        hookSpecificOutput: {
+          hookEventName: 'SessionStart',
+          additionalContext: `Before you change any code in this project: ${adviceToRead(skill)} Code edits are stopped until then.`,
+        },
+      }
+    : null;
+}
+
+function onPrompt({ session, input }) {
+  if (/^\s*\/poteto-mode\b/.test(input.prompt ?? '')) {
+    session.markRead();
+  }
+  return null;
+}
+
+function beforeCommand({ project, input }) {
+  const [, action] =
+    /\bgh(?:\.exe)?(?:\s+-\S+(?:\s+[^-\s]\S*)?)*\s+pr(?:\s+-\S+(?:\s+[^-\s]\S*)?)*\s+(create|new|edit|merge)\b/.exec(
+      input.tool_input?.command ?? '',
+    ) ?? [];
+  if (!action || !gateIsOn(project)) {
+    return null;
+  }
+  return deny(
+    action === 'merge'
+      ? 'Only the user merges pull requests. Give them the link instead.'
+      : 'Use node checks/pr.mjs instead. It checks the description, fills in the test results and adds the images.',
+  );
+}
+
+const isCommand = (input) => ['Bash', 'PowerShell'].includes(input.tool_name);
+
+const beforeTool = (context) => (isCommand(context.input) ? beforeCommand(context) : beforeEdit(context));
+
+function beforeEdit({ project, session, input }) {
+  const file = resolve(input.cwd, input.tool_input?.file_path ?? input.tool_input?.notebook_path ?? '.');
+  const target = repositoryAt(dirname(file));
+  if (!target) {
+    return null;
+  }
+  const isOther = target.commonFolder !== project.commonFolder;
+  const skill = findSkill(project);
+  const mustRead = skill && !TEXT_FILE.test(file) && (!isOther || gateIsOn(target));
+  if (mustRead && !session.hasRead(input.agent_id)) {
+    return deny(
+      `This edit is stopped, because pstack has not been read in this session. ${adviceToRead(skill)} Then make the edit again.`,
+    );
+  }
+  session.rememberStart(target, target.commitOf('HEAD'));
+  if (isOther && mustRead) {
+    new Session(target, input.session_id).markRead(input.agent_id);
+  }
+  return null;
+}
+
+function afterRead({ session, input }) {
+  const { file_path: file, offset, limit, skill } = input.tool_input ?? {};
+  const readFile = input.tool_name === 'Read' && isSkillFile(file) && !offset && !limit;
+  const usedSkill = input.tool_name === 'Skill' && /(^|:)poteto-mode$/.test(skill ?? '');
+  if (readFile || usedSkill) {
+    session.markRead(input.agent_id);
+  }
+  return null;
+}
+
+function hasUncheckedCommits(folder, first) {
+  const repository = existsSync(folder) ? repositoryAt(folder) : null;
+  const head = repository?.commitOf('HEAD');
+  const isNew = head && head !== first && repository.git('rev-list', '--count', head, '--not', '--remotes') !== '0';
+  return Boolean(isNew) && gateIsOn(repository) && !hasReceipt(repository, head);
+}
+
+function onStop({ session, input }) {
+  if (input.stop_hook_active) {
+    return null;
+  }
+  const unchecked = Object.entries(session.state.startedAt)
+    .filter(([folder, first]) => hasUncheckedCommits(folder, first))
+    .map(([folder]) => folder);
+  return unchecked.length === 0
+    ? null
+    : {
+        decision: 'block',
+        reason: `There are new commits without a green check in: ${unchecked.join(', ')}. Run node checks/check.mjs there and fix what it finds. If it cannot become green, tell the user exactly what failed.`,
+      };
+}
+
+const EVENTS = {
+  SessionStart: onStart,
+  UserPromptSubmit: onPrompt,
+  PreToolUse: beforeTool,
+  PostToolUse: afterRead,
+  Stop: onStop,
+};
+
+function answerTo(input) {
+  try {
+    const project = repositoryAt(process.env.CLAUDE_PROJECT_DIR ?? input.cwd);
+    if (!project) {
+      throw new Error('The project folder is not a git repository.');
+    }
+    return EVENTS[input.hook_event_name]?.({ input, project, session: new Session(project, input.session_id) });
+  } catch (error) {
+    console.error(error.message);
+    return input.hook_event_name === 'PreToolUse' && !isCommand(input)
+      ? deny(`The pstack check could not run, so the edit is stopped. Tell the user: ${error.message}`)
+      : null;
+  }
+}
+
+const answer = answerTo(JSON.parse(readFileSync(0, 'utf8')));
+if (answer) {
+  console.log(JSON.stringify(answer));
+}

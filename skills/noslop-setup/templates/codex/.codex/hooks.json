@@ -1,0 +1,18 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "^(startup|resume|clear|fork)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"const p=require('path'),f=require('fs'),g=p.join('checks','hooks','run-dashboard.mjs');let d=process.cwd();while(!f.existsSync(p.join(d,g))&&p.dirname(d)!==d)d=p.dirname(d);if(f.existsSync(p.join(d,g)))import(require('url').pathToFileURL(p.join(d,g)))\"",
+            "async": true,
+            "timeout": 86400,
+            "statusMessage": "Starting the dashboard"
+          }
+        ]
+      }
+    ]
+  }
+}

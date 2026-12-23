@@ -1,0 +1,62 @@
+name: Pull request
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pull-request-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  size:
+    name: Code lines
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Get the code with actions/checkout 7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Get Node.js with actions/setup-node 7.2.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 22
+      - name: Count the changed lines of code
+        env:
+          BASE: ${{ github.base_ref }}
+          SCRIPT: checks/pr-size.mjs
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/base" "origin/$BASE"
+          if [ -f "$RUNNER_TEMP/base/$SCRIPT" ]; then SCRIPT="$RUNNER_TEMP/base/$SCRIPT"; fi
+          node "$SCRIPT" --base "origin/$BASE"
+
+  checks:
+    name: Lint and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Get the code with actions/checkout 7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Get Node.js with actions/setup-node 7.2.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 22
+      - name: Install what the project needs
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+      - name: Install gitleaks
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl --fail --silent --show-error --location --output gitleaks.tar.gz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tar.gz" | sha256sum --check
+          sudo tar --extract --gzip --file gitleaks.tar.gz --directory /usr/local/bin gitleaks
+      - name: Run lint, types, secrets, the build and the tests
+        run: node checks/check.mjs --no-new-test "On GitHub the tests run, but not the proof that new tests fail on the old code. That runs before the push."

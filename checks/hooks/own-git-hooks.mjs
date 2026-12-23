@@ -1,0 +1,45 @@
+import { spawnSync } from 'node:child_process';
+import { accessSync, constants, existsSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { settingsFor } from '../settings-for.mjs';
+import { Stop } from './stop.mjs';
+
+const CLIENT_HOOK =
+  /^(applypatch-msg|pre-applypatch|post-applypatch|pre-commit|pre-merge-commit|prepare-commit-msg|commit-msg|post-commit|pre-rebase|post-checkout|post-merge|pre-push|post-rewrite|pre-auto-gc)$/;
+
+const folderFor = (repository) => {
+  const { ownHooks } = settingsFor(repository, 'fast');
+  return ownHooks ? join(repository.folder, ownHooks) : null;
+};
+
+export function ownHookNames(repository) {
+  const folder = folderFor(repository);
+  return folder && existsSync(folder) ? readdirSync(folder).filter((name) => CLIENT_HOOK.test(name)) : [];
+}
+
+function canRun(path) {
+  try {
+    accessSync(path, constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function runOwnHook(repository, name, args, input) {
+  if (!ownHookNames(repository).includes(name)) {
+    return;
+  }
+  const path = join(folderFor(repository), name);
+  if (!canRun(path)) {
+    throw new Stop(`The project's own hook ${path} may not be run as a program. Run: chmod +x "${path}"`);
+  }
+  const script = path.replaceAll('\\', '/');
+  const { status, error } = spawnSync('sh', ['-c', '"$0" "$@"', script, ...args], {
+    stdio: [input === null ? 'inherit' : 'pipe', 'inherit', 'inherit'],
+    input: input ?? undefined,
+  });
+  if (error || status !== 0) {
+    throw new Stop(`Stopped by the project's own hook: ${path}${error ? ` (${error.message})` : ''}`);
+  }
+}

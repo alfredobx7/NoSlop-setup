@@ -1,0 +1,17 @@
+or {
+  JsReferenceIdentifier() as $timer where { $timer <: or { `setTimeout`, `setInterval`, `setImmediate` } },
+  `window.setTimeout` as $timer,
+  `window.setInterval` as $timer,
+  `window.setImmediate` as $timer,
+  `globalThis.setTimeout` as $timer,
+  `globalThis.setInterval` as $timer,
+  `globalThis.setImmediate` as $timer,
+  `self.setTimeout` as $timer,
+  `self.setInterval` as $timer,
+  `self.setImmediate` as $timer,
+  `global.setTimeout` as $timer,
+  `global.setInterval` as $timer,
+  `global.setImmediate` as $timer
+} where {
+  register_diagnostic(span=$timer, message="Timers are banned: a timer hides a race condition instead of fixing it. Await the promise or listen for the real event instead. Real scheduling goes through one named helper that the user has approved.")
+}
