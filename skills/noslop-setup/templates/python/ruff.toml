@@ -1,0 +1,18 @@
+extend-exclude = [".claude", ".agents", ".cursor", ".grok", ".opencode", ".checks", "out", "coverage"]
+
+[lint]
+select = ["F", "E721", "E722", "E9", "B", "PLE", "TID251", "S102", "S110", "S112", "S307", "S501", "S506", "S602", "S605", "S608"]
+ignore = ["B905", "F541"]
+
+[lint.per-file-ignores]
+"__init__.py" = ["F401"]
+
+[lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Body", "fastapi.Cookie", "fastapi.Depends", "fastapi.File", "fastapi.Form", "fastapi.Header", "fastapi.Path", "fastapi.Query", "fastapi.Security"]
+
+[lint.flake8-tidy-imports.banned-api]
+"time.sleep".msg = "a pause hides a race condition instead of fixing it. Wait for the real event, task or response instead. Real scheduling goes through one named helper that the user has approved."
+"asyncio.sleep".msg = "a pause hides a race condition instead of fixing it. Wait for the real event, task or response instead. Real scheduling goes through one named helper that the user has approved."
+"anyio.sleep".msg = "a pause hides a race condition instead of fixing it. Wait for the real event, task or response instead. Real scheduling goes through one named helper that the user has approved."
+"trio.sleep".msg = "a pause hides a race condition instead of fixing it. Wait for the real event, task or response instead. Real scheduling goes through one named helper that the user has approved."
+"threading.Timer".msg = "a pause hides a race condition instead of fixing it. Wait for the real event, task or response instead. Real scheduling goes through one named helper that the user has approved."

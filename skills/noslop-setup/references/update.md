@@ -1,0 +1,25 @@
+# Update or remove the checks
+
+The checks in a project are copies. Updating NoSlop itself does not change them.
+
+## Update
+
+1. The user runs the install command again, so this skill is the newest version. If the installer stops and lists files, show the list to the user and ask which to keep. Never choose `--replace` for them. If there are uncommitted files, they are committed first.
+2. Make a branch, such as `update-checks`.
+3. Run `node <this skill's folder>/scripts/update-checks.mjs`. It replaces our files in `checks/`. It also adds the hook that starts the dashboard, in `.claude/settings.json` and `.codex/hooks.json`. It keeps `settings.json`, `own-hooks.json` and the project's own rules.
+4. Run `git diff`. If the project had changed one of our files, show the user what was replaced.
+5. If `package.json` or `pyproject.toml` lists the tools, compare their versions with `templates/versions.json` in this skill. Show the user the differences, and update and install only after a yes.
+6. If the project is on GitHub and has no `.github/workflows/pull-request.yml`, ask [the question about GitHub](checks.md#on-github). On a yes, run `add-checks.mjs` again with the same options and `--github`. Give `--tools` the list in `checks/settings.json`, or `none` if the list is empty. It keeps the project's own files, and writes our block in `AGENTS.md` again.
+7. A dashboard that is open still runs the old version: `node checks/dashboard.mjs --stop`. The next session starts the new one.
+8. If the script says that `gitleaks.toml` misses a block, show the block to the user and add it after a yes.
+9. If `docs/project.md` says that the user chose no git hooks, leave out `turn-on.mjs`, and delete the line about git hooks in `AGENTS.md` again if it came back.
+10. Run `node checks/hooks/turn-on.mjs`, commit, and run `node checks/check.mjs`.
+
+## Remove
+
+Do it in this order, because the hooks stop every commit when `checks/` is gone:
+
+1. Delete `pre-commit`, `pre-merge-commit`, `commit-msg` and `pre-push` in git's hooks folder (`git rev-parse --git-common-dir`, then `hooks/`), but only files that contain `NoSlop`. With Husky, delete the `git-hook.mjs` lines in `.husky/` instead. Everyone else with a clone must do the same before they pull the removal. If the project has its own hooks in a folder, turn them on again: `git config core.hooksPath <folder>`.
+2. Run `node checks/dashboard.mjs --stop`. Delete the `claude-hook.mjs` and `start-dashboard.mjs` entries in `.claude/settings.json`, the `run-dashboard.mjs` entry in `.codex/hooks.json`, and the NoSlop block in `AGENTS.md`.
+3. Delete `.github/workflows/pull-request.yml`, if it runs `checks/`. If its checks are required on GitHub, the user removes them from the ruleset first, or nothing can be merged.
+4. Delete `checks/` and the settings files that were added, after the user has seen the list. Also remove the `check` script and the tools that were added to `package.json`.

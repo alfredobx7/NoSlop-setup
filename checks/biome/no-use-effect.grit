@@ -1,0 +1,10 @@
+or {
+  `useEffect($args)`,
+  `$object.useEffect`,
+  `useLayoutEffect($args)`,
+  `$object.useLayoutEffect`,
+  `useInsertionEffect($args)`,
+  `$object.useInsertionEffect`
+} as $call where {
+  register_diagnostic(span=$call, message="useEffect is banned: it hides where a change comes from. Derive the value during render, handle actions in the event handler, or use the data and subscription helpers of this project instead.")
+}

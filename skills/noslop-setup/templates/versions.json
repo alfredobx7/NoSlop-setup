@@ -1,0 +1,14 @@
+{
+  "npm": {
+    "@biomejs/biome": "2.6.11",
+    "@ast-grep/cli": "0.51.4",
+    "typescript": "7.1.2",
+    "pyright": "1.1.414"
+  },
+  "python": {
+    "ruff": "0.17.8"
+  },
+  "system": {
+    "gitleaks": "8.30.1"
+  }
+}

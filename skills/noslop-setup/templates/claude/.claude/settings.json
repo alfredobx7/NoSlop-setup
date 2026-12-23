@@ -1,0 +1,13 @@
+{
+  "attribution": { "commit": "", "pr": "", "sessionUrl": false },
+  "hooks": {
+    "SessionStart": [
+      { "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/checks/hooks/claude-hook.mjs\"" }] },
+      { "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/checks/hooks/start-dashboard.mjs\"", "timeout": 10 }] }
+    ],
+    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/checks/hooks/claude-hook.mjs\"" }] }],
+    "PreToolUse": [{ "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell", "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/checks/hooks/claude-hook.mjs\"" }] }],
+    "PostToolUse": [{ "matcher": "Read|Skill", "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/checks/hooks/claude-hook.mjs\"" }] }],
+    "Stop": [{ "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/checks/hooks/claude-hook.mjs\"" }] }]
+  }
+}

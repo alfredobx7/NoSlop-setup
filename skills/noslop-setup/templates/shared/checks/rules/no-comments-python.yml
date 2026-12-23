@@ -1,0 +1,31 @@
+id: no-comments-python
+language: Python
+severity: error
+message: >-
+  Comments are banned: the code must explain itself. Delete this comment and make the code clear instead: rename the variable or function, or move the step into a small function whose name says what it does. Only a reason outside the project may stay, written as WHY: with the reason and a link on one line, along with a shebang line and license text.
+ignores:
+  - "**/*.d.ts"
+  - "**/*.min.js"
+  - "**/*.min.css"
+  - "**/.claude/**"
+  - "**/.agents/**"
+  - "**/.cursor/**"
+  - "**/.grok/**"
+  - "**/.opencode/**"
+  - "**/.checks/**"
+  - "**/node_modules/**"
+  - "**/dist/**"
+  - "**/build/**"
+  - "**/out/**"
+  - "**/coverage/**"
+  - "**/.next/**"
+  - "**/.nuxt/**"
+  - "**/.svelte-kit/**"
+  - "**/.venv/**"
+  - "**/venv/**"
+rule:
+  kind: comment
+  any:
+    - not:
+        regex: '^#!?\s*(WHY: \S+ \S+.* https?://\w.*$|SPDX-License-Identifier|@license|Licensed under|Copyright .*(\(c\)|©|[0-9]{4}))|^#!/'
+    - regex: "(biome|prettier|ast-grep)-ignore|(eslint|oxlint)-(disable|enable)|@ts-(ignore|expect-error|nocheck)|noqa|type: *ignore|pyright:|pylint:|gitleaks:allow"

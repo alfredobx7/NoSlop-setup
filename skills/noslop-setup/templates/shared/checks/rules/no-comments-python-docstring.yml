@@ -1,0 +1,31 @@
+id: no-comments-python-docstring
+language: Python
+severity: error
+message: >-
+  Docstrings are banned: the code must explain itself. Delete this text and make the code clear instead: rename the function or its parameters, or split it into smaller functions.
+ignores:
+  - "**/*.d.ts"
+  - "**/*.min.js"
+  - "**/*.min.css"
+  - "**/.claude/**"
+  - "**/.agents/**"
+  - "**/.cursor/**"
+  - "**/.grok/**"
+  - "**/.opencode/**"
+  - "**/.checks/**"
+  - "**/node_modules/**"
+  - "**/dist/**"
+  - "**/build/**"
+  - "**/out/**"
+  - "**/coverage/**"
+  - "**/.next/**"
+  - "**/.nuxt/**"
+  - "**/.svelte-kit/**"
+  - "**/.venv/**"
+  - "**/venv/**"
+rule:
+  kind: expression_statement
+  has:
+    any:
+      - kind: string
+      - kind: concatenated_string

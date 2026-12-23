@@ -1,0 +1,22 @@
+{
+  "base": "origin/main",
+  "tools": [
+    "biome",
+    "ast-grep",
+    "gitleaks"
+  ],
+  "tests": {
+    "all": "node --test",
+    "file": [
+      "node",
+      "--test"
+    ]
+  },
+  "ownChecks": [
+    {
+      "name": "Format",
+      "command": "pnpm exec biome format ."
+    }
+  ],
+  "screenshots": false
+}
