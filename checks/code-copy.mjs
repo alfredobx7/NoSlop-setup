@@ -1,14 +1,8 @@
-import { lstatSync, mkdtempSync, realpathSync, rmSync, unlinkSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
-import { copyFiles } from './files.mjs';
-import { linkInstalledPackages } from './installed-packages.mjs';
-
-function removeLink(path) {
-  if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink()) {
-    unlinkSync(path);
-  }
-}
+import { installedPackages } from './installed-packages.mjs';
+import { separateCopy } from './separate-copy.mjs';
 
 function removeFolder(folder) {
   try {
@@ -20,23 +14,25 @@ function removeFolder(folder) {
 
 export async function withFolder(work) {
   const folder = mkdtempSync(join(realpathSync(tmpdir()), 'noslop-copy-'));
-  const links = [];
   try {
-    return await work(folder, links);
+    return await work(folder);
   } finally {
-    links.forEach(removeLink);
     removeFolder(folder);
   }
 }
 
 export const withCopyOf = (repository, revision, alsoCopy, work) =>
-  withFolder((folder, links) => {
-    const index = { GIT_INDEX_FILE: join(folder, '.noslop-index') };
+  withFolder((folder) => {
+    const copy = join(folder, 'project');
+    mkdirSync(copy);
+    const index = { GIT_INDEX_FILE: join(folder, 'index') };
     repository.gitWith(index, 'read-tree', revision);
-    repository.gitWith(index, 'checkout-index', '--all', `--prefix=${folder.replaceAll(sep, '/')}/`);
-    rmSync(index.GIT_INDEX_FILE);
-    copyFiles(repository.folder, folder, alsoCopy);
+    repository.gitWith(index, 'checkout-index', '--all', `--prefix=${copy.replaceAll(sep, '/')}/`);
     const packageFiles = repository.filesIn(revision).filter((file) => /(^|\/)package\.json$/.test(file));
-    linkInstalledPackages(repository.folder, folder, packageFiles, links);
-    return work(folder);
+    const packages = installedPackages(repository.folder, copy, packageFiles);
+    const outside = join(folder, 'outside');
+    [...alsoCopy.filter((file) => existsSync(join(repository.folder, file))), ...packages].forEach(
+      separateCopy(repository.folder, copy, { filesInGit: repository.filesNow(), outside }),
+    );
+    return work(copy);
   });

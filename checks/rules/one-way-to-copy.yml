@@ -1,0 +1,20 @@
+id: one-way-to-copy
+language: JavaScript
+severity: error
+message: >-
+  Making links and copying with cp are banned in the checks: a link that leads out of the temporary copy lets a test change or delete the installed packages of the user, and cp keeps such links. Use copyFiles() from checks/files.mjs, or separateCopy() from checks/separate-copy.mjs, which copy the files and keep every link inside the copy.
+files:
+  - "checks/**"
+  - "skills/noslop-setup/templates/shared/checks/**"
+ignores:
+  - "**/separate-copy.mjs"
+rule:
+  any:
+    - kind: import_specifier
+      regex: '^(symlink|symlinkSync|link|linkSync|cp|cpSync)\b'
+    - kind: property_identifier
+      regex: '^(symlink|symlinkSync|linkSync|cpSync)$'
+    - kind: shorthand_property_identifier_pattern
+      regex: '^(symlink|symlinkSync|link|linkSync|cp|cpSync)$'
+    - pattern: $FS.promises.cp
+    - pattern: $FS.promises.link
