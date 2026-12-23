@@ -2,6 +2,7 @@ import { parseArgs } from 'node:util';
 import { Repository } from '../templates/shared/checks/git.mjs';
 import { changeHooks } from './flow/change-hooks.mjs';
 import { readStarted, record, start } from './flow/change.mjs';
+import { changeSandbox } from './flow/change-sandbox.mjs';
 import { describe } from './flow/describe.mjs';
 import { hookList, risksOf } from './flow/hook-choice.mjs';
 import { firstBroken } from './flow/proofs.mjs';
@@ -23,11 +24,14 @@ Keeps the setup in order. A step that can be proven is proven here, and cannot b
   done trial --error "<name>|<new file>|<text>"
                                      An error that this tool or check should stop. Can be repeated.
   decline <step> --answer "<words>"  The user said no to an optional step.
-  done consent --hooks <names, all or none> --agents <claude, codex, all or none> --answer "<words>"
+  done consent --hooks <names, all or none> --agents <claude, codex, all or none>
+               --sandbox <docker, podman or none> --answer "<words>"
                                      One yes to the whole list, without what the user said no to.
   hooks                              Show every hook, what it does and the risk without it.
   hooks --off <names> --answer "<words>"
-                                     Take away a hook, at any time. --on adds one.`;
+                                     Take away a hook, at any time. --on adds one.
+  sandbox --use <docker, podman or none> --answer "<words>" [--image <name>] [--setup <command>] [--install <command>]
+                                     Change where the tests run, at any time.`;
 const NO_REPOSITORY = /not a git repository/i;
 
 function openRepository() {
@@ -81,13 +85,18 @@ async function main() {
       error: { type: 'string', multiple: true },
       hooks: { type: 'string' },
       agents: { type: 'string' },
+      sandbox: { type: 'string' },
+      use: { type: 'string' },
+      image: { type: 'string' },
+      setup: { type: 'string' },
+      install: { type: 'string' },
       on: { type: 'string' },
       off: { type: 'string' },
       help: { type: 'boolean', short: 'h' },
     },
   });
   const [command, name] = positionals;
-  if (values.help || !['start', 'status', 'done', 'decline', 'hooks'].includes(command)) {
+  if (values.help || !['start', 'status', 'done', 'decline', 'hooks', 'sandbox'].includes(command)) {
     console.log(HELP);
     return values.help ? 0 : 1;
   }
@@ -98,6 +107,13 @@ async function main() {
   const repository = openRepository();
   if (command === 'hooks') {
     return showChange(changeHooks(repository, values));
+  }
+  if (command === 'sandbox') {
+    const chosen = changeSandbox(repository, values);
+    console.log(
+      `Sandbox: ${chosen}. Commit on a branch, and run node checks/check.mjs. flow.mjs status says if the sandbox has to be proven again.`,
+    );
+    return 0;
   }
   if (command === 'status') {
     return showStatus(repository);

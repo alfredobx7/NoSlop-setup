@@ -45,6 +45,7 @@ test('a tool that the checks use is on when it is installed, and a problem when 
       tools: ['biome', 'biome-format', 'ast-grep'],
       ownChecks: [{ name: 'Links', command: 'node links.mjs' }],
       mostMinutes: 12,
+      sandbox: { program: 'docker', image: 'node:22-slim' },
     }),
   });
   project.write('.git/info/exclude', 'node_modules/\n');
@@ -70,6 +71,7 @@ test('a tool that the checks use is on when it is installed, and a problem when 
   assert.equal(find('Rules for Biome', 'rules/gone.grit').state, 'failed');
   assert.match(find('Own checks', 'Links').summary, /node links\.mjs/);
   assert.equal(find('Settings of the checks', 'Longest time').summary, '12');
+  assert.equal(find('Settings of the checks', 'Sandbox').summary, 'docker, node:22-slim');
   assert.match(find('Settings of the checks', 'Compared with').summary, /origin\/main \(the usual value\)/);
   assert.equal(find('Settings of the checks', 'Build').state, 'skipped');
 });
