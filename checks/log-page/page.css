@@ -169,6 +169,9 @@ nav small {
 nav details {
   margin-top: 10px;
 }
+.empty a {
+  text-decoration: underline;
+}
 
 aside {
   padding: 18px 16px;

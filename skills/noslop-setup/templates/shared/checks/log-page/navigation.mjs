@@ -26,10 +26,15 @@ const inside = (branch, label) =>
 const branchLink = (branch, current, folder) =>
   html`<a href="${`${folder}${branch.latest.id}.html`}"${branch.name === current ? new Html(' aria-current="page"') : ''}>${inside(branch, labelFor(branch)[1])}</a>`;
 
-export function navigation(branches, current, folder) {
+export const ENVIRONMENT = '/environment';
+
+export const environmentLink = (isHere = false) =>
+  html`<a class="environment" href="${ENVIRONMENT}"${isHere ? new Html(' aria-current="page"') : ''}>Development environment</a>`;
+
+export function navigation(branches, current, folder, link = '') {
   const checked = branches.filter(({ latest }) => latest);
   const others = branches.filter(({ latest }) => !latest);
-  return html`<nav aria-label="Branches"><p class="brand">NoSlop checks</p>
+  return html`<nav aria-label="Branches"><p class="brand">NoSlop checks</p>${link}
 <h2>Checked branches <span class="count">${checked.length}</span></h2>${checked.map((branch) => branchLink(branch, current, folder))}
 ${others.length > 0 ? html`<details><summary>Not checked <span class="count">${others.length}</span></summary>${others.map((branch) => html`<div class="branch">${inside(branch, 'Not checked')}</div>`)}</details>` : ''}</nav>`;
 }
@@ -37,7 +42,7 @@ ${others.length > 0 ? html`<details><summary>Not checked <span class="count">${o
 const runLink = (run, current, folder) =>
   html`<a href="${`${folder}${run.id}.html`}"${run.id === current ? new Html(' aria-current="page"') : ''}>${icon(run.result, RESULTS[run.result])}<span>${kindOf(run.mode)}</span><span class="code">${run.commit?.slice(0, 7) ?? 'none'}</span><time>${timeOf(run.started).slice(5)}</time></a>`;
 
-const property = (name, value) => html`<dt>${name}</dt><dd>${value}</dd>`;
+export const property = (name, value) => html`<dt>${name}</dt><dd>${value}</dd>`;
 
 export const properties = (run, runs, folder) => html`<aside aria-label="About this check"><h2>About this check</h2>
 <dl>${property('Branch', run.branch)}${property('Commit', html`<span class="code">${run.commit?.slice(0, 7) ?? 'none'}</span>${run.mode === 'fast' ? ' and uncommitted files' : ''}`)}${property('Compared with', run.comparedWith)}${property('Kind', kindOf(run.mode))}${property('Attempt', run.attempt)}${property('Started', timeOf(run.started))}${run.seconds ? property('Took', run.seconds < 90 ? `${Math.round(run.seconds)} s` : `${Math.round(run.seconds / 60)} min`) : ''}</dl>
