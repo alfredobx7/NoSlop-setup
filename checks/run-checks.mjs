@@ -4,10 +4,10 @@ import { checkCode } from './code-checks.mjs';
 import { withCopyOf } from './code-copy.mjs';
 import { thingsToLookAt } from './look-at.mjs';
 import { runOwnCheck } from './own-checks.mjs';
-import { run } from './process.mjs';
 import { checkProof } from './proof.mjs';
 import { outputOf, problemAs, skipped } from './results.mjs';
 import { filesIn, testsIn } from './run-details.mjs';
+import { withCommands } from './sandbox/commands.mjs';
 import { toolTitle } from './tools.mjs';
 
 const LAST_LINES = 40;
@@ -29,8 +29,8 @@ function importantLines(output) {
   ].join('\n');
 }
 
-async function checkCommand(name, command, folder, { mostMinutes, mostSeconds }) {
-  const result = await run(command, [], { folder, shell: true, mostSeconds });
+async function checkCommand(name, command, commands, { mostMinutes }) {
+  const result = await commands.run(command);
   const output = outputOf(result);
   const common = { name, command, seconds: result.seconds, exitCode: result.exitCode, output };
   if (result.isTooSlow) {
@@ -64,25 +64,33 @@ const planned = (name, command, state) => ({
 
 async function runFull(context, changes, noNewTest, onProgress) {
   const { repository, settings } = context;
-  return withCopyOf(repository, 'HEAD', settings.alsoCopy, async (folder) => {
-    const slow = [
-      ...(settings.build
-        ? [['Build', settings.build, () => checkCommand('Build', settings.build, folder, settings)]]
-        : []),
-      ...settings.ownChecks.map((check) => [check.name, check.command, () => runOwnCheck(context, check)]),
-      ['Tests', settings.tests.all, () => checkCommand('Tests', settings.tests.all, folder, settings)],
-      [PROOF, settings.tests.file.join(' '), () => checkProof({ ...context, folder }, changes, noNewTest)],
-    ];
-    const waiting = slow.map(([name, command]) => planned(name, command, 'waiting'));
-    onProgress([...settings.tools.map((name) => planned(toolTitle(name), toolTitle(name), 'running')), ...waiting]);
-    const checks = await checkCode({ ...context, folder, changes });
-    for (const [index, [name, command, start]] of slow.entries()) {
-      onProgress([...checks, planned(name, command, 'running'), ...waiting.slice(index + 1)]);
-      const isStopped = checks.some(({ state }) => state === 'failed');
-      checks.push(isStopped ? skipped(name, command, 'did not run, because an earlier check stopped') : await start());
-    }
-    return checks;
-  });
+  const files = repository.filesIn('HEAD');
+  return withCopyOf(repository, 'HEAD', settings.alsoCopy, (folder) =>
+    withCommands(settings, { folder, files }, (commands) =>
+      runInOrder({ ...context, folder, commands }, changes, noNewTest, onProgress),
+    ),
+  );
+}
+
+async function runInOrder(context, changes, noNewTest, onProgress) {
+  const { settings, commands } = context;
+  const slow = [
+    ...(settings.build
+      ? [['Build', settings.build, () => checkCommand('Build', settings.build, commands, settings)]]
+      : []),
+    ...settings.ownChecks.map((check) => [check.name, check.command, () => runOwnCheck(context, check)]),
+    ['Tests', settings.tests.all, () => checkCommand('Tests', settings.tests.all, commands, settings)],
+    [PROOF, settings.tests.file.join(' '), () => checkProof(context, changes, noNewTest)],
+  ];
+  const waiting = slow.map(([name, command]) => planned(name, command, 'waiting'));
+  onProgress([...settings.tools.map((name) => planned(toolTitle(name), toolTitle(name), 'running')), ...waiting]);
+  const checks = await checkCode({ ...context, changes });
+  for (const [index, [name, command, start]] of slow.entries()) {
+    onProgress([...checks, planned(name, command, 'running'), ...waiting.slice(index + 1)]);
+    const isStopped = checks.some(({ state }) => state === 'failed');
+    checks.push(isStopped ? skipped(name, command, 'did not run, because an earlier check stopped') : await start());
+  }
+  return checks;
 }
 
 export async function runChecks(repository, settings, { mode, noNewTest, onProgress }) {

@@ -24,6 +24,7 @@ const DEFAULTS = {
   settingsFiles:
     '(^|/)(biome\\.jsonc?|ruff\\.toml|\\.ruff\\.toml|pyproject\\.toml|pyrightconfig\\.json|tsconfig[^/]*\\.json|sgconfig\\.yml|\\.?gitleaks\\.toml|\\.gitleaksignore|eslint\\.config\\.[^/]+)$|^(\\.githooks|\\.github/workflows)/',
   build: null,
+  sandbox: null,
   alsoCopy: [],
   ownChecks: [],
   ownHooks: null,
@@ -37,6 +38,8 @@ const DEFAULTS = {
   notCountedFiles: '(^|/)(tests?|__tests__|docs?|lint)/',
 };
 
+export const SANDBOX_PROGRAMS = ['docker', 'podman'];
+
 export const AGENT_FOLDERS = /^\.(claude|agents|cursor|grok|opencode)\//;
 
 const OTHER_CODE = /\.(sh|bash|ps1|psm1|bat|cmd|sql|graphql|go|rs|java|kts?|cs|rb|php|swift|dart|c|cc|cpp|h|hpp)$/i;
@@ -45,6 +48,13 @@ const ALWAYS_SETTINGS =
   /(^|\/)(\.gitignore|\.ignore|\.gitattributes|pytest\.ini|tox\.ini|setup\.cfg|conftest\.py|(vitest|jest|vite|playwright)\.config\.[^/]+)$|^checks\/(?!.*\.test\.mjs$)/;
 
 export class SettingsError extends Error {}
+
+const isOneLine = (value) => typeof value === 'string' && value.trim() !== '' && !/[\r\n]/.test(value);
+
+const isSandbox = ({ program, image, setup, install }) =>
+  SANDBOX_PROGRAMS.includes(program) &&
+  isOneLine(image) &&
+  [setup, install].every((command) => command === undefined || isOneLine(command));
 
 function patternFrom(name, text) {
   try {
@@ -107,6 +117,11 @@ export function readSettings(text) {
   }
   if (settings.ownHooks !== null && (typeof settings.ownHooks !== 'string' || !FOLDER_INSIDE.test(settings.ownHooks))) {
     throw new SettingsError(`"ownHooks" in ${SETTINGS_FILE} is a folder inside the project, such as .githooks.`);
+  }
+  if (settings.sandbox !== null && !isSandbox(settings.sandbox)) {
+    throw new SettingsError(
+      `"sandbox" in ${SETTINGS_FILE} needs "program", which is ${SANDBOX_PROGRAMS.join(' or ')}, and "image", such as node:22-slim. "setup" and "install" are commands, or left out.`,
+    );
   }
   if (!Array.isArray(settings.hooks) || !settings.hooks.every((name) => HOOK_NAMES.includes(name))) {
     throw new SettingsError(`"hooks" in ${SETTINGS_FILE} is a list with any of: ${HOOK_NAMES.join(', ')}.`);

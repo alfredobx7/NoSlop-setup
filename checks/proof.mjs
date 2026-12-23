@@ -1,19 +1,11 @@
 import { withCopyOf } from './code-copy.mjs';
 import { copyFiles } from './files.mjs';
-import { run } from './process.mjs';
 import { outputOf, plural, problemAs, skipped, stopped } from './results.mjs';
+import { withCommands } from './sandbox/commands.mjs';
 
 const NAME = 'New tests prove the change';
 const FILE_IS_MISSING =
   /ERR_MODULE_NOT_FOUND|Cannot find (module|package)|ModuleNotFoundError|does not provide an export|cannot import name/;
-
-function runTestFile(settings, folder, file) {
-  const [program, ...args] = settings.tests.file;
-  return run(program === 'node' ? process.execPath : program, [...args, file], {
-    folder,
-    mostSeconds: settings.mostSeconds,
-  });
-}
 
 function judge(program, now, before) {
   const failedStart = now.startError ?? before.startError;
@@ -31,42 +23,49 @@ function judge(program, now, before) {
     : null;
 }
 
-async function runTestFiles(settings, folder, files) {
+async function runTestFiles(settings, commands, files) {
   const results = new Map();
   const waiting = [...files];
   const runNext = async () => {
     while (waiting.length > 0) {
       const file = waiting.shift();
-      results.set(file, await runTestFile(settings, folder, file));
+      results.set(file, await commands.runProgram([...settings.tests.file, file]));
     }
   };
   await Promise.all(Array.from({ length: settings.tests.atOnce }, runNext));
   return results;
 }
 
-async function proveTests({ repository, settings, folder, base }, files) {
-  const now = await runTestFiles(settings, folder, files);
-  return withCopyOf(repository, base, settings.alsoCopy, async (oldFolder) => {
-    const build = settings.build
-      ? await run(settings.build, [], { folder: oldFolder, shell: true, mostSeconds: settings.mostSeconds })
-      : null;
-    copyFiles(folder, oldFolder, files);
-    const old = await runTestFiles(settings, oldFolder, files);
-    const proofs = files.map((file) => {
-      const before = old.get(file);
-      const output = `${file}\nWith the change (exit code ${now.get(file).exitCode}, ${Math.round(now.get(file).seconds)} s):\n${outputOf(now.get(file))}\nWithout the change (exit code ${before.exitCode}, ${Math.round(before.seconds)} s):\n${outputOf(before)}`;
-      return {
-        file,
-        secondsNow: now.get(file).seconds,
-        secondsBefore: before.seconds,
-        command: now.get(file).command,
-        problem: judge(settings.tests.file[0], now.get(file), before),
-        onlyMissing: FILE_IS_MISSING.test(outputOf(before)),
-        output,
-      };
-    });
-    return { proofs, oldBuildFailed: build !== null && build.exitCode !== 0 };
+async function runOnOldCode({ repository, settings, folder, base }, files) {
+  const packagesFrom = { folder, files: repository.filesIn('HEAD') };
+  return withCopyOf(repository, base, settings.alsoCopy, (oldFolder) =>
+    withCommands(settings, { folder: oldFolder, files: repository.filesIn(base), packagesFrom }, async (commands) => {
+      const build = settings.build ? await commands.run(settings.build) : null;
+      copyFiles(folder, oldFolder, files);
+      await commands.send(files);
+      return { build, old: await runTestFiles(settings, commands, files) };
+    }),
+  );
+}
+
+async function proveTests(context, files) {
+  const { settings, commands } = context;
+  const now = await runTestFiles(settings, commands, files);
+  const { build, old } = await runOnOldCode(context, files);
+  const proofs = files.map((file) => {
+    const before = old.get(file);
+    const output = `${file}\nWith the change (exit code ${now.get(file).exitCode}, ${Math.round(now.get(file).seconds)} s):\n${outputOf(now.get(file))}\nWithout the change (exit code ${before.exitCode}, ${Math.round(before.seconds)} s):\n${outputOf(before)}`;
+    return {
+      file,
+      secondsNow: now.get(file).seconds,
+      secondsBefore: before.seconds,
+      command: now.get(file).command,
+      problem: judge(settings.tests.file[0], now.get(file), before),
+      onlyMissing: FILE_IS_MISSING.test(outputOf(before)),
+      output,
+    };
   });
+  return { proofs, oldBuildFailed: build !== null && build.exitCode !== 0 };
 }
 
 export async function checkProof(context, changes, noNewTest) {

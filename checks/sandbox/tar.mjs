@@ -40,7 +40,7 @@ function long(value, type) {
     : [header('././@LongLink', type, content.length), content, filler(content.length)];
 }
 
-function entry(folder, file) {
+function entry(folder, file, change) {
   const path = join(folder, file);
   const found = lstatSync(path, { throwIfNoEntry: false });
   if (!found?.isFile() && !found?.isSymbolicLink()) {
@@ -48,7 +48,7 @@ function entry(folder, file) {
   }
   const name = `./${file}`;
   const leadsTo = found.isSymbolicLink() ? readlinkSync(path).replaceAll('\\', '/') : '';
-  const content = leadsTo ? Buffer.alloc(0) : readFileSync(path);
+  const content = leadsTo ? Buffer.alloc(0) : change(file, readFileSync(path));
   const mode = process.platform === 'win32' ? MAY_BE_STARTED : found.mode & 0o777;
   const about = { mode, leadsTo, seconds: Math.max(0, Math.floor(found.mtimeMs / 1000)) };
   return [
@@ -60,9 +60,9 @@ function entry(folder, file) {
   ];
 }
 
-export function* tarOf(folder, files) {
+export function* tarOf(folder, files, change = (_file, content) => content) {
   for (const file of files) {
-    yield* entry(folder, file).filter(({ length }) => length > 0);
+    yield* entry(folder, file, change).filter(({ length }) => length > 0);
   }
   yield Buffer.alloc(BLOCK * 2);
 }

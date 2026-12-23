@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { cleanEnvironment, run } from '../process.mjs';
 import { SettingsError } from '../settings.mjs';
 import { checkProgram, imageFor, OUTSIDE_THE_PROJECT } from './image.mjs';
+import { withPackageManagerOf } from './package-manager.mjs';
 import { tarOf } from './tar.mjs';
 
 const INSTALLED = ['node_modules', '.venv', 'venv', '.tools'];
@@ -89,6 +90,7 @@ function withStartError(result) {
 
 export function inContainer({ sandbox, mostSeconds }, { folder, files, packagesFrom }) {
   const { program } = sandbox;
+  const change = packagesFrom ? withPackageManagerOf(packagesFrom) : undefined;
   let starting = null;
 
   const execIn = ({ name }, args, options = {}) =>
@@ -99,7 +101,7 @@ export function inContainer({ sandbox, mostSeconds }, { folder, files, packagesF
 
   const sendTo = async (container, given) => {
     const args = ['tar', '-xf', '-', '--no-same-owner', '-C', '/project'];
-    const { exitCode, startError, stderr } = await execIn(container, args, { input: tarOf(folder, given) });
+    const { exitCode, startError, stderr } = await execIn(container, args, { input: tarOf(folder, given, change) });
     if (exitCode !== 0 || startError) {
       throw new SettingsError(`The code could not be sent to the sandbox. ${startError?.message ?? stderr.trim()}`);
     }
