@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { hookFiles } from './agent-hooks.mjs';
 import { rulesFor } from './agent-rules.mjs';
 import { privateToolsFile, settingsFile } from './check-settings.mjs';
-import { isFileFor, packagesOf } from './chosen-tools.mjs';
+import { isFileFor, packagesOf, usesRuff } from './chosen-tools.mjs';
 import { githubChecks } from './github-checks.mjs';
 import { checkPlaces, writeInside } from './stay-inside.mjs';
 import { addLines, addPackages, addRules } from './merge.mjs';
@@ -50,8 +50,7 @@ const GITHUB_TEXT = '.github/workflows/pull-request-text.yml';
 const PYTHON_LOCKS = ['uv.lock', 'poetry.lock'];
 const NODE_LOCKS = ['package-lock.json', 'yarn.lock', 'bun.lock', 'bun.lockb'];
 
-export const needsOwnRuff = (options) =>
-  options.tools.includes('ruff') && !PYTHON_LOCKS.some((file) => has(options, file));
+export const needsOwnRuff = (options) => usesRuff(options.tools) && !PYTHON_LOCKS.some((file) => has(options, file));
 
 export const hasPrivateTools = (options) =>
   (!has(options, 'package.json') && packagesOf(options.tools).length > 0) || needsOwnRuff(options);

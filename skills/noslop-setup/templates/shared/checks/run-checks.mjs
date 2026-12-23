@@ -1,4 +1,5 @@
 import { stripVTControlCharacters } from 'node:util';
+import { warningForGitHooks } from './hooks/git-hooks-on.mjs';
 import { checkCode } from './code-checks.mjs';
 import { withCopyOf } from './code-copy.mjs';
 import { thingsToLookAt } from './look-at.mjs';
@@ -92,7 +93,9 @@ export async function runChecks(repository, settings, { mode, noNewTest, onProgr
   const checks = includeUncommitted
     ? await checkCode({ ...context, folder: repository.folder, changes })
     : await runFull(context, changes, noNewTest, onProgress);
+  const warning = warningForGitHooks(repository);
   const lookAt = [
+    ...(warning ? [warning] : []),
     ...(includeUncommitted && settings.ownChecks.length > 0
       ? [
           `Not run here, only in the check before a push: ${settings.ownChecks.map(({ name }) => name).join(', ')}${settings.tools.length === 0 ? '. Nothing else is chosen, so this check looked at nothing' : ''}`,

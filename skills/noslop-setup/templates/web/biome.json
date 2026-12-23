@@ -28,7 +28,9 @@
     ]
   },
   "formatter": {
-    "enabled": false
+    "enabled": true,
+    "includes": ["**", "!checks"],
+    "indentStyle": "space"
   },
   "assist": {
     "enabled": false

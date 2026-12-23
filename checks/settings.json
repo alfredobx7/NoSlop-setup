@@ -2,10 +2,16 @@
   "base": "origin/main",
   "tools": [
     "biome",
+    "biome-format",
     "ast-grep",
     "gitleaks"
   ],
-  "hooks": ["protect-main", "check-commit", "check-push", "ai-names"],
+  "hooks": [
+    "protect-main",
+    "check-commit",
+    "check-push",
+    "ai-names"
+  ],
   "tests": {
     "all": "node --test",
     "file": [
@@ -14,11 +20,5 @@
     ],
     "atOnce": 4
   },
-  "ownChecks": [
-    {
-      "name": "Format",
-      "command": "pnpm exec biome format ."
-    }
-  ],
   "screenshots": false
 }

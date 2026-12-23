@@ -4,10 +4,12 @@ import { hideSecretsInText } from '../hide-in-text.mjs';
 import { SECRETS } from '../secrets.mjs';
 import { settingsFor } from '../settings-for.mjs';
 import { aiMentionsIn } from './ai-mentions.mjs';
+import { isAgentSession } from './agent-session.mjs';
 import { aiLinesIn, isAi } from './ai-names.mjs';
 import { isChosen } from './chosen.mjs';
 import { checkOwnHooks } from './own-hooks.mjs';
 import { isProtected } from './protected-branches.mjs';
+import { isReviewed, stagedTree } from './reviews.mjs';
 import { Stop } from './stop.mjs';
 
 const SCISSORS = /^.* -{8,} >8 -{8,}$/m;
@@ -21,7 +23,15 @@ function filesInCommit(repository) {
     .filter(Boolean);
 }
 
-export async function beforeCommit(repository) {
+function checkReview(repository) {
+  if (isChosen(repository, 'review') && isAgentSession() && !isReviewed(repository, stagedTree(repository))) {
+    throw new Stop(
+      'The commit is stopped, because no other agent has reviewed exactly this change. Run node checks/review.mjs and do what it says.',
+    );
+  }
+}
+
+export async function beforeCommit(repository, { isMerge = false } = {}) {
   const { branch } = repository;
   if (isChosen(repository, 'protect-main') && isProtected(repository, branch)) {
     throw new Stop(
@@ -33,6 +43,9 @@ export async function beforeCommit(repository) {
     throw new Stop(
       'The commit is stopped, because a check failed. Fix what is listed above and commit again. Do not use --no-verify.',
     );
+  }
+  if (!isMerge) {
+    checkReview(repository);
   }
 }
 

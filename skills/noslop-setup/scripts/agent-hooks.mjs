@@ -31,7 +31,9 @@ export const agentsWithOurHooks = (read) => AGENT_NAMES.filter((name) => hasOurH
 function onlyChosen(template, chosen) {
   const wanted = hooksIn(chosen, AGENT);
   const isWanted = ({ command }) =>
-    DASHBOARD.test(command) ? wanted.includes('dashboard') : wanted.some((name) => name !== 'dashboard');
+    DASHBOARD.test(command)
+      ? wanted.includes('dashboard')
+      : chosen.includes('review') || wanted.some((name) => name !== 'dashboard');
   const { attribution, hooks } = JSON.parse(template);
   const kept = Object.entries(hooks)
     .map(([event, entries]) => [event, entries.filter((entry) => entry.hooks.every(isWanted))])

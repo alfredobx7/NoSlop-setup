@@ -4,6 +4,8 @@ const READS = {
   typescript: ['TypeScript', /\.([cm]?ts|tsx)$/],
   pyright: ['Pyright', /\.pyi?$/],
   ruff: ['Ruff', /\.pyi?$/],
+  'biome-format': ['Biome format', /\.([cm]?[jt]sx?|css|vue|svelte|astro|jsonc?)$/],
+  'ruff-format': ['Ruff format', /\.pyi?$/],
   gitleaks: ['gitleaks', /./],
 };
 const TEST_NAME =

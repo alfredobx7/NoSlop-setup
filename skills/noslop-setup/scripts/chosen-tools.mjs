@@ -1,11 +1,14 @@
 const ALL_KINDS = ['web', 'typescript', 'python'];
 
+const BIOME_FILES = /^(biome\.json$|checks\/biome\/)/;
 const TOOLS = {
-  biome: { kinds: ['web', 'typescript'], package: '@biomejs/biome', files: /^(biome\.json$|checks\/biome\/)/ },
+  biome: { kinds: ['web', 'typescript'], package: '@biomejs/biome', files: BIOME_FILES },
   typescript: { kinds: ['typescript'], package: 'typescript', files: /^tsconfig\.json$/ },
   ruff: { kinds: ['python'], files: /^ruff\.toml$/ },
   pyright: { kinds: ['python'], package: 'pyright', files: /^pyrightconfig\.json$/ },
   'ast-grep': { kinds: ALL_KINDS, package: '@ast-grep/cli', files: /^(sgconfig\.yml$|checks\/rules\/no-comments-)/ },
+  'biome-format': { kinds: ['web', 'typescript'], package: '@biomejs/biome', files: BIOME_FILES },
+  'ruff-format': { kinds: ['python'], files: /^ruff\.toml$/ },
   gitleaks: { kinds: ALL_KINDS, files: /^gitleaks\.toml$/ },
 };
 const NO_TOOLS = 'none';
@@ -28,9 +31,11 @@ export function chooseTools(kinds, text) {
   return possible.filter((name) => chosen.includes(name));
 }
 
-export const packagesOf = (tools) => tools.map((name) => TOOLS[name].package).filter(Boolean);
+export const packagesOf = (tools) => [...new Set(tools.map((name) => TOOLS[name].package).filter(Boolean))];
+
+export const usesRuff = (tools) => tools.some((name) => ['ruff', 'ruff-format'].includes(name));
 
 export function isFileFor(tools, file) {
-  const owner = Object.keys(TOOLS).find((name) => TOOLS[name].files.test(file));
-  return owner === undefined || tools.includes(owner);
+  const owners = Object.keys(TOOLS).filter((name) => TOOLS[name].files.test(file));
+  return owners.length === 0 || owners.some((name) => tools.includes(name));
 }

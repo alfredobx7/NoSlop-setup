@@ -6,9 +6,13 @@ const RULES_OF_HOOKS = [
   { hooks: ['pstack'], rule: /^- Read .poteto-mode.*\n/m },
   { hooks: ['ai-names'], rule: /^- Never name an AI tool.*\n/m },
   { hooks: ['check-push'], rule: /^- Before a push:.*\n/m },
+  { hooks: ['review'], rule: /^- Before a commit:.*\n/m },
   { hooks: ['dashboard'], rule: /^- The dashboard of the checks starts.*\n/m },
   { hooks: ['pull-requests'], rule: /^- Open pull requests with.*\n/m },
-  { hooks: ['protect-main', 'check-commit', 'check-push', 'ai-names'], rule: /^- After a new clone, turn on.*\n/m },
+  {
+    hooks: ['protect-main', 'check-commit', 'check-push', 'ai-names', 'review'],
+    rule: /^- After a new clone, turn on.*\n/m,
+  },
 ];
 
 export function rulesFor(rules, { bansComments, hooks }) {

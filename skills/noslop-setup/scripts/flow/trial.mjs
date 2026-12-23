@@ -8,6 +8,8 @@ import { runTool } from '../../templates/shared/checks/tools.mjs';
 
 const MADE_UP_PASSWORD = ['trial', '4711', 'value'].join('');
 const ERRORS = {
+  'biome-format': { file: 'noslop-trial.mjs', text: 'export const trial  =  1\n' },
+  'ruff-format': { file: 'noslop_trial.py', text: 'trial  =  1\n' },
   biome: { file: 'noslop-trial.mjs', text: 'debugger;\n' },
   'ast-grep': { file: 'noslop-trial.mjs', text: '// a comment\nexport const trial = 1;\n' },
   typescript: { file: 'noslop-trial.ts', text: "export const trial: number = 'text';\n" },
