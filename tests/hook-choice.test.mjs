@@ -49,7 +49,11 @@ test('shows every hook and its risk before the yes, and needs the names', (t) =>
   refuses('--hooks', 'all');
   refuses('--hooks', 'unknown', '--agents', 'codex');
   refuses('--hooks', 'dashboard', '--agents', 'none');
-  assert.equal(flow(project, 'done', 'consent', '--answer', 'Yes', '--hooks', 'none', '--agents', 'none').status, 0);
+  assert.equal(
+    flow(project, 'done', 'consent', '--answer', 'Yes', '--hooks', 'none', '--agents', 'none', '--sandbox', 'none')
+      .status,
+    0,
+  );
 });
 
 test('adds hooks only for the agents that the user chose', (t) => {
@@ -109,7 +113,7 @@ test('respects a no when the project already has the hooks', (t) => {
     flow(project, 'start');
     flow(project, 'done', 'retell', '--text', 'A page for neighbours');
     flow(project, 'done', 'confirm', '--answer', 'Yes');
-    flow(project, 'done', 'consent', '--answer', 'Yes', '--hooks', hooks, '--agents', agents);
+    flow(project, 'done', 'consent', '--answer', 'Yes', '--hooks', hooks, '--agents', agents, '--sandbox', 'none');
     flow(project, 'done', 'branch');
   };
   project.git('switch', '--quiet', '--create', 'update');

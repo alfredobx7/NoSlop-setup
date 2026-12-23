@@ -15,17 +15,18 @@ What matters is that each area is covered, not that our tool covers it. A tool t
 | No comments      | Our own rules, run by ast-grep                             | The code has to explain itself. Works next to any lint tool. `WHY:` with a reason and a link is allowed. | Skip it                                                          | `ast-grep`                                             |
 | Leaked secrets   | gitleaks                                                   | Stops passwords and keys before they are saved in git.                                                   | detect-secrets, or skip it                                       | `gitleaks`                                             |
 | Hooks            | All of ours, for git and for the agent                     | Stop mistakes when they happen: pushes to `main`, commits with errors, and an agent that skips a step.   | Any of them, hooks of their own, or none                         | none, see [Hooks](#hooks)                              |
+| Sandbox          | Docker                                                     | The tests, the build and the user's own checks run closed off, so they cannot harm the computer.         | Podman, or none                                                  | none, `--sandbox`, see [Sandbox](#sandbox)             |
 | Checks on GitHub | Our workflow, and Dependabot alerts                        | The same checks on GitHub's computers. Only for a project on GitHub.                                     | Skip it                                                          | none, `--github`, see [On GitHub](checks.md#on-github) |
 
 Leave out an area that the project has no code for.
 
 ## How to ask
 
-1. Show one list with everything that you recommend: each area in the table with the tool, what it does and why, in one sentence. Then every hook from `flow.mjs hooks`, with what it does and the risk without it. Nothing is installed yet, so say that too.
+1. Show one list with everything that you recommend: each area in the table with the tool, what it does and why, in one sentence. Then every hook from `flow.mjs hooks`, with what it does and the risk without it, and the [sandbox](#sandbox). Nothing is installed yet, so say that too.
 2. Say that one yes takes the whole list, and that the user can leave out or change any part, such as "everything except the dashboard".
 3. If the user names another tool, use it. Say once what is lost, if anything, and do not argue.
 4. If the user leaves something out, say in one sentence what will not be stopped. Then go on. The environment is still ready without it.
-5. Show the final list: each choice, what will be installed, and the files that change. `add-checks.mjs --list` and `check-computer.mjs` print them and change nothing. Include what always comes with the checks: the folder `checks/` with the check command and the dashboard, our rules in `AGENTS.md`, and extra lines in `.gitignore` and `.gitattributes`. If the user already said yes to exactly this list, do not ask again. Save the yes with `done consent`, and with the names of the hooks and the agents.
+5. Show the final list: each choice, what will be installed, and the files that change. `add-checks.mjs --list` and `check-computer.mjs` print them and change nothing. Include what always comes with the checks: the folder `checks/` with the check command and the dashboard, our rules in `AGENTS.md`, and extra lines in `.gitignore` and `.gitattributes`. If the user already said yes to exactly this list, do not ask again. Save the yes with `done consent`, and with the names of the hooks, the agents and the sandbox.
 6. Write the choices to `docs/project.md`, also what was skipped, so nobody asks again.
 
 ## From choices to the command
@@ -112,6 +113,21 @@ Ask once about the style: tabs or spaces, and single or double quotes. In a proj
 Use the project's own package manager in the command.
 
 Formatting all the old code at once changes almost every file. Do it in a pull request of its own, never together with the checks.
+
+## Sandbox
+
+Ask where the tests, the build and the own checks should run. Recommend Docker, and say why in plain words: they run in a closed Linux container that has no files from the computer, no internet and no secrets. Only the packages are installed with the internet, when the image is made, before the code is there. The files in `alsoCopy` go in too. Then take the answer as it is.
+
+- **Docker, or Podman:** save it with `--sandbox docker` in the step `consent`. If it is missing, follow [How the agent installs programs](../SKILL.md#how-the-agent-installs-programs). The user accepts the terms of Docker Desktop. The step `sandbox` proves that it is closed.
+- **Something else:** say that the checks only know Docker and Podman. Write the choice to `docs/project.md`, help the user to set it up, and save `--sandbox none`.
+- **None:** say the risk once. The tests then run on the computer, in a copy with its own packages. Then go on.
+- **When the program is off,** the check stops and says so. It never runs the tests outside the sandbox instead.
+- **What the image needs:** `add-checks.mjs` picks an image and an install command from the lock file of npm, pnpm, Yarn or uv, or from `requirements.txt`. For anything else, give them yourself. Only the lists of packages are there when they are installed, so a script after the install that needs other files stops it: use `npm ci --ignore-scripts` or the same for the tool. Change them with `--sandbox-image`, `--sandbox-setup` (runs as root) and `--sandbox-install`. The small images have no git, so tests that need it use `--sandbox-setup "apt-get update && apt-get install -y git"`. A test that needs the internet or a database does not work there.
+- **Private packages** that need a token cannot be installed in the sandbox. Say so before the user chooses. Never write a token in an `.npmrc` in the project: the file becomes a part of the image on the computer.
+- **Podman is not tried as much as Docker.** Say that, and let the step `sandbox` prove that it works.
+- **It is Linux.** Shell scripts need `eol=lf` in `.gitattributes` when someone works on Windows. Say so when the project is only for Windows or macOS. Lint, types and the search for secrets still run on the computer, because they only read.
+- **Disk space:** a new image is made when the lists of packages change, and the old ones stay. The user removes them with `docker image prune --all --filter label=noslop-sandbox`.
+- **Change it later:** `flow.mjs sandbox --use docker --answer "<words>"`, or `podman` or `none`.
 
 ## Hooks
 

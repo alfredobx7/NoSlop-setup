@@ -1,3 +1,4 @@
+import { sandboxSettings } from './sandbox-choice.mjs';
 import { parse, write } from './merge.mjs';
 
 const DEFAULT_BASE = 'origin/main';
@@ -37,7 +38,24 @@ function givenSettings({
   };
 }
 
-function changeSettings(text, given) {
+function chosenSandbox({ project, sandbox, ...options }, old = null) {
+  if (!sandbox) {
+    return {};
+  }
+  const chosen = sandboxSettings(
+    project,
+    sandbox,
+    {
+      image: options['sandbox-image'],
+      setup: options['sandbox-setup'],
+      install: options['sandbox-install'],
+    },
+    old,
+  );
+  return chosen || old ? { sandbox: chosen } : {};
+}
+
+function changeSettings(text, given, options) {
   const old = parse(text, SETTINGS);
   const newChecks = given.ownChecks ?? [];
   const oldChecks = (Array.isArray(old.ownChecks) ? old.ownChecks : []).map(
@@ -47,6 +65,7 @@ function changeSettings(text, given) {
   const changed = {
     ...old,
     ...given,
+    ...chosenSandbox(options, old.sandbox),
     tests: { ...old.tests, ...given.tests },
     ...(ownChecks.length > 0 ? { ownChecks } : {}),
   };
@@ -55,10 +74,15 @@ function changeSettings(text, given) {
 
 export function settingsFile(options) {
   const given = givenSettings(options);
-  const whole = toText({ base: DEFAULT_BASE, ...given, screenshots: Boolean(given.screenshots) });
+  const whole = toText({
+    base: DEFAULT_BASE,
+    ...given,
+    ...chosenSandbox(options),
+    screenshots: Boolean(given.screenshots),
+  });
   return {
     file: SETTINGS,
-    change: (text) => (text !== null && options.toolsAreChosen ? changeSettings(text, given) : whole),
+    change: (text) => (text !== null && options.toolsAreChosen ? changeSettings(text, given, options) : whole),
     isWhole: !options.toolsAreChosen,
   };
 }

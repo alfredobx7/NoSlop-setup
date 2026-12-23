@@ -52,7 +52,9 @@ Write the confirmed idea, the answers, the tech stack, the operating system, the
 3. Follow [checks.md](checks.md), with only the tools the user said yes to in `--tools`.
 4. Compare the result with the choices in `docs/project.md`. Remove anything the user did not choose.
 
-## 6. Sandbox
+## 6. Worktrees and test data
+
+The closed place for the tests is a choice of its own. See [Sandbox](choices.md#sandbox).
 
 - Add `.env.example` with made-up values. Real secrets go in `.env`, which git ignores.
 - Use test data and test accounts only. If the project handles personal data, make up data that looks like it.

@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { hasReceipt } from '../../templates/shared/checks/receipt.mjs';
 import { readSettings, SETTINGS_FILE } from '../../templates/shared/checks/settings.mjs';
@@ -10,10 +11,14 @@ import { readTemplate } from '../project-files.mjs';
 import { CHECKS, filesInChecks } from '../update/check-files.mjs';
 import { readList } from '../update/installed-files.mjs';
 import { isMainBranch, proveMainIsProtected } from './protected-main.mjs';
-import { chosenHooks, stepsFor } from './steps.mjs';
+import { NO_SANDBOX } from '../sandbox-choice.mjs';
+import { chosenHooks, chosenSandbox, stepsFor } from './steps.mjs';
 import { tryEveryTool } from './trial.mjs';
 
 const MOST_SHOWN = 5;
+const SANDBOX = `${CHECKS}/sandbox/commands.mjs`;
+const RUN_COMMANDS = ['run-checks.mjs', 'own-checks.mjs', 'proof.mjs'].map((file) => `${CHECKS}/${file}`);
+const USES_SANDBOX = /^import \{[^}]*\bwithCommands\b[^}]*\} from (['"])\.\/sandbox\/commands\.mjs\1/m;
 
 const readIn = (repository, file) => {
   const path = join(repository.folder, file);
@@ -35,12 +40,26 @@ function proveBranch(repository, { mainBranch }) {
 const proveNoOtherHooks = (repository, setup) =>
   hooksIn(chosenHooks(setup), AGENT).length === 0 ? proveAgentHooks(repository, setup) : null;
 
+function goesAroundSandbox(repository) {
+  const outside = RUN_COMMANDS.filter((file) => !USES_SANDBOX.test(withoutReturns(readIn(repository, file)) ?? ''));
+  return outside.length === 0
+    ? null
+    : `The sandbox is not used by ${outside.join(', ')}, so commands of the project would run on the computer. If the user kept an own version, ours is in .checks/updates: show the user the difference, and after a yes add withCommands() from ${SANDBOX} to it, or run update-checks.mjs --replace.`;
+}
+
 function proveChecks(repository, setup) {
   try {
-    const { tools, hooks } = readSettings(readIn(repository, SETTINGS_FILE));
+    const { tools, hooks, sandbox } = readSettings(readIn(repository, SETTINGS_FILE));
     const agreed = chosenHooks(setup);
     if (hooks.length !== agreed.length || !agreed.every((name) => hooks.includes(name))) {
       return `"hooks" in ${SETTINGS_FILE} is not what the user said yes to: ${agreed.join(', ') || 'none'}. Run add-checks.mjs or update-checks.mjs again.`;
+    }
+    if ((sandbox?.program ?? NO_SANDBOX) !== chosenSandbox(setup)) {
+      return `"sandbox" in ${SETTINGS_FILE} is not what the user chose: ${chosenSandbox(setup)}. Run flow.mjs sandbox --use <choice> with the answer of the user.`;
+    }
+    const around = chosenSandbox(setup) === NO_SANDBOX ? null : goesAroundSandbox(repository);
+    if (around) {
+      return around;
     }
     const kept = readList(repository.folder, CHECKS)?.kept ?? new Set();
     const old = filesInChecks((file) => readIn(repository, file) !== null, tools)
@@ -51,6 +70,16 @@ function proveChecks(repository, setup) {
     return old.length === 0
       ? proveNoOtherHooks(repository, setup)
       : `${old.length} files are missing or not the newest version, such as ${old.slice(0, MOST_SHOWN).join(', ')}. Run update-checks.mjs in the folder of this program, and show the user its list.`;
+  } catch (error) {
+    return error.message;
+  }
+}
+
+async function proveSandbox(repository) {
+  try {
+    const { problemWithIsolation } = await import(pathToFileURL(join(repository.folder, SANDBOX)));
+    const settings = readSettings(readIn(repository, SETTINGS_FILE));
+    return await problemWithIsolation(settings, { folder: repository.folder, files: repository.filesNow() });
   } catch (error) {
     return error.message;
   }
@@ -88,6 +117,7 @@ function proveGreen(repository) {
 const PROOFS = {
   branch: proveBranch,
   checks: proveChecks,
+  sandbox: proveSandbox,
   'git-hooks': proveGitHooks,
   'agent-hooks': proveAgentHooks,
   green: proveGreen,

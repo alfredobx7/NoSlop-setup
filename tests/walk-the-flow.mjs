@@ -19,13 +19,13 @@ export function createExistingProject(t) {
   return project;
 }
 
-export function answerUntil(project, last, { hooks = 'all', agents = 'codex' } = {}) {
+export function answerUntil(project, last, { hooks = 'all', agents = 'codex', sandbox = 'none' } = {}) {
   const answers = [
     ['retell', '--text', RETELLING],
     ['confirm', '--answer', 'Yes, that is right'],
     ['stack', '--answer', 'Yes, plain JavaScript'],
     ['choices', '--answer', 'Take all your recommendations'],
-    ['consent', '--answer', 'Yes, install it', '--hooks', hooks, '--agents', agents],
+    ['consent', '--answer', 'Yes, install it', '--hooks', hooks, '--agents', agents, '--sandbox', sandbox],
   ];
   for (const [step, ...rest] of answers) {
     const { status, output } = flow(project, 'done', step, ...rest);
@@ -61,6 +61,10 @@ export function createProtectedProject(t, choice, ...extra) {
   flow(project, 'done', 'branch');
   addChecks(project, ...extra);
   flow(project, 'done', 'checks');
+  if (choice?.sandbox === 'docker') {
+    const { status, output } = flow(project, 'done', 'sandbox');
+    assert.equal(status, 0, output);
+  }
   project.runInProject('checks/hooks/turn-on.mjs');
   project.git('add', '--all');
   flow(project, 'done', 'git-hooks');

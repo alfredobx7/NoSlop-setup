@@ -2,6 +2,7 @@ import { findPath } from './find-path.mjs';
 import { firstBroken, prove } from './proofs.mjs';
 import { hookList, readChoice } from './hook-choice.mjs';
 import { findMainBranch } from './protected-main.mjs';
+import { readSandbox } from '../sandbox-choice.mjs';
 import { isFromOlderVersion, readSetup, saveSetup } from './record.mjs';
 import { lastLines, runCommand } from './run-command.mjs';
 import { mayDecline, nextStep, reopen, stepNamed } from './steps.mjs';
@@ -97,7 +98,7 @@ function finish(repository, setup, name, values) {
     checkThatAllHolds(repository, setup);
   }
   if (name === 'consent') {
-    return { state: 'done', words, ...readChoiceOrExplain(values) };
+    return { state: 'done', words, ...readChoiceOrExplain(values), sandbox: readSandbox(values.sandbox) };
   }
   return { state: 'done', words };
 }
