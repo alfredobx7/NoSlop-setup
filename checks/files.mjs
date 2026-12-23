@@ -1,5 +1,6 @@
-import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { separateCopy } from './separate-copy.mjs';
 
 export function writeWhole(path, text) {
   mkdirSync(dirname(path), { recursive: true });
@@ -26,8 +27,5 @@ export function readJson(path) {
 }
 
 export function copyFiles(from, to, files) {
-  for (const file of files.filter((name) => existsSync(join(from, name)))) {
-    mkdirSync(dirname(join(to, file)), { recursive: true });
-    cpSync(join(from, file), join(to, file), { recursive: true });
-  }
+  files.filter((name) => existsSync(join(from, name))).forEach(separateCopy(from, to));
 }
