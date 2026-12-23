@@ -13,6 +13,8 @@ Shows every check of this project in the browser.
   --background        Used by the hook that starts the dashboard with every session.
   --help              Show this help.`;
 
+process.env.NoDefaultCurrentDirectoryInExePath = '1';
+
 const NOT_RUNNING = 'No dashboard is running for this project.';
 
 function tellTheHook(message) {

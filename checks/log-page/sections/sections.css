@@ -1,0 +1,122 @@
+section {
+  margin-top: 36px;
+  scroll-margin-top: 60px;
+}
+section > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+section h2 {
+  font-size: 14px;
+  font-weight: 600;
+}
+section > header p {
+  flex-basis: 100%;
+  color: var(--soft);
+}
+.group {
+  padding: 8px 12px;
+  background: var(--raised);
+  border-bottom: 1px solid var(--line);
+  color: var(--soft);
+}
+.group b {
+  color: var(--text);
+  font-weight: 400;
+}
+.row {
+  border-bottom: 1px solid var(--line);
+}
+.row > summary,
+.file,
+.text {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 36px;
+  padding: 7px 12px;
+}
+.row > summary:hover,
+.file:hover {
+  background: var(--raised);
+}
+.row[open] > summary {
+  background: var(--raised);
+}
+.name {
+  flex: 1 1 40%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.kind {
+  flex: none;
+  width: 72px;
+  color: var(--soft);
+}
+.side,
+.took {
+  color: var(--soft);
+  text-align: right;
+}
+.took {
+  min-width: 56px;
+  font-variant-numeric: tabular-nums;
+}
+.tag {
+  flex: none;
+  width: 56px;
+  color: var(--soft);
+}
+.tag.added {
+  color: var(--text);
+}
+.tag.deleted {
+  color: var(--bad);
+}
+.body {
+  padding: 4px 12px 18px;
+}
+.body h3 {
+  margin: 14px 0 6px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--soft);
+}
+.body ol {
+  padding-left: 26px;
+}
+.body ol li {
+  padding: 2px 0;
+}
+.body ol li::marker {
+  color: var(--soft);
+}
+.finding {
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  border: 1px solid var(--line);
+  border-left: 2px solid var(--bad);
+  border-radius: 0 6px 6px 0;
+}
+.finding p {
+  margin-bottom: 6px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 760px) {
+  .row > summary,
+  .file {
+    flex-wrap: wrap;
+  }
+  .name {
+    flex-basis: 60%;
+  }
+  .tag + .name {
+    flex-basis: calc(100% - 80px);
+  }
+}

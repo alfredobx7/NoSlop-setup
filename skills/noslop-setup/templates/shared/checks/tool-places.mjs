@@ -6,7 +6,7 @@ import { Repository } from './git.mjs';
 
 export const SUFFIX = process.platform === 'win32' ? '.exe' : '';
 const SCRIPTS = process.platform === 'win32' ? 'Scripts' : 'bin';
-const PRIVATE_FOLDER = join('noslop', 'tools');
+export const PRIVATE_FOLDER = join('noslop', 'tools');
 
 export const privateTools = () => join(new Repository(process.cwd()).commonFolder, PRIVATE_FOLDER);
 

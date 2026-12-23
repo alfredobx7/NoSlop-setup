@@ -12,8 +12,10 @@ import {
   STAY_HEADER,
   STOP_HEADER,
 } from './dashboard-ports.mjs';
+import { environmentPage } from './environment/page/environment-page.mjs';
 import { Repository } from './git.mjs';
 import { localBranches } from './log-page/branch-list.mjs';
+import { ENVIRONMENT } from './log-page/navigation/navigation.mjs';
 import { openPage } from './log-page/open-page.mjs';
 import { renderEmptyPage, renderPage } from './log-page/page.mjs';
 import { Log } from './log.mjs';
@@ -51,6 +53,7 @@ export class Dashboard {
     this.log = new Log(this.repository.mainFolder);
     this.name = nameOf(this.repository.mainFolder);
     this.waiting = new Map();
+    this.reading = null;
     this.server = createServer((question, response) => this.answer(question, response));
   }
 
@@ -71,6 +74,21 @@ export class Dashboard {
     }
   }
 
+  readLocal() {
+    return this.log.tryTo(() => localBranches(this.repository, this.findBase()), null);
+  }
+
+  async readBranches() {
+    return { runs: this.log.tryTo(() => this.log.readRuns().reverse(), []), local: this.readLocal() };
+  }
+
+  readEnvironment() {
+    this.reading ??= environmentPage(this.repository, () => this.readBranches()).finally(() => {
+      this.reading = null;
+    });
+    return this.reading;
+  }
+
   pageFor(path) {
     const runs = this.log.readRuns().reverse();
     const id = /^\/runs\/([\w-]+)\.html$/.exec(path)?.[1];
@@ -79,13 +97,7 @@ export class Dashboard {
       return renderEmptyPage(basename(this.repository.mainFolder));
     }
     const run = id ? runs.find((candidate) => candidate.id === id) : isStart && runs[0];
-    return run
-      ? renderPage(run, {
-          runs,
-          local: this.log.tryTo(() => localBranches(this.repository, this.findBase()), null),
-          isLatest: !id,
-        })
-      : null;
+    return run ? renderPage(run, { runs, local: this.readLocal(), isLatest: !id, isServed: true }) : null;
   }
 
   letWait(stays, response) {
@@ -97,6 +109,16 @@ export class Dashboard {
     response.on('close', () => this.waiting.delete(response));
   }
 
+  send(response, page, status = page ? 200 : 404) {
+    response.writeHead(status, {
+      'content-type': `text/${page ? 'html' : 'plain'}; charset=utf-8`,
+      'cache-control': 'no-store',
+      connection: 'close',
+      [PROJECT_HEADER]: this.name,
+    });
+    response.end(page ?? NOTHING);
+  }
+
   answer({ headers, method, url }, response) {
     const { port } = this.server.address();
     const isFromHere = [`localhost:${port}`, `${ONLY_THIS_COMPUTER}:${port}`].includes(headers.host);
@@ -104,17 +126,15 @@ export class Dashboard {
       this.letWait(headers[STAY_HEADER], response);
       return;
     }
+    if (isFromHere && method === 'GET' && url.split('?')[0] === ENVIRONMENT) {
+      this.readEnvironment().then(({ page, status }) => this.send(response, page, status));
+      return;
+    }
     const page =
       isFromHere && method === 'GET' && url !== '/project'
         ? this.log.tryTo(() => this.pageFor(new URL(url, 'http://localhost').pathname))
         : null;
-    response.writeHead(page ? 200 : 404, {
-      'content-type': `text/${page ? 'html' : 'plain'}; charset=utf-8`,
-      'cache-control': 'no-store',
-      connection: 'close',
-      [PROJECT_HEADER]: this.name,
-    });
-    response.end(page ?? NOTHING);
+    this.send(response, page);
     if (isFromHere && method === 'POST' && headers[STOP_HEADER] === this.name) {
       this.close();
     }

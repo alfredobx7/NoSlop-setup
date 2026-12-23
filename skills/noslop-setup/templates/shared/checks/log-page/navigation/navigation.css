@@ -1,0 +1,66 @@
+nav {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+}
+nav {
+  padding: 14px 8px;
+  background: var(--side);
+  border-right: 1px solid var(--line);
+}
+.brand {
+  padding: 0 8px 14px;
+  font-weight: 600;
+}
+nav h2,
+nav summary {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--soft);
+}
+nav h2,
+nav summary {
+  padding: 6px 8px;
+}
+nav a,
+.branch {
+  display: flex;
+  gap: 10px;
+  padding: 8px;
+  border-radius: 6px;
+}
+nav .icon {
+  margin-top: 1px;
+}
+nav b {
+  display: block;
+  font-weight: 400;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+nav small {
+  display: block;
+  font-size: 12px;
+  color: var(--soft);
+  overflow-wrap: anywhere;
+}
+nav details {
+  margin-top: 10px;
+}
+nav a:hover {
+  background: var(--raised);
+}
+nav a[aria-current] {
+  background: var(--hover);
+}
+
+@media (max-width: 760px) {
+  nav {
+    position: static;
+    height: auto;
+    max-height: 40vh;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+}

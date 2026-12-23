@@ -1,0 +1,80 @@
+aside {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+}
+aside h2 {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--soft);
+}
+aside {
+  padding: 18px 16px;
+  border-left: 1px solid var(--line);
+}
+aside h2 {
+  margin: 0 0 8px;
+}
+aside dl {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  gap: 7px 8px;
+  margin-bottom: 24px;
+}
+dt {
+  color: var(--soft);
+}
+dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+aside p {
+  margin-bottom: 10px;
+  font-size: 12px;
+}
+aside p b {
+  color: var(--text);
+  font-weight: 400;
+}
+.runs {
+  margin: 0 -8px 24px;
+}
+.runs a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  padding: 5px 8px;
+  border-radius: 6px;
+}
+.runs a:hover {
+  background: var(--raised);
+}
+.runs a[aria-current] {
+  background: var(--hover);
+}
+.runs time {
+  margin-left: auto;
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 1180px) {
+  aside {
+    grid-column: 2;
+    grid-row: 2;
+    position: static;
+    height: auto;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+    padding: 24px;
+  }
+}
+
+@media (max-width: 760px) {
+  aside {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}

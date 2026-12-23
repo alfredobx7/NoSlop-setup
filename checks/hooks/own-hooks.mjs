@@ -23,7 +23,7 @@ function readHook(hook, index) {
   }
 }
 
-function readHooks(repository) {
+export function readOwnHooks(repository) {
   const path = join(repository.folder, FILE);
   if (!existsSync(path)) {
     return [];
@@ -36,7 +36,7 @@ function readHooks(repository) {
 }
 
 export function checkOwnHooks(repository, when, texts) {
-  for (const { message, pattern } of readHooks(repository).filter((hook) => hook.when === when)) {
+  for (const { message, pattern } of readOwnHooks(repository).filter((hook) => hook.when === when)) {
     const found = texts.find((text) => pattern.test(text));
     if (found !== undefined) {
       throw new Stop(`${message}\nStopped by the project's own rule in ${FILE}: ${found.trim().split('\n')[0]}`);

@@ -1,0 +1,13 @@
+.verdict {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+.verdict b {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.verdict span {
+  color: var(--soft);
+}

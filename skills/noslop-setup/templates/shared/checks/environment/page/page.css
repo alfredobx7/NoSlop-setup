@@ -1,0 +1,85 @@
+.environment section,
+.environment .row {
+  scroll-margin-top: 100px;
+}
+.environment .name {
+  flex: 0 0 32%;
+}
+.environment .side {
+  flex: 1 1 0;
+  min-width: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.environment .took {
+  flex: 0 1 auto;
+  max-width: 24%;
+  overflow-wrap: anywhere;
+}
+.environment pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.jumps {
+  flex-wrap: wrap;
+}
+.attention {
+  margin-top: 8px;
+  padding-left: 24px;
+}
+.attention li {
+  padding: 2px 0;
+  overflow-wrap: anywhere;
+}
+.attention a {
+  text-decoration: underline;
+}
+.attention span {
+  color: var(--soft);
+}
+.warning,
+.legend li {
+  display: flex;
+  gap: 8px;
+}
+.warning {
+  margin-top: 10px;
+  color: var(--soft);
+}
+.warning .icon,
+.legend .icon {
+  margin-top: 2px;
+}
+.legend li {
+  padding: 3px 0;
+  font-size: 12px;
+  color: var(--soft);
+}
+
+@media (max-width: 760px) {
+  .top {
+    position: static;
+  }
+  .environment section,
+  .environment .row {
+    scroll-margin-top: 8px;
+  }
+  .environment .verdict {
+    flex-wrap: wrap;
+  }
+  .environment .verdict b {
+    flex: 1 1 60%;
+    white-space: normal;
+  }
+  .environment .name {
+    flex: 1 1 0;
+  }
+  .environment .took {
+    max-width: 40%;
+  }
+  .environment .side {
+    order: 1;
+    flex: 1 1 100%;
+    padding-left: 28px;
+  }
+}
