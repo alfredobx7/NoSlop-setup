@@ -1,11 +1,9 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { HOOK_NAMES } from '../../templates/shared/checks/hooks/catalog.mjs';
 import { readSettings, SETTINGS_FILE } from '../../templates/shared/checks/settings.mjs';
 import { AGENT_NAMES, agentsWithOurHooks, hookFiles } from '../agent-hooks.mjs';
 import { parse, write } from '../merge.mjs';
 import { readTemplate, rulesFile } from '../project-files.mjs';
-import { writeInside } from '../stay-inside.mjs';
+import { readToExtend, writeInside } from '../stay-inside.mjs';
 import { readChoice, readNames } from './hook-choice.mjs';
 import { isFromOlderVersion, readSetup, saveSetup } from './record.mjs';
 
@@ -48,10 +46,7 @@ export function changeHooks(repository, values) {
   if (!words) {
     throw new Error('Give the exact answer of the user with --answer.');
   }
-  const read = (file) => {
-    const path = join(repository.folder, file);
-    return existsSync(path) ? readFileSync(path, 'utf8') : null;
-  };
+  const read = (file) => readToExtend(repository.folder, file);
   const text = read(SETTINGS_FILE);
   const setup = readSetup(repository);
   const consent = setup && !isFromOlderVersion(setup) ? setup.records.consent : undefined;

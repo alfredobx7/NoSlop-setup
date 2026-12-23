@@ -86,7 +86,7 @@ test('sees that an update has not been made', (t) => {
   assert.equal(status, 1);
   assert.match(output, /checks\/results\.mjs/);
   assert.match(output, /update-checks\.mjs/);
-  project.runScript('update-checks.mjs');
+  project.runScript('update-checks.mjs', '--replace');
   assert.equal(flow(project, 'done', 'checks').status, 0);
 });
 

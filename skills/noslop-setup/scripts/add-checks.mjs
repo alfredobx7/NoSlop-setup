@@ -7,6 +7,8 @@ import { chooseTools, usesRuff } from './chosen-tools.mjs';
 import { AGENT_NAMES, dashboardNote } from './agent-hooks.mjs';
 import { readConsent, readConsentOr } from './consent.mjs';
 import { hasPrivateTools, needsOwnRuff, planFiles, settingsElsewhere, writeFiles } from './project-files.mjs';
+import { CHECKS, filesInChecks, olderChecks } from './update/check-files.mjs';
+import { addToList } from './update/installed-files.mjs';
 
 const HELP = `Usage: node add-checks.mjs --for web,typescript,python --tests "<command>" --test-file "<command>" [options]
 
@@ -132,6 +134,13 @@ try {
     );
   }
   if (!options.list) {
+    const isThere = (file) => existsSync(resolve(options.project, file));
+    addToList({
+      project: options.project,
+      folder: CHECKS,
+      next: filesInChecks(isThere, options.tools),
+      older: olderChecks(),
+    });
     console.log(`\nNext, in this order:\n${nextSteps(options)}`);
   }
 } catch (error) {
