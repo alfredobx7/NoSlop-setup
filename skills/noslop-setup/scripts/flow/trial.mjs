@@ -1,9 +1,9 @@
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { withCopyOf } from '../../templates/shared/checks/code-copy.mjs';
-import { run } from '../../templates/shared/checks/process.mjs';
 import { outputOf } from '../../templates/shared/checks/results.mjs';
 import { readSettings, SETTINGS_FILE } from '../../templates/shared/checks/settings.mjs';
+import { withCommands } from '../../templates/shared/checks/sandbox/commands.mjs';
 import { runTool } from '../../templates/shared/checks/tools.mjs';
 
 const MADE_UP_PASSWORD = ['trial', '4711', 'value'].join('');
@@ -40,8 +40,8 @@ const toolTrial = (tool) => ({
 
 const namesFile = (result, file) => outputOf(result).replaceAll('\\', '/').includes(file);
 
-const ownTrial = ({ name, command }, mostSeconds) => {
-  const start = (folder) => run(command, [], { folder, shell: true, mostSeconds });
+const ownTrial = ({ name, command }, settings, files) => {
+  const start = (folder) => withCommands(settings, { folder, files }, (commands) => commands.run(command));
   return {
     name,
     before: start,
@@ -90,9 +90,11 @@ async function missedIn(copy, trials, errors) {
 }
 
 export async function tryEveryTool(repository, given = []) {
-  const { tools, ownChecks, alsoCopy, mostSeconds } = readSettings(repository.read('HEAD', SETTINGS_FILE));
+  const settings = readSettings(repository.read('HEAD', SETTINGS_FILE));
+  const { tools, ownChecks, alsoCopy } = settings;
+  const files = repository.filesIn('HEAD');
   const errors = { ...ERRORS, ...Object.fromEntries(given.map(readError)) };
-  const trials = [...tools.map(toolTrial), ...ownChecks.map((check) => ownTrial(check, mostSeconds))];
+  const trials = [...tools.map(toolTrial), ...ownChecks.map((check) => ownTrial(check, settings, files))];
   const withoutError = trials.filter(({ name }) => !errors[name]).map(({ name }) => name);
   if (withoutError.length > 0) {
     return `Give an error that each of these should stop: ${withoutError.join(', ')}. Write ${HOW_TO_GIVE_AN_ERROR}, once for each. It is tried in a copy, so nothing in the project changes.`;

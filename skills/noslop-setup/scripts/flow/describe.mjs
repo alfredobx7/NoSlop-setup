@@ -1,11 +1,13 @@
 import { hookList, risksOf } from './hook-choice.mjs';
-import { chosenHooks, keepsItsOwnTools, nextStep, PATHS, stepNamed, stepsFor } from './steps.mjs';
+import { NO_SANDBOX, SANDBOX_RISK, sandboxList } from '../sandbox-choice.mjs';
+import { chosenHooks, chosenSandbox, keepsItsOwnTools, nextStep, PATHS, stepNamed, stepsFor } from './steps.mjs';
 
 const READY = 'Every step is done. The environment is ready.';
 const READY_WITH_OWN_TOOLS =
   'Every step is done. Nothing from NoSlop was added, so NoSlop does not stop a push to the main branch. The environment is ready with the tools it already had.';
 const NOT_READY = 'The environment is NOT ready yet.';
-const CONSENT = 'done consent --hooks <names, all or none> --agents <claude, codex, all or none>';
+const CONSENT =
+  'done consent --hooks <names, all or none> --agents <claude, codex, all or none> --sandbox <docker, podman or none>';
 const WORDS = { answer: ' --answer "<the exact answer of the user>"', text: ' --text "<text>"' };
 
 const usageOf = (name) => {
@@ -27,7 +29,7 @@ function endingOf(setup, broken) {
     return [
       `Next: ${next}`,
       stepNamed(next).todo,
-      ...(next === 'consent' ? [hookList()] : []),
+      ...(next === 'consent' ? [hookList(), sandboxList()] : []),
       `Then: ${usageOf(next)}`,
       '',
       NOT_READY,
@@ -39,10 +41,13 @@ function endingOf(setup, broken) {
   if (keepsItsOwnTools(setup)) {
     return [READY_WITH_OWN_TOOLS];
   }
-  const risks = risksOf(chosenHooks(setup));
+  const risks = [
+    ...risksOf(chosenHooks(setup)),
+    ...(chosenSandbox(setup) === NO_SANDBOX ? [`  sandbox: ${SANDBOX_RISK}`] : []),
+  ];
   return risks.length === 0
     ? [READY]
-    : [READY, 'The user said no to these hooks. Say the risk once, and do not argue:', ...risks];
+    : [READY, 'The user said no to these. Say the risk once, and do not argue:', ...risks];
 }
 
 export const describe = (setup, broken = null) =>

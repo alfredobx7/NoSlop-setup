@@ -28,9 +28,12 @@ It adds only the hooks and agents that the user said yes to in the step "consent
   --own-check <n>=<c>     A lint command the project already has: "Project lint=npm run lint". Can be repeated.
   --own-hooks <folder>    The project's own git hooks, such as .githooks. They run before ours.
   --list                  Only show what would be added, extended or left alone. Works before the yes, and then shows every hook.
+  --sandbox-image <name>  The image of the sandbox, such as node:22. The usual one for the lock file is the default.
+  --sandbox-setup <c>     Runs once as root in the image, such as "apt-get update && apt-get install -y git".
+  --sandbox-install <c>   Installs the packages in the image, such as "npm ci".
   --screenshots           Visible changes need images. Try node checks/screenshot.mjs --test first.`;
 
-const EVERYTHING = { hooks: HOOK_NAMES, agents: AGENT_NAMES };
+const EVERYTHING = { hooks: HOOK_NAMES, agents: AGENT_NAMES, sandbox: 'docker' };
 
 function readOptions() {
   const { values } = parseArgs({
@@ -46,6 +49,9 @@ function readOptions() {
       'own-check': { type: 'string', multiple: true, default: [] },
       list: { type: 'boolean' },
       'own-hooks': { type: 'string' },
+      'sandbox-image': { type: 'string' },
+      'sandbox-setup': { type: 'string' },
+      'sandbox-install': { type: 'string' },
       screenshots: { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
     },

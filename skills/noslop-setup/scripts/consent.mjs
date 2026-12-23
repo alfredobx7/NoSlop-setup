@@ -17,5 +17,5 @@ export function readConsent(project) {
   if (consent?.state !== 'done' || !consent.hooks || !consent.agents) {
     throw new Error(NO_CONSENT);
   }
-  return { hooks: consent.hooks, agents: consent.agents };
+  return { hooks: consent.hooks, agents: consent.agents, sandbox: consent.sandbox };
 }
