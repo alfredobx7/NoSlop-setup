@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,18 +20,23 @@ export function createProject(test, files = {}) {
     mkdirSync(dirname(join(folder, file)), { recursive: true });
     writeFileSync(join(folder, file), text);
   };
+  const read = (file) => readFileSync(join(folder, file), 'utf8');
   const commit = (message) => {
     git('add', '--all');
     git('commit', '--quiet', '--allow-empty', '--message', message);
   };
-  const runScript = (name, ...args) => {
-    const { status, stdout, stderr } = spawnSync(process.execPath, [join(SCRIPTS, name), ...args], {
+  const run = (script, args) => {
+    const { status, stdout, stderr } = spawnSync(process.execPath, [script, ...args], {
       cwd: folder,
       encoding: 'utf8',
       env,
     });
     return { status, output: `${stdout}${stderr}` };
   };
+  const runScript = (name, ...args) => run(join(SCRIPTS, name), args);
+  const runInProject = (file, ...args) => run(join(folder, file), args);
+  const removeGit = () => rmSync(join(folder, '.git'), { recursive: true, force: true });
+  const removeHook = (name) => rmSync(join(folder, '.git', 'hooks', name));
   git('init', '--quiet', '--initial-branch', 'main');
   git('config', 'user.name', 'Test Person');
   git('config', 'user.email', 'test@example.com');
@@ -39,5 +44,5 @@ export function createProject(test, files = {}) {
   for (const [file, text] of Object.entries(files)) {
     write(file, text);
   }
-  return { folder, git, write, commit, runScript };
+  return { folder, git, read, write, commit, runScript, runInProject, removeGit, removeHook };
 }
