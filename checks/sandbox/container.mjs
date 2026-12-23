@@ -1,0 +1,151 @@
+import { spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { once } from 'node:events';
+import { existsSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { cleanEnvironment, run } from '../process.mjs';
+import { SettingsError } from '../settings.mjs';
+import { checkProgram, imageFor, OUTSIDE_THE_PROJECT } from './image.mjs';
+import { tarOf } from './tar.mjs';
+
+const INSTALLED = ['node_modules', '.venv', 'venv', '.tools'];
+const ISOLATION = [
+  '--network=none',
+  '--cap-drop=ALL',
+  '--security-opt=no-new-privileges',
+  '--pids-limit=4096',
+  '--label=noslop-sandbox=container',
+];
+const PYTHON_PLACES = 'PYTHONPATH=/project:/project/src';
+const PROXIES = ['HTTP_PROXY', 'HTTPS_PROXY', 'FTP_PROXY', 'ALL_PROXY', 'NO_PROXY'];
+const NO_PROXY_ADDRESSES = PROXIES.flatMap((name) => [name, name.toLowerCase()]).map((name) => `--env=${name}=`);
+const LIVE_UNTIL_THE_CHECK_ENDS = 'echo ready; exec cat';
+const SOME_FILES_ARE_MISSING = 123;
+const NEVER_STARTED = /^(OCI runtime exec failed|Error response from daemon|Error: (crun|runc|no container|can only))/;
+
+function filesToSend(folder, filesInGit) {
+  const found = new Set(filesInGit.filter((file) => existsSync(join(folder, file))));
+  const walk = (inside) => {
+    for (const entry of readdirSync(join(folder, inside), { withFileTypes: true })) {
+      const file = `${inside}${entry.name}`;
+      if (INSTALLED.includes(entry.name)) {
+        continue;
+      }
+      if (entry.isDirectory()) {
+        walk(`${file}/`);
+      } else {
+        found.add(file);
+      }
+    }
+  };
+  walk('');
+  return [...found];
+}
+
+function startContainer(program, image) {
+  const name = `noslop-sandbox-${randomUUID()}`;
+  const options = [
+    'run',
+    '--rm',
+    '--init',
+    '--interactive',
+    `--name=${name}`,
+    ...ISOLATION,
+    ...NO_PROXY_ADDRESSES,
+    `--env=${PYTHON_PLACES}`,
+  ];
+  const child = spawn(program, [...options, image, 'sh', '-c', LIVE_UNTIL_THE_CHECK_ENDS], {
+    cwd: OUTSIDE_THE_PROJECT,
+    env: cleanEnvironment(),
+    windowsHide: true,
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
+  const problems = [];
+  child.stderr.on('data', (chunk) => problems.push(chunk));
+  child.stdin.on('error', (error) => problems.push(Buffer.from(error.message)));
+  return new Promise((resolve, reject) => {
+    child.on('error', reject);
+    child.on('close', () =>
+      reject(new SettingsError(`The sandbox could not start. ${Buffer.concat(problems).toString('utf8').trim()}`)),
+    );
+    child.stdout.once('data', () => resolve({ name, child }));
+  });
+}
+
+async function stopContainer({ child }) {
+  if (child.exitCode === null && child.signalCode === null) {
+    const closed = once(child, 'close');
+    child.stdin.end();
+    await closed;
+  }
+}
+
+function withStartError(result) {
+  const problem = [result.stderr, result.stdout].map((text) => text.trim()).find((text) => NEVER_STARTED.test(text));
+  return result.exitCode !== 0 && problem
+    ? { ...result, startError: Object.assign(new Error(problem), { code: 'it is not in the sandbox' }) }
+    : result;
+}
+
+export function inContainer({ sandbox, mostSeconds }, { folder, files, packagesFrom }) {
+  const { program } = sandbox;
+  let starting = null;
+
+  const execIn = ({ name }, args, options = {}) =>
+    run(program, ['exec', ...(options.input ? ['--interactive'] : []), name, ...args], {
+      folder: OUTSIDE_THE_PROJECT,
+      ...options,
+    });
+
+  const sendTo = async (container, given) => {
+    const args = ['tar', '-xf', '-', '--no-same-owner', '-C', '/project'];
+    const { exitCode, startError, stderr } = await execIn(container, args, { input: tarOf(folder, given) });
+    if (exitCode !== 0 || startError) {
+      throw new SettingsError(`The code could not be sent to the sandbox. ${startError?.message ?? stderr.trim()}`);
+    }
+  };
+
+  const start = async () => {
+    await checkProgram(sandbox);
+    return startContainer(program, await imageFor(sandbox, packagesFrom ?? { folder, files }));
+  };
+
+  const ready = async () => {
+    if (starting === null) {
+      const container = start();
+      starting = { container, sent: container.then((started) => sendTo(started, filesToSend(folder, files))) };
+    }
+    await starting.sent;
+    return starting.container;
+  };
+
+  const exec = async (args) => {
+    const result = await execIn(await ready(), args, { mostSeconds });
+    return { ...withStartError(result), command: args.join(' ') };
+  };
+
+  const stamps = async (names) => {
+    const input = [Buffer.from(names.map((file) => `./${file}`).join('\0'))];
+    const args = ['xargs', '-0', 'stat', '-c', '%s %y|%n'];
+    const { exitCode, stdout, stderr } = await execIn(await ready(), args, { input });
+    if (![0, SOME_FILES_ARE_MISSING].includes(exitCode)) {
+      throw new SettingsError(`The sandbox could not say which files changed. ${stderr.trim()}`);
+    }
+    const lines = stdout.split('\n').filter((line) => line.includes('|./'));
+    const found = new Map(lines.map((line) => line.split(/\|\.\/(.*)/s)).map(([stamp, file]) => [file, stamp]));
+    return names.map((file) => found.get(file) ?? 'missing');
+  };
+
+  return {
+    run: (command) => exec(['sh', '-c', command]),
+    runProgram: exec,
+    send: async (given) => (starting ? sendTo(await ready(), given) : undefined),
+    stamps,
+    close: async () => {
+      const container = await starting?.container.catch(() => null);
+      if (container) {
+        await stopContainer(container);
+      }
+    },
+  };
+}
