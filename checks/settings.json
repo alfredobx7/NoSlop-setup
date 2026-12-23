@@ -10,7 +10,8 @@
     "file": [
       "node",
       "--test"
-    ]
+    ],
+    "atOnce": 4
   },
   "ownChecks": [
     {

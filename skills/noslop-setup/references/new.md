@@ -28,7 +28,7 @@ Write the confirmed idea, the answers, the tech stack, the operating system, the
 
 ## 3. Git
 
-1. Run `git init` with `main` as the default branch.
+1. Git is already there, because `flow.mjs start` needs it. Check that `main` is the default branch.
 2. Check `user.name` and `user.email`. If they are missing, ask the user for the values and set them for this project only.
 3. Add a `.gitattributes` with `* text=auto eol=lf`, so line endings are the same on every computer, and a `.gitignore` for the stack and the operating system. Ask whether the agent folders (`.claude/`, `.agents/`, `.cursor/`, `.grok/`, `.opencode/`) are shared in git or listed in `.gitignore`.
 4. Make the only commit that ever goes straight to `main`: `git commit --allow-empty -m "Initial commit"`. It gives every later pull request a base. Explain this and ask for a yes first.

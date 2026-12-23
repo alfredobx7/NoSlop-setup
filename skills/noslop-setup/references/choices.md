@@ -121,4 +121,4 @@ In a project that already has code, this changes almost every file. Do it in a p
 
 - **Ours:** run `node checks/hooks/turn-on.mjs`.
 - **Theirs next to ours:** see the table in [existing.md](existing.md#3-what-the-project-already-has).
-- **No hooks:** do not run `turn-on.mjs`, and delete the line about git hooks in `AGENTS.md`. Say plainly that nothing then stops a commit or push to `main` on this computer, and that the checks only run when someone starts them.
+- **No hooks:** the setup cannot be done without them, because nothing then stops a direct push to `main`. Explain that to the user. If they still say no, stop at the step `main-protected`, and say that the environment is not ready.
