@@ -20,7 +20,7 @@ Understand the idea before anything else. Never propose a tech stack until the u
 The user chooses. Never install something only because it is our standard.
 
 1. Ask where the project lives: only on this computer or on GitHub.
-2. Go through the areas in [choices.md](choices.md), one at a time: lint, formatting, types, tests, no comments, leaked secrets, git hooks and checks on GitHub. Recommend ours, and take what the user wants instead.
+2. Show the areas in [choices.md](choices.md) in one list: lint, formatting, types, tests, no comments, leaked secrets, hooks and checks on GitHub. Recommend ours, and take what the user wants instead.
 3. Ask whether changes that can be seen need screenshots.
 4. Show one setup plan and wait for a yes: the summary of the choices, the list of programs from `check-computer.mjs` and the packages.
 

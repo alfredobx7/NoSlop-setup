@@ -23,21 +23,24 @@ The program `scripts/flow.mjs` keeps the order. It is the only thing that decide
 - Never say that the setup is done, ready or finished before the program says so. If you have to stop, show the user the output of `flow.mjs status`.
 - `--answer` is the exact answer of the user in chat. Never write one yourself. No answer means that you wait.
 - A step that is proven runs a real check. When it stops, fix the cause and run it again. Never change `setup.json`, the hooks or the program to get past it.
+- Install nothing, and write nothing in the project, before the step `consent` is done. `add-checks.mjs` and `update-checks.mjs` stop before that. The same goes for packages and programs that you install yourself. Only `git init` comes earlier, with a yes of its own.
+- One yes to the whole list is enough. When the user says no to a hook or a tool, say the risk once, leave it out and go on. Never argue, and never call the environment unfinished because of a no.
+- To take away or add a hook later, run `flow.mjs hooks --off <names> --answer "<words>"`, or `--on`.
 - Only an optional step can be declined, and only with the answer of the user.
 - After a break or in a new session, run `flow.mjs status` and go on from there.
 - Removing the checks, and adding one hook or lint rule of the user's own, do not use these steps. Go straight to the guide.
 
-| Step                                 | What it needs                                                                          | Read                                                                                                  |
-| ------------------------------------ | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `retell`, `confirm`                  | The project in your own words, and a yes. For new projects and for projects with code. | [new.md](references/new.md#1-what-are-we-building) or [existing.md](references/existing.md#1-read-it) |
-| `tests-today`                        | The project's own tests are run before anything is suggested                           | [existing.md](references/existing.md#1-read-it)                                                       |
-| `stack`, `choices`                   | What the user wants                                                                    | [choices.md](references/choices.md)                                                                   |
-| `consent`                            | One yes to the whole list, before anything is installed                                | [How the agent installs programs](#how-the-agent-installs-programs)                                   |
-| `branch`, `checks`, `main-protected` | A branch, the checks, and a push to `main` that is really stopped                      | [checks.md](references/checks.md)                                                                     |
-| `dashboard`                          | The hook that starts the dashboard before any code is written. Always offer it.        | [checks.md](references/checks.md#tell-the-user)                                                       |
-| `green`                              | A green check for the last commit                                                      | [checks.md](references/checks.md#prove-them)                                                          |
-| `trial`                              | One error for each tool, made by the program, and stopped                              | [checks.md](references/checks.md#prove-them)                                                          |
-| `report`                             | A report in plain words. The program first sees that everything still holds.           | [checks.md](references/checks.md#tell-the-user)                                                       |
+| Step                            | What it needs                                                                                                               | Read                                                                                                  |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `retell`, `confirm`             | The project in your own words, and a yes. For new projects and for projects with code.                                      | [new.md](references/new.md#1-what-are-we-building) or [existing.md](references/existing.md#1-read-it) |
+| `tests-today`                   | The project's own tests are run before anything is suggested                                                                | [existing.md](references/existing.md#1-read-it)                                                       |
+| `stack`, `choices`              | What the user wants                                                                                                         | [choices.md](references/choices.md)                                                                   |
+| `consent`                       | One list of everything, with every hook and its risk, and one yes. `--hooks` and `--agents` hold what the user said yes to. | [choices.md](references/choices.md#how-to-ask)                                                        |
+| `branch`, `checks`, `git-hooks` | A branch, the checks, and the git hooks that the user chose. A push to `main` is tried when the user wants it stopped.      | [checks.md](references/checks.md)                                                                     |
+| `agent-hooks`                   | The hooks that the user chose for Claude Code and Codex                                                                     | [choices.md](references/choices.md#hooks)                                                             |
+| `green`                         | A green check for the last commit                                                                                           | [checks.md](references/checks.md#prove-them)                                                          |
+| `trial`                         | One error for each tool, made by the program, and stopped                                                                   | [checks.md](references/checks.md#prove-them)                                                          |
+| `report`                        | A report in plain words. The program first sees that everything still holds.                                                | [checks.md](references/checks.md#tell-the-user)                                                       |
 
 If the user wants nothing new in a project that has code, decline `choices` with their answer. The program then goes to the report.
 

@@ -1,8 +1,8 @@
 node_modules/
 .env
 .checks/
-.claude/*
-!.claude/settings.json
+.claude/
+.codex/
 .tools/
 .venv/
 __pycache__/

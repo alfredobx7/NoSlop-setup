@@ -9,7 +9,8 @@
   },
   "packageManager": "pnpm@10.11.0",
   "scripts": {
-    "check": "node checks/check.mjs"
+    "check": "node checks/check.mjs",
+    "copy-checks": "node -e \"fs.cpSync('skills/noslop-setup/templates/shared/checks', 'checks', { recursive: true })\""
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",

@@ -14,7 +14,7 @@ The checks run the tools that the user chose in [choices.md](choices.md), the bu
    - `--tools` is what the user said yes to: `biome`, `typescript`, `ruff`, `pyright`, `ast-grep`, `gitleaks`, or `none`. Always write it out, because every tool is added without it.
    - `--test-file` must start without a shell. For Vitest: `"node node_modules/vitest/vitest.mjs run"`.
    - `--tests` can be any command, such as `"pnpm vitest run"`.
-   - Add `--claude` when the project is used with Claude Code and `--codex` when it is used with Codex. They add the hook that starts the dashboard with every session, so never leave them out. Folders such as `.claude/` and `.agents/` in the project are found without the options.
+   - It stops until the step `consent` in `flow.mjs` is done. The hooks and the agents come from that yes, so they are not options here.
    - Add `--build "<command>"` when there is a build, and `--base main` when there is no GitHub repository.
    - A project without `package.json` does not get one. The tools are then installed inside `.git`, so the project's own tools never see them.
    - It never changes a file that has other content. It lists those files, so show them to the user.
@@ -49,14 +49,14 @@ On a yes, add `--github`. It writes `.github/workflows/pull-request.yml`. Withou
 
 ## Prove them
 
-Do this where the user can see it. `flow.mjs` does most of it, in the steps `main-protected`, `green` and `trial`.
+Do this where the user can see it. `flow.mjs` does most of it, in the steps `git-hooks`, `agent-hooks`, `green` and `trial`. A step for hooks that the user said no to is left out by itself.
 
-1. The step `main-protected` pushes to the main branch of an empty folder on this computer. Our hook must stop it.
-2. Run `node checks/hooks/start-dashboard.mjs`, as the agent does at every new session. It must print an address.
+1. The step `git-hooks` pushes to the main branch of an empty folder on this computer. Our hook must stop it. Without `protect-main`, it only sees that the other git hooks are on.
+2. If the user chose the dashboard, run `node checks/hooks/start-dashboard.mjs`, as the agent does at every new session. It must print an address.
 3. Commit the setup and run `node checks/check.mjs`. It must be green. Show the user the dashboard. Then finish the step `green`.
 4. The step `trial` writes one error for each tool, and sees that the tool stops it. It works in a copy of the last commit, so nothing in the project changes. An own check needs an error from you: `done trial --error "Project lint|src/noslop-trial.js|<text that the lint tool stops>"`. Do the same for a tool of ours that only reads some folders, such as `--error "biome|src/noslop-trial.js|debugger;"`.
 
-In Claude Code, that check needs proof that `poteto-mode/SKILL.md` was read in the same session. The new hooks save the proof, so read the file once more after they are in place. If the check still says that pstack has not been read, the session does not use the new hooks yet. Ask the user to run `node checks/check.mjs` in their own terminal, or to start a new session in the project. Never write the proof yourself.
+With the hook `pstack`, that check needs proof that `poteto-mode/SKILL.md` was read in the same session. The new hooks save the proof, so read the file once more after they are in place. If the check still says that pstack has not been read, the session does not use the new hooks yet. Ask the user to run `node checks/check.mjs` in their own terminal, or to start a new session in the project. Never write the proof yourself.
 
 If an error is not stopped, the setup is not done. Find out why.
 
@@ -65,8 +65,9 @@ If an error is not stopped, the setup is not done. Find out why.
 Leave out what the user did not choose.
 
 - The dashboard: it starts with every new session in Claude Code and Codex, and opens in the browser unless it is already running. `"openLog": false` in `checks/settings.json` turns the opening off. It shows every branch, what was checked, the files and the tests. `node checks/dashboard.mjs --address` says where it is, and `--stop` stops it. When Claude Code started it, it runs until the computer is turned off. With only Codex, it runs as long as a Codex session is open. With another agent, start it with `node checks/dashboard.mjs`.
-- In Codex, the user approves the hook once. Tell them how: open a terminal in the project, run `codex`, say yes if it asks to trust the folder, type `/hooks`, choose the hook that starts the dashboard, and trust it. Then start a new session. A hook that changes in an update needs a new yes. The agent may need a yes to run the commands in `checks/` outside the Codex sandbox, because the sandbox can stop them from starting git.
-- What is stopped: commits and pushes to `main`, new errors, secrets, AI tools named as author, and pushes without a green check.
+- In Codex, the user approves the hooks once. Tell them how: open a terminal in the project, run `codex`, say yes if it asks to trust the folder, type `/hooks`, read the hooks from this project, and trust them. Then start a new session. A hook that changes in an update needs a new yes. The agent may need a yes to run the commands in `checks/` outside the Codex sandbox, because the sandbox can stop them from starting git.
+- What is stopped, from the hooks that the user chose, and the risk of each hook that they said no to. Say each risk once.
+- How to change it: "Take away the dashboard" in chat is enough.
 - No comments in code, except `WHY:` with a reason and a link, a shebang line and license text.
 - Everyone who clones the project installs its packages and runs `node checks/hooks/turn-on.mjs` once. If `checks/tools.json` exists, they also run `node checks/install-tools.mjs`. Write that in the README.
 - Hooks only protect this computer. On GitHub, the user turns on branch protection: **Settings**, **Rules**, **Rulesets**, **New branch ruleset**, set it to **Active**, choose the default branch, and turn on **Require a pull request before merging** and **Block force pushes**. Private repositories may need a paid plan.

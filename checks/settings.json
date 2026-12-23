@@ -5,6 +5,7 @@
     "ast-grep",
     "gitleaks"
   ],
+  "hooks": ["protect-main", "check-commit", "check-push", "ai-names"],
   "tests": {
     "all": "node --test",
     "file": [

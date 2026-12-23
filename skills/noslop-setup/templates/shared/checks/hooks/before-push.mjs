@@ -3,6 +3,7 @@ import { SECRETS } from '../secrets.mjs';
 import { settingsFor } from '../settings-for.mjs';
 import { verify } from '../verify.mjs';
 import { aiLinesIn, isAi, isAiBranch } from './ai-names.mjs';
+import { isChosen } from './chosen.mjs';
 import { checkOwnHooks } from './own-hooks.mjs';
 import { isProtected } from './protected-branches.mjs';
 import { Stop } from './stop.mjs';
@@ -74,13 +75,19 @@ const tagText = (repository, object) =>
     : [];
 
 async function checkTexts(repository, texts) {
-  const named = texts.filter(({ people, message }) => people.some(isAi) || aiLinesIn(message).length > 0);
+  const named = !isChosen(repository, 'ai-names')
+    ? []
+    : texts.filter(({ people, message }) => people.some(isAi) || aiLinesIn(message).length > 0);
   if (named.length > 0) {
     throw new Stop(
       `An AI tool is named as author in: ${named.map(({ hash }) => hash).join(', ')}. Change those commits before the push. They are not published yet, so it is safe.`,
     );
   }
-  if (texts.length > 0 && settingsFor(repository, 'fast').tools.includes(SECRETS)) {
+  if (
+    isChosen(repository, 'check-push') &&
+    texts.length > 0 &&
+    settingsFor(repository, 'fast').tools.includes(SECRETS)
+  ) {
     const messages = texts.map(({ message }) => message);
     const { value, problem } = await hideSecretsInText(repository, messages);
     if (problem || value.some((message, index) => message !== messages[index])) {
@@ -97,11 +104,13 @@ const hasOnlyImages = (repository, commits) =>
   commits.every(({ hash }) => repository.filesIn(hash).every((file) => file.endsWith('.png')));
 
 async function checkUpdate(repository, update) {
-  checkTarget(repository, update);
+  if (isChosen(repository, 'protect-main')) {
+    checkTarget(repository, update);
+  }
   if (NOTHING.test(update.commit)) {
     return;
   }
-  if (update.branch && isAiBranch(update.branch)) {
+  if (isChosen(repository, 'ai-names') && update.branch && isAiBranch(update.branch)) {
     throw new Stop(`The branch name ${update.branch} names an AI tool. Rename it: git branch -m <new name>`);
   }
   const commits = newCommits(repository, update.commit);
@@ -116,7 +125,8 @@ async function checkUpdate(repository, update) {
   }
   await checkTexts(repository, [...commits, ...tagText(repository, update.commit)]);
   const isPictures = update.target.startsWith(SCREENSHOTS) && hasOnlyImages(repository, commits);
-  if (commits.length > 0 && !isPictures && (await verify(repository, update.commit)) !== 0) {
+  const mustBeGreen = isChosen(repository, 'check-push') && commits.length > 0 && !isPictures;
+  if (mustBeGreen && (await verify(repository, update.commit)) !== 0) {
     throw new Stop(
       'The push is stopped, because this exact commit has no green check. Run node checks/check.mjs, fix what it finds, and push again.',
     );

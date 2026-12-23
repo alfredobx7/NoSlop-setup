@@ -1,3 +1,5 @@
+import { HOOK_NAMES, HOOKS_WITHOUT_A_LIST } from './hooks/catalog.mjs';
+
 export const SETTINGS_FILE = 'checks/settings.json';
 export const TOOL_NAMES = ['biome', 'ast-grep', 'typescript', 'pyright', 'ruff', 'gitleaks'];
 
@@ -14,6 +16,7 @@ const DEFAULTS = {
   alsoCopy: [],
   ownChecks: [],
   ownHooks: null,
+  hooks: HOOKS_WITHOUT_A_LIST,
   openLog: true,
   mostMinutes: 30,
   screenshots: false,
@@ -84,6 +87,9 @@ export function readSettings(text) {
   }
   if (settings.ownHooks !== null && (typeof settings.ownHooks !== 'string' || !FOLDER_INSIDE.test(settings.ownHooks))) {
     throw new SettingsError(`"ownHooks" in ${SETTINGS_FILE} is a folder inside the project, such as .githooks.`);
+  }
+  if (!Array.isArray(settings.hooks) || !settings.hooks.every((name) => HOOK_NAMES.includes(name))) {
+    throw new SettingsError(`"hooks" in ${SETTINGS_FILE} is a list with any of: ${HOOK_NAMES.join(', ')}.`);
   }
   if (!Number.isInteger(settings.mostCodeLines) || settings.mostCodeLines < 1) {
     throw new SettingsError(

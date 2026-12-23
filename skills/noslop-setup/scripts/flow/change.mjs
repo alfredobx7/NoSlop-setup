@@ -1,7 +1,8 @@
 import { findPath } from './find-path.mjs';
 import { firstBroken, prove } from './proofs.mjs';
+import { hookList, readChoice } from './hook-choice.mjs';
 import { findMainBranch } from './protected-main.mjs';
-import { readSetup, saveSetup } from './record.mjs';
+import { isFromOlderVersion, readSetup, saveSetup } from './record.mjs';
 import { lastLines, runCommand } from './run-command.mjs';
 import { mayDecline, nextStep, reopen, stepNamed } from './steps.mjs';
 
@@ -9,8 +10,12 @@ const stop = (message) => {
   throw new Error(message);
 };
 
-export const readStarted = (repository) =>
-  readSetup(repository) ?? stop('The setup has not started. Run: node flow.mjs start');
+export function readStarted(repository) {
+  const setup = readSetup(repository) ?? stop('The setup has not started. Run: node flow.mjs start');
+  return isFromOlderVersion(setup)
+    ? stop('This setup is from an older version, which had no list of hooks. Go through it again: node flow.mjs start')
+    : setup;
+}
 
 function readOrForget(repository) {
   try {
@@ -22,7 +27,7 @@ function readOrForget(repository) {
 
 export function start(repository, { again, main }) {
   const old = again ? readOrForget(repository) : readSetup(repository);
-  const isUnfinished = old !== null && nextStep(old) !== null;
+  const isUnfinished = old !== null && !isFromOlderVersion(old) && nextStep(old) !== null;
   if (isUnfinished && !again) {
     return main
       ? stop('The setup has already started. To change the main branch, run: start --again --main <branch>')
@@ -71,6 +76,14 @@ function checkThatAllHolds(repository, setup) {
   }
 }
 
+function readChoiceOrExplain(values) {
+  try {
+    return readChoice(values);
+  } catch (error) {
+    return stop(`${error.message}\nShow the user this list first:\n${hookList()}`);
+  }
+}
+
 function finish(repository, setup, name, values) {
   const { asks } = stepNamed(name);
   if (asks === 'proof') {
@@ -82,6 +95,9 @@ function finish(repository, setup, name, values) {
   }
   if (name === 'report') {
     checkThatAllHolds(repository, setup);
+  }
+  if (name === 'consent') {
+    return { state: 'done', words, ...readChoiceOrExplain(values) };
   }
   return { state: 'done', words };
 }

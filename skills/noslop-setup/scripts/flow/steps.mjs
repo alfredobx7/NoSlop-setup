@@ -1,3 +1,5 @@
+import { AGENT, GIT, HOOK_NAMES, hooksIn } from '../../templates/shared/checks/hooks/catalog.mjs';
+
 const PROOF = 'proof';
 const STEPS = {
   retell: {
@@ -20,15 +22,15 @@ const STEPS = {
   },
   consent: {
     asks: 'answer',
-    todo: 'Show one list of everything that will be installed, added and changed. Install nothing before the yes.',
+    todo: 'Show one list of everything that will be installed, added and changed, with every recommended hook, what it does and the risk without it. One yes is enough. Ask nothing hook by hook, and leave out what the user says no to. Install nothing before the yes.',
   },
   branch: { asks: PROOF, todo: 'Create a branch for the setup. The first commit is the only one that goes to main.' },
   checks: { asks: PROOF, todo: 'Install what the user said yes to, and add the checks as in references/checks.md.' },
-  'main-protected': { asks: PROOF, todo: 'Turn on the git hooks: node checks/hooks/turn-on.mjs' },
-  dashboard: {
+  'git-hooks': { asks: PROOF, needs: GIT, todo: 'Turn on the git hooks: node checks/hooks/turn-on.mjs' },
+  'agent-hooks': {
     asks: PROOF,
-    todo: 'Offer the hook that starts the dashboard with every session, and add it with --claude or --codex.',
-    optional: true,
+    needs: AGENT,
+    todo: 'See that the agent hooks are in place. add-checks.mjs and update-checks.mjs write the ones that the user said yes to.',
   },
   green: { asks: PROOF, todo: 'Commit the setup and run node checks/check.mjs until it is green.' },
   trial: {
@@ -41,7 +43,7 @@ const STEPS = {
   },
 };
 
-const INSTALL = ['consent', 'branch', 'checks', 'main-protected', 'dashboard', 'green', 'trial'];
+const INSTALL = ['consent', 'branch', 'checks', 'git-hooks', 'agent-hooks', 'green', 'trial'];
 
 export const PATHS = {
   new: { title: 'a new project', steps: ['retell', 'confirm', 'stack', 'choices', ...INSTALL, 'report'] },
@@ -62,9 +64,13 @@ export function keepsItsOwnTools({ path, records }) {
   return endsEarlyAt !== undefined && records[endsEarlyAt]?.state === 'declined';
 }
 
+export const chosenHooks = ({ records }) => records.consent?.hooks ?? HOOK_NAMES;
+
 export function stepsFor(setup) {
   const { steps } = PATHS[setup.path];
-  return keepsItsOwnTools(setup) ? steps.filter((name) => !INSTALL.includes(name)) : steps;
+  const hooks = chosenHooks(setup);
+  const isNeeded = (name) => !STEPS[name].needs || hooksIn(hooks, STEPS[name].needs).length > 0;
+  return steps.filter((name) => isNeeded(name) && !(keepsItsOwnTools(setup) && INSTALL.includes(name)));
 }
 
 export const nextStep = (setup) => stepsFor(setup).find((name) => !setup.records[name]) ?? null;
