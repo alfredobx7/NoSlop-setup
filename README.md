@@ -21,19 +21,22 @@ A successful run saves a **green receipt** for the exact file contents. The push
 ## Get started
 
 1. Install [Git](https://git-scm.com) and [Node.js](https://nodejs.org) 22 or newer.
-2. Open a terminal in the top folder of your project and run:
+2. Open a terminal in the top folder of your project and run the command for your agent:
+
+   Claude Code:
 
    ```bash
-   npx github:alfredobx7/NoSlop-setup
+   npx github:alfredobx7/NoSlop-setup --agents claude
    ```
 
-3. Choose your agent. Then open it in the same folder and write the command.
+   Codex:
 
-| Agent       | The skill is saved in         | Command         |
-| ----------- | ----------------------------- | --------------- |
-| Claude Code | `.claude/skills/noslop-setup` | `/noslop-setup` |
-| Codex       | `.agents/skills/noslop-setup` | `$noslop-setup` |
+   ```bash
+   npx github:alfredobx7/NoSlop-setup --agents codex
+   ```
 
+3. Open your agent in the same folder and write its command from the table. To update later, run the same line again.
+   
 The agent asks what you're building, checks what's already installed and recommends tools and hooks. Review the list and leave out anything you don't want. Installation starts after your approval. NoSlop then introduces deliberate errors in a temporary copy to verify that the tools catch them.
 
 **Codex users** should open `/hooks`, review and trust the project hooks, then start a new session.
