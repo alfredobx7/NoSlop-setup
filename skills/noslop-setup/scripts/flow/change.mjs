@@ -1,0 +1,107 @@
+import { findPath } from './find-path.mjs';
+import { firstBroken, prove } from './proofs.mjs';
+import { findMainBranch } from './protected-main.mjs';
+import { readSetup, saveSetup } from './record.mjs';
+import { lastLines, runCommand } from './run-command.mjs';
+import { mayDecline, nextStep, reopen, stepNamed } from './steps.mjs';
+
+const stop = (message) => {
+  throw new Error(message);
+};
+
+export const readStarted = (repository) =>
+  readSetup(repository) ?? stop('The setup has not started. Run: node flow.mjs start');
+
+function readOrForget(repository) {
+  try {
+    return readSetup(repository);
+  } catch {
+    return null;
+  }
+}
+
+export function start(repository, { again, main }) {
+  const old = again ? readOrForget(repository) : readSetup(repository);
+  const isUnfinished = old !== null && nextStep(old) !== null;
+  if (isUnfinished && !again) {
+    return main
+      ? stop('The setup has already started. To change the main branch, run: start --again --main <branch>')
+      : old;
+  }
+  const setup = isUnfinished
+    ? { path: old.path, mainBranch: main ? findMainBranch(repository, main) : old.mainBranch, records: {} }
+    : { path: findPath(repository.filesNow()), mainBranch: findMainBranch(repository, main), records: {} };
+  saveSetup(repository, setup);
+  return setup;
+}
+
+function checkOrder(setup, name) {
+  const next = nextStep(setup);
+  if (!next) {
+    stop('Every step is already done. Use "start" to go through the setup once more.');
+  }
+  if (name !== next) {
+    stop(`The next step is ${next}, not ${name ?? '(no step given)'}. ${stepNamed(next).todo}`);
+  }
+}
+
+function wordsFrom(name, values) {
+  const { asks, todo } = stepNamed(name);
+  return values[asks]?.trim() || stop(`This step needs --${asks}. ${todo}`);
+}
+
+async function checkProof(repository, setup, name, { error }) {
+  const problem = await prove(repository, setup, name, error);
+  return problem ? stop(problem) : { state: 'done', commit: repository.commitOf('HEAD') };
+}
+
+function checkCommand(repository, setup, name, command) {
+  const { isGreen, exitCode, output } = runCommand(command, [], { folder: repository.folder, shell: true });
+  if (!isGreen) {
+    saveSetup(repository, { ...setup, failed: { ...setup.failed, [name]: command } });
+    stop(`${command} stopped with exit code ${exitCode}.\n${lastLines(output)}`);
+  }
+}
+
+function checkThatAllHolds(repository, setup) {
+  const broken = firstBroken(repository, setup, { isFinished: false });
+  if (broken) {
+    saveSetup(repository, broken.name === 'trial' ? reopen(setup, broken.name) : setup);
+    stop(`The setup is not done, because ${broken.name} no longer holds. ${broken.problem}`);
+  }
+}
+
+function finish(repository, setup, name, values) {
+  const { asks } = stepNamed(name);
+  if (asks === 'proof') {
+    return checkProof(repository, setup, name, values);
+  }
+  const words = wordsFrom(name, values);
+  if (asks === 'command') {
+    checkCommand(repository, setup, name, words);
+  }
+  if (name === 'report') {
+    checkThatAllHolds(repository, setup);
+  }
+  return { state: 'done', words };
+}
+
+function decline(setup, name, { answer }) {
+  const { asks, todo } = stepNamed(name);
+  if (!mayDecline(setup.path, name)) {
+    stop(`${name} cannot be skipped. ${todo}`);
+  }
+  if (asks === 'command' && !setup.failed?.[name]) {
+    stop(`Run the tests first, with "done ${name}", so the user knows what they say no to. ${todo}`);
+  }
+  return { state: 'declined', words: answer?.trim() || stop('Give the exact answer of the user with --answer.') };
+}
+
+export async function record(repository, command, name, values) {
+  const setup = readStarted(repository);
+  checkOrder(setup, name);
+  const result = command === 'done' ? await finish(repository, setup, name, values) : decline(setup, name, values);
+  const changed = { ...setup, records: { ...setup.records, [name]: result } };
+  saveSetup(repository, changed);
+  return changed;
+}

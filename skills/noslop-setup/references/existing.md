@@ -14,7 +14,9 @@ The script knows the common tools, not all of them. Before you call something mi
 
 ## 2. Show what the project already has
 
-This comes first, on its own, before any suggestion. The user should recognise the project and be sure that nothing was missed.
+Tell the user in your own words what the project is about, and ask if that is right. These are the steps `retell` and `confirm`. Then run the tests, in the step `tests-today`.
+
+The list comes next, on its own, before any suggestion. The user should recognise the project and be sure that nothing was missed.
 
 1. Show one table with every area in [choices.md](choices.md#the-areas) that fits the project, and add the build, the package manager and the instructions for agents:
 
@@ -58,7 +60,7 @@ Whatever covers an area and works stays. Never suggest replacing it with ours.
    - **Hooks:** which exist, whether they are turned on, and what happens to them.
    - **To install:** from `check-computer.mjs`.
 
-If the user wants nothing of ours, stop there. The list of what the project has is still useful.
+If the user wants nothing of ours, decline the step `choices` with their answer, and give the report. The list of what the project has is still useful.
 
 ## 5. Do it
 
