@@ -20,11 +20,16 @@ A successful run saves a **green receipt** for the exact file contents. The push
 
 ## Get started
 
-1. Install Git and Node.js 22 or newer.
-2. Copy [`skills/noslop-setup`](skills/noslop-setup) into your project at the path below.
-3. Open your agent in the project folder and enter the command.
+1. Install [Git](https://git-scm.com) and [Node.js](https://nodejs.org) 22 or newer.
+2. Open a terminal in the top folder of your project and run:
 
-| Agent       | Destination                   | Command         |
+   ```bash
+   npx github:alfredobx7/NoSlop-setup
+   ```
+
+3. Choose your agent. Then open it in the same folder and write the command.
+
+| Agent       | The skill is saved in         | Command         |
 | ----------- | ----------------------------- | --------------- |
 | Claude Code | `.claude/skills/noslop-setup` | `/noslop-setup` |
 | Codex       | `.agents/skills/noslop-setup` | `$noslop-setup` |
@@ -32,6 +37,22 @@ A successful run saves a **green receipt** for the exact file contents. The push
 The agent asks what you're building, checks what's already installed and recommends tools and hooks. Review the list and leave out anything you don't want. Installation starts after your approval. NoSlop then introduces deliberate errors in a temporary copy to verify that the tools catch them.
 
 **Codex users** should open `/hooks`, review and trust the project hooks, then start a new session.
+
+## Update
+
+Run the same command again. It shows what is new, and overwrites or removes nothing before you have chosen:
+
+| Your choice                              | What happens                                                                                                                          |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Keep my files and update everything else | The files that you changed stay as they are. When our version has something new, it is saved in `.checks/updates` so you can compare. |
+| Replace my files too                     | You get our version of every file. A copy of yours is saved in `.checks/updates`.                                                     |
+| Stop                                     | Nothing changes.                                                                                                                      |
+
+NoSlop saves a fingerprint of every file that it installs in `noslop-files.txt`. That is how it knows which files you have changed. Files that you added yourself are never touched.
+
+The command updates the skill. The checks in your project's `checks/` folder are updated by your agent, with the same list and the same choices. Write `/noslop-setup` in Claude Code or `$noslop-setup` in Codex, and ask it to update the checks.
+
+Without a terminal that can ask, add `--agents claude`, `--keep` or `--replace`. `--list` only shows the list, and `--help` shows every option.
 
 ## Choose your hooks
 

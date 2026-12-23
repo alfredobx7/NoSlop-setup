@@ -4,10 +4,10 @@ The checks in a project are copies. Updating NoSlop itself does not change them.
 
 ## Update
 
-1. The user runs the install command again, so this skill is the newest version. If the installer stops and lists files, show the list to the user and ask which to keep. Never choose `--replace` for them. If there are uncommitted files, they are committed first.
+1. The user runs `npx github:alfredobx7/NoSlop-setup` in the project, so this skill is the newest version. It asks before it overwrites or removes anything. Never choose `--keep` or `--replace` for the user. If there are uncommitted files, they are committed first.
 2. Make a branch, such as `update-checks`.
-3. Run `node <this skill's folder>/scripts/update-checks.mjs`. It stops until the step `consent` is done. It replaces our files in `checks/`, and writes the hooks that the user said yes to. It keeps `settings.json`, `own-hooks.json` and the project's own rules.
-4. Run `git diff`. If the project had changed one of our files, show the user what was replaced.
+3. Run `node <this skill's folder>/scripts/update-checks.mjs`. It stops until the step `consent` is done. It only shows a list: new files, files to update, files to remove, and files that the user changed. Show the whole list to the user, and ask which they want: keep their files and update everything else (recommended), replace their files too, or stop.
+4. Run it again with the answer: `--keep` or `--replace`. Both keep `settings.json`, `own-hooks.json` and the project's own rules, and write the hooks that the user said yes to. Then run `git diff`. With `--keep`, our new version of a file that the user kept is in `.checks/updates`: compare them, and tell the user what is new in ours. With `--replace`, the user's own versions are there.
 5. If `package.json` or `pyproject.toml` lists the tools, compare their versions with `templates/versions.json` in this skill. Show the user the differences, and update and install only after a yes.
 6. If the project is on GitHub and has no `.github/workflows/pull-request.yml`, ask [the question about GitHub](checks.md#on-github). On a yes, run `add-checks.mjs` again with the same options and `--github`. Give `--tools` the list in `checks/settings.json`, or `none` if the list is empty. It keeps the project's own files, and writes our block in `AGENTS.md` again.
 7. A dashboard that is open still runs the old version: `node checks/dashboard.mjs --stop`. The next session starts the new one.

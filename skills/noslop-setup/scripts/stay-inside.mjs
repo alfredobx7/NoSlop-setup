@@ -1,4 +1,5 @@
-import { mkdirSync, readlinkSync, writeFileSync } from 'node:fs';
+import { isUtf8 } from 'node:buffer';
+import { existsSync, mkdirSync, readFileSync, readlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { linkOutOf, NOT_WRITABLE, whyNotWritable } from '../templates/shared/checks/places.mjs';
 
@@ -32,6 +33,20 @@ export function checkPlaces(project, files) {
   throw new Error(
     `Nothing was changed. These files cannot be written safely:\n${names.map((name) => `  ${name}`).join('\n')}\n\nAsk the user before you change anything here.\n${advice.join('\n')}\nThen run this again.`,
   );
+}
+
+export function readToExtend(project, file) {
+  const path = join(project, file);
+  if (!existsSync(path)) {
+    return null;
+  }
+  const bytes = readFileSync(path);
+  if (!isUtf8(bytes) || bytes.includes(0)) {
+    throw new Error(
+      `Nothing was changed. ${file} is not saved as UTF-8, so adding lines to it would damage letters such as å and é. Ask the user to save it as UTF-8 in their editor, and run this again.`,
+    );
+  }
+  return bytes.toString('utf8');
 }
 
 export function writeInside(project, files) {

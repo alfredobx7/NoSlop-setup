@@ -6,8 +6,11 @@ import { toolsFor } from './chosen-tools.mjs';
 import { readConsent } from './consent.mjs';
 import { parse, write } from './merge.mjs';
 import { KINDS } from './programs.mjs';
-import { checkFiles, newestVersions, readTemplate, rulesFile } from './project-files.mjs';
-import { writeInside } from './stay-inside.mjs';
+import { newestVersions, readTemplate, rulesFile } from './project-files.mjs';
+import { checkPlaces, readToExtend, writeInside } from './stay-inside.mjs';
+import { CHECKS, filesInChecks, olderChecks } from './update/check-files.mjs';
+import { describeList, hasYours } from './update/describe-list.mjs';
+import { applyChoice, isUpToDate, KEEP, lookAt, REPLACE } from './update/installed-files.mjs';
 
 const TOOLS = 'checks/tools.json';
 const SETTINGS = 'checks/settings.json';
@@ -31,9 +34,8 @@ function newVersions(text) {
   return `${JSON.stringify(Object.fromEntries(Object.keys(listed).map((kind) => [kind, update(kind)])), null, 2)}\n`;
 }
 
-function update(project) {
-  const pathOf = (file) => join(project, file);
-  const read = (file) => (existsSync(pathOf(file)) ? readFileSync(pathOf(file), 'utf8') : null);
+function planUpdate(project) {
+  const read = (file) => readToExtend(project, file);
   if (read(SETTINGS) === null) {
     throw new Error(`${project} does not have the NoSlop checks. Add them with add-checks.mjs.`);
   }
@@ -46,18 +48,64 @@ function update(project) {
   };
   const hooks = hookFiles(consent, readTemplate, read).map(({ file, change }) => ({ file, text: change(read(file)) }));
   const rules = rulesFile({ project, tools: chosenTools, ...consent });
-  const files = [
+  const extended = [
     { file: rules.file, text: rules.change(read(rules.file)) },
-    ...checkFiles((file) => read(file) !== null, chosenTools),
     settings,
     ...hooks,
     ...(tools === null ? [] : [{ file: TOOLS, text: newVersions(tools) }]),
-  ];
-  const changed = files.filter(
-    ({ file, text }) => read(file)?.replaceAll('\r\n', '\n') !== text.replaceAll('\r\n', '\n'),
+  ].filter(({ file, text }) => read(file)?.replaceAll('\r\n', '\n') !== text.replaceAll('\r\n', '\n'));
+  const next = filesInChecks((file) => existsSync(join(project, file)), chosenTools);
+  return { consent, extended, look: lookAt({ project, folder: CHECKS, next, older: olderChecks() }) };
+}
+
+function showPlan({ extended, look }) {
+  const lines = extended.map(({ file }) => file).join(', ');
+  return [
+    ...(isUpToDate(look, KEEP) ? [] : [describeList(look)]),
+    ...(extended.length === 0 ? [] : [`Only our own lines change in: ${lines}`]),
+    '',
+    'Nothing was changed. Show the user this list and ask. Then run this again with the answer:',
+    ...(hasYours([look])
+      ? [
+          '  --keep      keep the files that the user changed, and update everything else',
+          '  --replace   replace them too, and save a copy of them in .checks/updates',
+        ]
+      : ['  --keep      update']),
+  ].join('\n');
+}
+
+function showResult({ consent, extended }, choice, copies) {
+  const saved =
+    choice === REPLACE ? "The user's own versions are in" : 'Our new versions of the files that the user kept are in';
+  return [
+    `Updated ${CHECKS}/${extended.map(({ file }) => `, ${file}`).join('')}. The settings, the hooks and the rules of the project are the same as before.`,
+    ...(copies ? [`${saved} ${copies}`] : []),
+    'git diff shows every change. A file that the user kept can be too old for the others: node checks/check.mjs tells.',
+    dashboardNote(consent),
+    ...(extended.some(({ file }) => file === TOOLS)
+      ? ['The tools have new versions: run node checks/install-tools.mjs.']
+      : []),
+  ].join('\n');
+}
+
+function update(project, choice) {
+  const plan = planUpdate(project);
+  if (isUpToDate(plan.look, choice ?? KEEP) && plan.extended.length === 0) {
+    if (!plan.look.hasList) {
+      applyChoice([plan.look], KEEP);
+    }
+    return 'The checks are already up to date.';
+  }
+  if (choice === null) {
+    return showPlan(plan);
+  }
+  checkPlaces(
+    project,
+    plan.extended.map(({ file }) => file),
   );
-  writeInside(project, changed);
-  return { changed: changed.map(({ file }) => file), consent };
+  const copies = applyChoice([plan.look], choice);
+  writeInside(project, plan.extended);
+  return showResult(plan, choice, copies);
 }
 
 const hasOldSecretSettings = (project) => {
@@ -66,19 +114,19 @@ const hasOldSecretSettings = (project) => {
 };
 
 try {
-  const { values } = parseArgs({ options: { project: { type: 'string', default: '.' } } });
+  const { values } = parseArgs({
+    options: {
+      project: { type: 'string', default: '.' },
+      keep: { type: 'boolean' },
+      replace: { type: 'boolean' },
+    },
+  });
+  if (values.keep && values.replace) {
+    throw new Error('Use only one of --keep and --replace.');
+  }
   const project = resolve(values.project);
-  const { changed, consent } = update(project);
-  console.log(
-    changed.length === 0
-      ? 'The checks are already up to date.'
-      : `Updated ${changed.length} files: ${changed
-          .filter((file) => !file.startsWith('checks/'))
-          .concat('checks/')
-          .join(
-            ', ',
-          )}. Your settings, your own hooks and your own rules are the same as before.\ngit diff shows every change.\n${dashboardNote(consent)}${changed.includes(TOOLS) ? '\nThe tools have new versions: run node checks/install-tools.mjs.' : ''}`,
-  );
+  const answer = values.keep ? KEEP : null;
+  console.log(update(project, values.replace ? REPLACE : answer));
   if (hasOldSecretSettings(project)) {
     console.log(
       "\ngitleaks.toml is the user's file and was not changed. It misses the [[allowlists]] block for noslop-files.json, so gitleaks can report a checksum in that file as a secret. Show the user the block in templates/shared/gitleaks.toml, and add it after a yes.",

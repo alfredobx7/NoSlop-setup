@@ -6,6 +6,8 @@ import { describe } from './flow/describe.mjs';
 import { hookList, risksOf } from './flow/hook-choice.mjs';
 import { firstBroken } from './flow/proofs.mjs';
 import { nextStep } from './flow/steps.mjs';
+import { CHECKS } from './update/check-files.mjs';
+import { readList } from './update/installed-files.mjs';
 
 const HELP = `Usage: node flow.mjs <command>
 
@@ -42,11 +44,16 @@ function openRepository() {
   }
 }
 
+function keptNote({ folder }) {
+  const kept = [...(readList(folder, CHECKS)?.kept ?? [])].map((file) => `${CHECKS}/${file}`);
+  return kept.length > 0 ? `\nThe user keeps an own version of: ${kept.join(', ')}. Tell the user.` : '';
+}
+
 function showStatus(repository) {
   const setup = readStarted(repository);
   const isFinished = nextStep(setup) === null;
   const broken = isFinished ? firstBroken(repository, setup, { isFinished }) : null;
-  console.log(describe(setup, broken));
+  console.log(`${describe(setup, broken)}${keptNote(repository)}`);
   return isFinished && !broken ? 0 : 1;
 }
 
@@ -96,7 +103,7 @@ async function main() {
     return showStatus(repository);
   }
   const setup = command === 'start' ? start(repository, values) : await record(repository, command, name, values);
-  console.log(describe(setup));
+  console.log(`${describe(setup)}${keptNote(repository)}`);
   return 0;
 }
 

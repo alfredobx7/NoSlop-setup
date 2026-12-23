@@ -19,7 +19,10 @@ test('adds nothing to a project before the user has said yes', (t) => {
   const project = createProject(t, { '.claude/skills/tool.md': 'text\n', '.agents/skills/tool.md': 'text\n' });
   project.commit('Initial commit');
   const refuses = () => {
-    for (const [script, ...args] of [['add-checks.mjs', ...OPTIONS], ['update-checks.mjs']]) {
+    for (const [script, ...args] of [
+      ['add-checks.mjs', ...OPTIONS],
+      ['update-checks.mjs', '--keep'],
+    ]) {
       assert.equal(project.runScript(script, ...args).status, 1);
       assert.equal(project.git('status', '--porcelain', '--ignored'), '');
     }
@@ -111,11 +114,11 @@ test('respects a no when the project already has the hooks', (t) => {
   };
   project.git('switch', '--quiet', '--create', 'update');
   update('all', 'claude');
-  project.runScript('update-checks.mjs');
+  project.runScript('update-checks.mjs', '--keep');
   assert.deepEqual(ours(), ['.claude/settings.json']);
   update('protect-main', 'none');
   assert.equal(flow(project, 'done', 'checks').status, 1);
-  project.runScript('update-checks.mjs');
+  project.runScript('update-checks.mjs', '--keep');
   assert.deepEqual(ours(), []);
   assert.doesNotMatch(project.read('AGENTS.md'), /poteto-mode/);
   assert.doesNotMatch(project.read('.claude/settings.json'), /attribution/);
@@ -163,6 +166,6 @@ test('changes nothing outside our block in AGENTS.md with Windows line endings',
   addChecks(project);
   project.write('AGENTS.md', `${project.read('AGENTS.md').replaceAll(/\r?\n/g, '\r\n')}\r\n# Also mine\r\n`);
   const before = project.read('AGENTS.md');
-  project.runScript('update-checks.mjs');
+  project.runScript('update-checks.mjs', '--keep');
   assert.equal(project.read('AGENTS.md'), before);
 });

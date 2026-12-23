@@ -1,4 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -46,6 +47,8 @@ export function createProject(test, files = {}) {
     });
     return { status, output: `${stdout}${stderr}` };
   };
+  const runFile = (file, ...args) => run(file, args);
+  const fingerprintOf = (text) => createHash('sha256').update(text).digest('hex');
   const runScript = (name, ...args) => run(join(SCRIPTS, name), args);
   const runCheck = (name, variables) => run(join(TEMPLATE_CHECKS, name), [], variables);
   const runInProject = (file, ...args) => run(join(folder, file), args);
@@ -76,6 +79,8 @@ export function createProject(test, files = {}) {
     read,
     write,
     commit,
+    runFile,
+    fingerprintOf,
     runScript,
     runCheck,
     runInProject,

@@ -6,7 +6,9 @@ import { readSettings, SETTINGS_FILE } from '../../templates/shared/checks/setti
 import { AGENT, GIT, hooksIn } from '../../templates/shared/checks/hooks/catalog.mjs';
 import { areGitHooksOn } from '../../templates/shared/checks/hooks/git-hooks-on.mjs';
 import { hookFiles } from '../agent-hooks.mjs';
-import { checkFiles, readTemplate } from '../project-files.mjs';
+import { readTemplate } from '../project-files.mjs';
+import { CHECKS, filesInChecks } from '../update/check-files.mjs';
+import { readList } from '../update/installed-files.mjs';
 import { isMainBranch, proveMainIsProtected } from './protected-main.mjs';
 import { chosenHooks, stepsFor } from './steps.mjs';
 import { tryEveryTool } from './trial.mjs';
@@ -40,12 +42,15 @@ function proveChecks(repository, setup) {
     if (hooks.length !== agreed.length || !agreed.every((name) => hooks.includes(name))) {
       return `"hooks" in ${SETTINGS_FILE} is not what the user said yes to: ${agreed.join(', ') || 'none'}. Run add-checks.mjs or update-checks.mjs again.`;
     }
-    const old = checkFiles((file) => readIn(repository, file) !== null, tools)
+    const kept = readList(repository.folder, CHECKS)?.kept ?? new Set();
+    const old = filesInChecks((file) => readIn(repository, file) !== null, tools)
+      .filter(({ file }) => !kept.has(file))
+      .map(({ file, text }) => ({ file: `${CHECKS}/${file}`, text }))
       .filter(({ file, text }) => withoutReturns(readIn(repository, file)) !== withoutReturns(text))
       .map(({ file }) => file);
     return old.length === 0
       ? proveNoOtherHooks(repository, setup)
-      : `${old.length} files are missing or not the newest version, such as ${old.slice(0, MOST_SHOWN).join(', ')}. Run update-checks.mjs in the folder of this program, and show the user git diff.`;
+      : `${old.length} files are missing or not the newest version, such as ${old.slice(0, MOST_SHOWN).join(', ')}. Run update-checks.mjs in the folder of this program, and show the user its list.`;
   } catch (error) {
     return error.message;
   }

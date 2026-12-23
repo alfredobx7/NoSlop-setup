@@ -6,7 +6,7 @@ import { rulesFor } from './agent-rules.mjs';
 import { privateToolsFile, settingsFile } from './check-settings.mjs';
 import { isFileFor, packagesOf, usesRuff } from './chosen-tools.mjs';
 import { githubChecks } from './github-checks.mjs';
-import { checkPlaces, writeInside } from './stay-inside.mjs';
+import { checkPlaces, readToExtend, writeInside } from './stay-inside.mjs';
 import { addLines, addPackages, addRules } from './merge.mjs';
 
 const TEMPLATES = fileURLToPath(new URL('../templates', import.meta.url));
@@ -188,7 +188,8 @@ export function writeFiles(project, files, onlyList = false) {
   checkFolders(project, files);
   const planned = files.map(({ file, change, isWhole }) => {
     const path = join(project, file);
-    const old = existsSync(path) ? readFileSync(path, 'utf8') : null;
+    const whole = () => (existsSync(path) ? readFileSync(path, 'utf8') : null);
+    const old = isWhole ? whole() : readToExtend(project, file);
     const text = change(old);
     return {
       file,
