@@ -1,5 +1,4 @@
 import { once } from 'node:events';
-import { basename } from 'node:path';
 import { createServer, request } from 'node:http';
 import {
   ask,
@@ -9,9 +8,11 @@ import {
   ONLY_THIS_COMPUTER,
   portsOf,
   PROJECT_HEADER,
+  SILENT,
   STAY_HEADER,
   STOP_HEADER,
 } from './dashboard-ports.mjs';
+import { DashboardPlace } from './dashboard-place.mjs';
 import { environmentPage } from './environment/page/environment-page.mjs';
 import { Repository } from './git.mjs';
 import { localBranches } from './log-page/branch-list.mjs';
@@ -51,6 +52,8 @@ export class Dashboard {
     this.stays = isPermanent ? ALWAYS : THIS_SESSION;
     this.repository = new Repository(folder);
     this.log = new Log(this.repository.mainFolder);
+    this.project = this.log.project;
+    this.place = new DashboardPlace(this.log.folder);
     this.name = nameOf(this.repository.mainFolder);
     this.waiting = new Map();
     this.reading = null;
@@ -94,10 +97,12 @@ export class Dashboard {
     const id = /^\/runs\/([\w-]+)\.html$/.exec(path)?.[1];
     const isStart = ['/', '/latest.html'].includes(path);
     if (isStart && runs.length === 0) {
-      return renderEmptyPage(basename(this.repository.mainFolder));
+      return renderEmptyPage(this.project);
     }
     const run = id ? runs.find((candidate) => candidate.id === id) : isStart && runs[0];
-    return run ? renderPage(run, { runs, local: this.readLocal(), isLatest: !id, isServed: true }) : null;
+    return run
+      ? renderPage(run, { project: this.project, runs, local: this.readLocal(), isLatest: !id, isServed: true })
+      : null;
   }
 
   letWait(stays, response) {
@@ -147,14 +152,22 @@ export class Dashboard {
     }
   }
 
+  async isOurs(port) {
+    const answer = await askShortly(port);
+    return answer === this.name || (answer === SILENT && this.place.port() === port);
+  }
+
   async start(ports) {
-    const [known] = await portsOf(this.name, ports);
+    const [known] = await this.find(ports);
     if (known) {
       return { isStarted: false, port: known, address: addressOf(known) };
     }
     for (const port of ports) {
       const isStarted = await listens(this.server, port);
-      if (isStarted || (await askShortly(port)) === this.name) {
+      if (isStarted) {
+        this.log.tryToWrite(() => this.place.save(port));
+      }
+      if (isStarted || (await this.isOurs(port))) {
         return { isStarted, port, address: addressOf(port) };
       }
     }
@@ -179,7 +192,7 @@ export class Dashboard {
   }
 
   find(ports) {
-    return portsOf(this.name, ports);
+    return portsOf(this.name, ports, () => this.place.port());
   }
 
   async stop(ports) {

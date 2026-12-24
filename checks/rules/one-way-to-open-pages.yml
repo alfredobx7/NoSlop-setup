@@ -1,0 +1,14 @@
+id: one-way-to-open-pages
+language: JavaScript
+severity: error
+message: >-
+  Importing open-page.mjs, which opens the browser, is banned here: every check that opens a page gives the user one more tab, and several agents fill the whole browser. Only startSession() in checks/dashboard-server.mjs may call openPage(), once, when it starts the only dashboard of the project. Print the address instead.
+files:
+  - "checks/**"
+  - "skills/noslop-setup/templates/shared/checks/**"
+ignores:
+  - "**/dashboard-server.mjs"
+  - "**/log-page/open-page.mjs"
+rule:
+  kind: string_fragment
+  regex: 'open-page\.mjs$'

@@ -54,10 +54,10 @@ export function renderEnvironment(environment, { runs, local }) {
   const jumps = sections.map(({ id, title, groups }) => jump(id, SHORT_TITLES[id] ?? title, countOf(groups)));
   return html`<!doctype html>
 <html lang="en">
-${headOf(`${TITLE}: ${environment.project}`, { style: STYLE })}
+${headOf(`${environment.project}: ${TITLE}`, { style: STYLE })}
 <body>
 <div class="page">
-${navigation(listBranches(runs, local), null, '/runs/', environmentLink(true))}
+${navigation(environment.project, listBranches(runs, local), null, '/runs/', environmentLink(true))}
 <main>
 ${toolbar(jumps, { filter: 'Only what needs attention', search: 'Search this page' })}
 <div class="content environment">

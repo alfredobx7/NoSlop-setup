@@ -7,6 +7,7 @@ const CHOICES = [...SANDBOX_PROGRAMS, NO_SANDBOX];
 const NODE = `docker.io/library/node:${process.versions.node.split('.')[0]}-slim`;
 const PYTHON = 'docker.io/library/python:3.13-slim';
 
+const OPTIONS = ['image', 'setup', 'install'];
 const COREPACK = '(command -v corepack || npm install --global corepack) && corepack enable';
 
 const USUAL = [
@@ -42,11 +43,11 @@ export function readSandbox(given) {
   return choice;
 }
 
-export function sandboxSettings(project, choice, { image, setup, install } = {}, old = null) {
+export function sandboxSettings(project, choice, options = {}, old = null) {
   if (choice === NO_SANDBOX) {
     return null;
   }
   const { file: _file, ...usual } = USUAL.find(({ file }) => existsSync(join(project, file)));
-  const given = Object.entries({ image, setup, install }).filter(([, value]) => value !== undefined);
+  const given = Object.entries(options).filter(([name, value]) => OPTIONS.includes(name) && value !== undefined);
   return { ...(old ?? usual), ...Object.fromEntries(given), program: choice };
 }

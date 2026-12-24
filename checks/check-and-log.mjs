@@ -2,7 +2,6 @@ import { readDecisions } from './decisions.mjs';
 import { changeTexts, hideSecretsInText } from './hide-in-text.mjs';
 import { missingPstack } from './hooks/pstack.mjs';
 import { localBranches } from './log-page/branch-list.mjs';
-import { openPage } from './log-page/open-page.mjs';
 import { Log, runText } from './log.mjs';
 import { finishTests } from './run-details.mjs';
 import { saveReceipt } from './receipt.mjs';
@@ -58,9 +57,6 @@ async function runAll(repository, settings, start, log, noNewTest) {
     );
   if (isFull) {
     onProgress([]);
-    if (settings.openLog) {
-      openPage(log.pageOf(start.id));
-    }
   }
   const { base, ...found } = await runChecks(repository, settings, { mode: start.mode, noNewTest, onProgress });
   const result = found.checks.some(({ state }) => state === 'failed') ? 'red' : 'green';
