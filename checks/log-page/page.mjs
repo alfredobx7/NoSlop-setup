@@ -19,12 +19,13 @@ const STYLES = [
   'sections/sections.css',
 ];
 const STYLE = STYLES.map((file) => readFileSync(new URL(file, import.meta.url), 'utf8')).join('\n');
+const NOTHING = new Html('');
 const SECONDS_BETWEEN_REFRESHES = 2;
 const SECONDS_BEFORE_THE_FIRST_CHECK = 10;
 
 const refreshEvery = (seconds) => html`<meta http-equiv="refresh" content="${seconds}">`;
 
-export const headOf = (title, { refresh = '', style = '' } = {}) => html`<head>
+export const headOf = (title, { refresh = NOTHING, style = '' } = {}) => html`<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
@@ -36,7 +37,7 @@ ${refresh}
 export const renderEmptyPage = (project) =>
   html`<!doctype html>
 <html lang="en">
-${headOf(`No checks yet: ${project}`, { refresh: refreshEvery(SECONDS_BEFORE_THE_FIRST_CHECK) })}
+${headOf(`${project}: No checks yet`, { refresh: refreshEvery(SECONDS_BEFORE_THE_FIRST_CHECK) })}
 <body>
 <div class="content empty">
 <h1>No checks yet</h1>
@@ -48,7 +49,7 @@ ${headOf(`No checks yet: ${project}`, { refresh: refreshEvery(SECONDS_BEFORE_THE
 </html>
 `.text;
 
-export function renderPage(run, { runs, local, isLatest, isServed = false }) {
+export function renderPage(run, { project, runs, local, isLatest, isServed = false }) {
   const { title, state, text } = verdict(run);
   const toRuns = isLatest ? 'runs/' : '';
   const everyRun = runs.some(({ id }) => id === run.id) ? runs : [run, ...runs];
@@ -59,13 +60,13 @@ export function renderPage(run, { runs, local, isLatest, isServed = false }) {
     jump('files', 'Files', run.files?.length),
     jump('tests', 'Tests', run.tests?.length),
   ];
-  const refresh = run.result === 'running' ? refreshEvery(SECONDS_BETWEEN_REFRESHES) : '';
+  const refresh = run.result === 'running' ? refreshEvery(SECONDS_BETWEEN_REFRESHES) : NOTHING;
   return html`<!doctype html>
 <html lang="en">
-${headOf(`${title}: ${run.title}`, { refresh })}
+${headOf(`${project}: ${title}: ${run.title}`, { refresh })}
 <body>
 <div class="page">
-${navigation(branches, run.branch, toRuns, isServed ? environmentLink() : '')}
+${navigation(project, branches, run.branch, toRuns, isServed ? environmentLink() : NOTHING)}
 <main>
 ${toolbar(jumps, { filter: 'Only failures', search: 'Search this check' })}
 <div class="content">

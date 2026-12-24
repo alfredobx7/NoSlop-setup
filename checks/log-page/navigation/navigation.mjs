@@ -31,10 +31,10 @@ export const ENVIRONMENT = '/environment';
 export const environmentLink = (isHere = false) =>
   html`<a class="environment" href="${ENVIRONMENT}"${isHere ? new Html(' aria-current="page"') : ''}>Development environment</a>`;
 
-export function navigation(branches, current, folder, link = '') {
+export function navigation(project, branches, current, folder, link = new Html('')) {
   const checked = branches.filter(({ latest }) => latest);
   const others = branches.filter(({ latest }) => !latest);
-  return html`<nav aria-label="Branches"><p class="brand">NoSlop checks</p>${link}
+  return html`<nav aria-label="Branches"><p class="brand"><b>${project}</b> <span>NoSlop checks</span></p>${link}
 <h2>Checked branches <span class="count">${checked.length}</span></h2>${checked.map((branch) => branchLink(branch, current, folder))}
 ${others.length > 0 ? html`<details><summary>Not checked <span class="count">${others.length}</span></summary>${others.map((branch) => html`<div class="branch">${inside(branch, 'Not checked')}</div>`)}</details>` : ''}</nav>`;
 }

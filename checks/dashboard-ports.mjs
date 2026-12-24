@@ -6,6 +6,7 @@ const LONGEST_ANSWER = 3000;
 const SHORT_ANSWER = 500;
 const HIGHEST_PORT = 65535;
 
+export const SILENT = 'silent';
 export const PROJECT_HEADER = 'x-noslop-project';
 export const STOP_HEADER = 'x-noslop-stop';
 export const STAY_HEADER = 'x-noslop-stay';
@@ -39,9 +40,12 @@ export async function listens(server, port) {
 
 export const askShortly = (port) => ask(port, { signal: AbortSignal.timeout(SHORT_ANSWER) });
 
-export async function portsOf(name, ports) {
+export async function portsOf(name, ports, lastPort) {
   const names = await Promise.all(ports.map((port) => ask(port)));
-  return ports.filter((_, index) => names[index] === name);
+  const answering = ports.filter((_, index) => names[index] === name);
+  return answering.length > 0
+    ? answering
+    : ports.filter((port, index) => names[index] === SILENT && port === lastPort());
 }
 
 export async function ask(port, options = {}) {
@@ -51,7 +55,7 @@ export async function ask(port, options = {}) {
       ...options,
     });
     return headers.get(PROJECT_HEADER);
-  } catch {
-    return null;
+  } catch ({ name }) {
+    return name === 'TimeoutError' ? SILENT : null;
   }
 }

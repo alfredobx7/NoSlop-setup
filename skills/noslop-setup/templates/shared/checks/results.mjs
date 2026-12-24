@@ -1,4 +1,4 @@
-const NOTHING = { seconds: 0, exitCode: null, findings: [], output: '' };
+const NOTHING = { proofs: null, seconds: 0, exitCode: null, findings: [], output: '' };
 
 export const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
 

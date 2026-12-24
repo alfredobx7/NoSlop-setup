@@ -23,6 +23,10 @@ const COMMANDS = {
   gh: ['gh', '--version'],
   claude: ['claude', '--version'],
   codex: ['codex', '--version'],
+  docker: ['docker', '--version'],
+  dockerEngine: ['docker', 'version', '--format', '{{.Server.Os}}/{{.Server.Version}}'],
+  podman: ['podman', '--version'],
+  podmanEngine: ['podman', 'info', '--format', '{{.Host.OS}}/{{.Version.Version}}'],
 };
 
 function programFolders(project) {
@@ -51,11 +55,11 @@ const isInstalled = (name, folders) =>
 function versionIn({ exitCode, isTooSlow, stdout, stderr }) {
   const answer = `${stdout}\n${stderr}`.trim();
   if (isTooSlow) {
-    return { problem: `It did not answer in ${MOST_SECONDS} seconds` };
+    return { isTooSlow, problem: `It did not answer in ${MOST_SECONDS} seconds` };
   }
   const version = exitCode === 0 ? VERSION.exec(answer)?.[0] : null;
   return version
-    ? { version }
+    ? { version, answer }
     : { problem: `It gave no version: ${answer.split(/\r?\n/)[0] || `exit code ${exitCode}`}` };
 }
 

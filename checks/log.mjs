@@ -1,5 +1,5 @@
 import { mkdirSync, readdirSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { readJson, writeWhileOthersRead, writeWhole } from './files.mjs';
 import { kindOf } from './log-page/shared/html.mjs';
 import { renderPage } from './log-page/page.mjs';
@@ -70,6 +70,7 @@ const withoutOutput = (check) => ({ ...check, output: '', findings: [] });
 
 export class Log {
   constructor(mainFolder) {
+    this.project = basename(mainFolder);
     this.folder = join(mainFolder, '.checks');
     this.runs = join(this.folder, 'runs');
     this.page = join(this.folder, 'latest.html');
@@ -130,11 +131,12 @@ export class Log {
 
   writePages(run, local, { withOthers = false } = {}) {
     const runs = this.readRuns().reverse();
+    const { project } = this;
     for (const other of withOthers ? runs.filter(({ id }) => id !== run.id) : []) {
-      writeWhileOthersRead(this.pageOf(other.id), renderPage(other, { runs, local, isLatest: false }));
+      writeWhileOthersRead(this.pageOf(other.id), renderPage(other, { project, runs, local, isLatest: false }));
     }
-    writeWhileOthersRead(this.pageOf(run.id), renderPage(run, { runs, local, isLatest: false }));
-    writeWhileOthersRead(this.page, renderPage(run, { runs, local, isLatest: true }));
+    writeWhileOthersRead(this.pageOf(run.id), renderPage(run, { project, runs, local, isLatest: false }));
+    writeWhileOthersRead(this.page, renderPage(run, { project, runs, local, isLatest: true }));
   }
 
   showProgress(run, local) {

@@ -11,7 +11,6 @@ nav {
 }
 .brand {
   padding: 0 8px 14px;
-  font-weight: 600;
 }
 nav h2,
 nav summary {
@@ -63,4 +62,12 @@ nav a[aria-current] {
     border-right: 0;
     border-bottom: 1px solid var(--line);
   }
+}
+.brand b {
+  display: block;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.brand span {
+  color: var(--soft);
 }

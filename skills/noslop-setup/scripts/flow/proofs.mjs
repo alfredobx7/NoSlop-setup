@@ -77,7 +77,7 @@ function proveChecks(repository, setup) {
 
 async function proveSandbox(repository) {
   try {
-    const { problemWithIsolation } = await import(pathToFileURL(join(repository.folder, SANDBOX)));
+    const { problemWithIsolation } = await import(pathToFileURL(join(repository.folder, SANDBOX)).href);
     const settings = readSettings(readIn(repository, SETTINGS_FILE));
     return await problemWithIsolation(settings, { folder: repository.folder, files: repository.filesNow() });
   } catch (error) {

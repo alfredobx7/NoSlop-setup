@@ -16,6 +16,7 @@ import { namesToAsk, programGroups } from './programs/program-rows.mjs';
 import { PROGRAM_NAMES, runPrograms } from './programs/run-programs.mjs';
 import { Project } from './project.mjs';
 import { group, groupsOf, once } from './rows.mjs';
+import { sandboxGroups } from './sandbox/sandbox-rows.mjs';
 import { ownRuleGroups } from './tools/own-rules.mjs';
 import { settingGroups } from './tools/settings-in-force.mjs';
 import { readAreas } from './tools/tool-areas.mjs';
@@ -53,6 +54,12 @@ const SECTIONS = [
     title: 'Programs on this computer',
     about: 'What is installed on this computer, outside the project.',
     readers: [programGroups],
+  },
+  {
+    id: 'sandbox',
+    title: 'Sandbox',
+    about: 'If the build and the tests run in a closed container, such as Docker.',
+    readers: [sandboxGroups],
   },
   {
     id: 'agents',

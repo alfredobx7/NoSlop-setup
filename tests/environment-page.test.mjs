@@ -40,7 +40,10 @@ test('every page of the server links to the environment, and the saved pages do 
   assert.match((await open('/')).text, LINK);
   project.runCheck('check.mjs');
   const { text } = await open('/');
-  assert.match(text, /<p class="brand">NoSlop checks<\/p><a class="environment" href="\/environment">/);
+  assert.match(
+    text,
+    /<p class="brand"><b>[^<]+<\/b> <span>NoSlop checks<\/span><\/p><a class="environment" href="\/environment">/,
+  );
   const runs = readdirSync(join(project.folder, '.checks/runs')).filter((name) => name.endsWith('.html'));
   assert.equal(runs.length, 1);
   assert.match((await open(`/runs/${runs[0]}`)).text, LINK);
