@@ -20,7 +20,7 @@ The checks run the tools that the user chose in [choices.md](choices.md), the bu
    - It never changes a file that has other content. It lists those files, so show them to the user.
    - It never writes through a link that leads out of the project, such as a `.gitignore` that several projects share. It then stops and changes nothing. Show the user the links, and never change what they point to.
    - Add `--github` when the user says yes to checks on GitHub. See [On GitHub](#on-github).
-   - Add `--own-check "<name>=<command>"` for a tool that the project already has, or that the user chose instead of ours. It can be repeated.
+   - Add `--own-check "<name>=<command>"` for a tool that the project already has, or that the user chose instead of ours. It can be repeated. The page `/environment` also shows the checks and hook commands that the project already has.
    - Add `--own-hooks <folder>` when the project keeps git hooks in a folder.
    - Add `--list` to see what would happen without writing anything.
 2. Run the commands it prints: install the packages, turn on the git hooks, format the code, and try a screenshot. Skip the screenshot when the user said no to screenshots.
