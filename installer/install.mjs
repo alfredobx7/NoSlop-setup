@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import '../skills/noslop-setup/templates/shared/checks/installed-programs.mjs';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';

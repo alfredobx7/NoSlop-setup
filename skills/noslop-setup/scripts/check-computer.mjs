@@ -1,3 +1,4 @@
+import '../templates/shared/checks/installed-programs.mjs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { parseArgs } from 'node:util';

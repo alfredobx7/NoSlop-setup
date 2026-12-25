@@ -1,6 +1,8 @@
+import '../installed-programs.mjs';
 import { spawnSync } from 'node:child_process';
 import { accessSync, constants, existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { asTheUserHadIt } from '../installed-programs.mjs';
 import { settingsFor } from '../settings-for.mjs';
 import { Stop } from './stop.mjs';
 
@@ -38,6 +40,7 @@ export function runOwnHook(repository, name, args, input) {
   const { status, error } = spawnSync('sh', ['-c', '"$0" "$@"', script, ...args], {
     stdio: [input === null ? 'inherit' : 'pipe', 'inherit', 'inherit'],
     input: input ?? undefined,
+    env: asTheUserHadIt(process.env),
   });
   if (error || status !== 0) {
     throw new Stop(`Stopped by the project's own hook: ${path}${error ? ` (${error.message})` : ''}`);

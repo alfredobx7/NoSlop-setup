@@ -1,8 +1,10 @@
+import '../installed-programs.mjs';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { tmpdir } from 'node:os';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { asTheUserHadIt } from '../installed-programs.mjs';
 import { Repository } from '../git.mjs';
 
 const DASHBOARD = fileURLToPath(new URL('../dashboard.mjs', import.meta.url));
@@ -11,6 +13,7 @@ async function startInBackground() {
   const { mainFolder } = new Repository(dirname(DASHBOARD));
   const dashboard = spawn(process.execPath, [DASHBOARD, '--background', '--project', mainFolder], {
     cwd: tmpdir(),
+    env: asTheUserHadIt(process.env),
     detached: true,
     stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
     windowsHide: true,
