@@ -4,7 +4,7 @@ import { once } from 'node:events';
 const MOST_DASHBOARDS = 20;
 const LONGEST_ANSWER = 3000;
 const SHORT_ANSWER = 500;
-const HIGHEST_PORT = 65535;
+export const HIGHEST_PORT = 65535;
 
 export const SILENT = 'silent';
 export const PROJECT_HEADER = 'x-noslop-project';

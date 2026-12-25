@@ -20,7 +20,8 @@ const OUTSIDE_VARIABLES = [
 ];
 
 function cleanVariables() {
-  return Object.fromEntries(Object.entries(process.env).filter(([name]) => !OUTSIDE_VARIABLES.includes(name)));
+  const kept = Object.entries(process.env).filter(([name]) => !OUTSIDE_VARIABLES.includes(name));
+  return { ...Object.fromEntries(kept), NOSLOP_HAS_TURN: 'yes' };
 }
 
 export function createProject(test, files = {}) {
@@ -50,7 +51,7 @@ export function createProject(test, files = {}) {
   const runFile = (file, ...args) => run(file, args);
   const fingerprintOf = (text) => createHash('sha256').update(text).digest('hex');
   const runScript = (name, ...args) => run(join(SCRIPTS, name), args);
-  const runCheck = (name, variables) => run(join(TEMPLATE_CHECKS, name), [], variables);
+  const runCheck = (name, variables, ...args) => run(join(TEMPLATE_CHECKS, name), args, variables);
   const runInProject = (file, ...args) => run(join(folder, file), args);
   const runWith = (variables, file) => run(join(folder, file), [], variables);
   const runHook = (input) => {
