@@ -10,9 +10,9 @@ const OLDEST_GIT_WITH_SETTINGS = [2, 54];
 
 const withText = (project, path) => [detail('The whole file', project.read(path))];
 
-const activeRow = ({ name, path, text, isOurs, problem, doubt }, project) =>
+const activeRow = ({ name, path, text, isOurs, problem, doubt, summary }, project) =>
   row(name, problem ? PROBLEM : doubt ? UNKNOWN : ON, {
-    summary: problem ?? doubt ?? (isOurs ? 'From NoSlop' : 'Not from NoSlop'),
+    summary: problem ?? doubt ?? summary ?? (isOurs ? 'From NoSlop' : 'Not from NoSlop'),
     source: project.nameOf(path),
     details: [detail('The whole file', text)],
   });

@@ -1,5 +1,7 @@
 import { accessSync, constants, existsSync, readdirSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
+import { hooksFolderOf } from '../../hooks/last-starts.mjs';
+import { throughAnotherScript } from './through-another-script.mjs';
 
 export const EVENTS = [
   'applypatch-msg',
@@ -87,12 +89,16 @@ function readHook(project, path) {
 }
 
 export function readGitHookFiles(project) {
-  const folder = project.repository.git('rev-parse', '--path-format=absolute', '--git-path', 'hooks');
+  const folder = hooksFolderOf(project.repository);
   const written = basename(folder) === HUSKY_RUNNERS ? dirname(folder) : folder;
   const files = eventsIn(written).map((name) => {
     const path = join(written, name);
-    const hook = readHook(project, path);
-    return { ...hook, name, path, problem: whyNotRunning(project, folder, name) ?? hook.problem ?? null };
+    const hook = { ...readHook(project, path), name, path };
+    const notRunning = whyNotRunning(project, folder, name);
+    const through = hook.isOurs
+      ? null
+      : throughAnotherScript(project.repository, hook, { hooksFolder: folder, notRunning });
+    return { ...hook, problem: notRunning ?? hook.problem ?? null, ...through };
   });
   return { folder: project.nameOf(written), isThere: existsSync(written), files };
 }
