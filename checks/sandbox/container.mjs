@@ -43,7 +43,7 @@ function filesToSend(folder, filesInGit) {
   return [...found];
 }
 
-function startContainer(program, image) {
+function startContainer(program, image, mainFolder) {
   const name = `noslop-sandbox-${randomUUID()}`;
   const options = [
     'run',
@@ -52,6 +52,7 @@ function startContainer(program, image) {
     '--interactive',
     `--name=${name}`,
     ...ISOLATION,
+    ...(mainFolder ? [`--label=noslop-project=${mainFolder}`] : []),
     ...NO_PROXY_ADDRESSES,
     `--env=${PYTHON_PLACES}`,
   ];
@@ -88,7 +89,7 @@ function withStartError(result) {
     : result;
 }
 
-export function inContainer({ sandbox, mostSeconds }, { folder, files, packagesFrom }) {
+export function inContainer({ sandbox, mostSeconds }, { folder, files, packagesFrom, mainFolder }) {
   const { program } = sandbox;
   const change = packagesFrom ? withPackageManagerOf(packagesFrom) : undefined;
   let starting = null;
@@ -109,7 +110,7 @@ export function inContainer({ sandbox, mostSeconds }, { folder, files, packagesF
 
   const start = async () => {
     await checkProgram(sandbox);
-    return startContainer(program, await imageFor(sandbox, packagesFrom ?? { folder, files }));
+    return startContainer(program, await imageFor(sandbox, packagesFrom ?? { folder, files }), mainFolder);
   };
 
   const ready = async () => {

@@ -13,7 +13,7 @@ function startIn({ repository, settings, folder: newest }, revision, command) {
   const files = repository.filesIn(revision);
   const packagesFrom = revision === 'HEAD' ? undefined : { folder: newest, files: repository.filesIn('HEAD') };
   return withCopyOf(repository, revision, settings.alsoCopy, (folder) =>
-    withCommands(settings, { folder, files, packagesFrom }, async (commands) => {
+    withCommands(settings, { folder, files, packagesFrom, mainFolder: repository.mainFolder }, async (commands) => {
       const before = await commands.stamps(files);
       const result = await commands.run(command);
       const after = await commands.stamps(files);

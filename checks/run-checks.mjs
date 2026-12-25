@@ -4,7 +4,7 @@ import { checkCode } from './code-checks.mjs';
 import { withCopyOf } from './code-copy.mjs';
 import { thingsToLookAt } from './look-at.mjs';
 import { runOwnCheck } from './own-checks.mjs';
-import { checkProof } from './proof.mjs';
+import { startProof } from './proof.mjs';
 import { outputOf, problemAs, skipped } from './results.mjs';
 import { filesIn, testsIn } from './run-details.mjs';
 import { withCommands } from './sandbox/commands.mjs';
@@ -66,10 +66,25 @@ async function runFull(context, changes, noNewTest, onProgress) {
   const { repository, settings } = context;
   const files = repository.filesIn('HEAD');
   return withCopyOf(repository, 'HEAD', settings.alsoCopy, (folder) =>
-    withCommands(settings, { folder, files }, (commands) =>
+    withCommands(settings, { folder, files, mainFolder: repository.mainFolder }, (commands) =>
       runInOrder({ ...context, folder, commands }, changes, noNewTest, onProgress),
     ),
   );
+}
+
+const hasFailed = (checks) => checks.some(({ state }) => state === 'failed');
+
+async function finishProof(checks, onProgress) {
+  const place = checks.findIndex(({ finish }) => finish);
+  if (place === -1) {
+    return checks;
+  }
+  const { name, command, finish } = checks[place];
+  if (hasFailed(checks)) {
+    return checks.with(place, skipped(name, command, 'was not finished, because the tests stopped'));
+  }
+  onProgress(checks.with(place, planned(name, command, 'running')));
+  return checks.with(place, await finish());
 }
 
 async function runInOrder(context, changes, noNewTest, onProgress) {
@@ -79,18 +94,19 @@ async function runInOrder(context, changes, noNewTest, onProgress) {
       ? [['Build', settings.build, () => checkCommand('Build', settings.build, commands, settings)]]
       : []),
     ...settings.ownChecks.map((check) => [check.name, check.command, () => runOwnCheck(context, check)]),
+    [PROOF, settings.tests.file.join(' '), () => startProof(context, changes, noNewTest)],
     ['Tests', settings.tests.all, () => checkCommand('Tests', settings.tests.all, commands, settings)],
-    [PROOF, settings.tests.file.join(' '), () => checkProof(context, changes, noNewTest)],
   ];
   const waiting = slow.map(([name, command]) => planned(name, command, 'waiting'));
   onProgress([...settings.tools.map((name) => planned(toolTitle(name), toolTitle(name), 'running')), ...waiting]);
   const checks = await checkCode({ ...context, changes });
   for (const [index, [name, command, start]] of slow.entries()) {
     onProgress([...checks, planned(name, command, 'running'), ...waiting.slice(index + 1)]);
-    const isStopped = checks.some(({ state }) => state === 'failed');
-    checks.push(isStopped ? skipped(name, command, 'did not run, because an earlier check stopped') : await start());
+    checks.push(
+      hasFailed(checks) ? skipped(name, command, 'did not run, because an earlier check stopped') : await start(),
+    );
   }
-  return checks;
+  return finishProof(checks, onProgress);
 }
 
 export async function runChecks(repository, settings, { mode, noNewTest, onProgress }) {
