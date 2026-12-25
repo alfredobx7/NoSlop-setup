@@ -1,8 +1,10 @@
+import { basename } from 'node:path';
 import { readDecisions } from './decisions.mjs';
 import { changeTexts, hideSecretsInText } from './hide-in-text.mjs';
 import { missingPstack } from './hooks/pstack.mjs';
 import { localBranches } from './log-page/branch-list.mjs';
 import { Log, runText } from './log.mjs';
+import { inTurn } from './one-at-a-time.mjs';
 import { finishTests } from './run-details.mjs';
 import { saveReceipt } from './receipt.mjs';
 import { stopped } from './results.mjs';
@@ -73,14 +75,19 @@ function saveGreen(repository, { commit, started, checks, lookAt }) {
   });
 }
 
-export async function checkAndLog(repository, mode, reason) {
-  if (mode === 'full' && !repository.isClean()) {
-    console.error('Commit or remove your changes first. A push check is for one exact commit.');
-    return 1;
+function whyNotNow(repository, mode) {
+  if (mode !== 'full') {
+    return null;
   }
-  const pstackProblem = mode === 'full' ? missingPstack(repository) : null;
-  if (pstackProblem) {
-    console.error(pstackProblem);
+  return repository.isClean()
+    ? missingPstack(repository)
+    : 'Commit or remove your changes first. A push check is for one exact commit.';
+}
+
+async function checkNow(repository, mode, reason) {
+  const problem = whyNotNow(repository, mode);
+  if (problem) {
+    console.error(problem);
     return 1;
   }
   const log = new Log(repository.mainFolder);
@@ -111,4 +118,10 @@ export async function checkAndLog(repository, mode, reason) {
     );
     throw error;
   }
+}
+
+export async function checkAndLog(repository, mode, reason) {
+  const start = () => checkNow(repository, mode, reason);
+  const mustWait = mode === 'full' && whyNotNow(repository, mode) === null;
+  return mustWait ? inTurn(basename(repository.mainFolder), start) : start();
 }
