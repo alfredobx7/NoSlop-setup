@@ -44,6 +44,17 @@ export class Repository {
     });
   }
 
+  gitBytes(mostMilliseconds, ...args) {
+    return execFileSync('git', args, {
+      windowsHide: true,
+      cwd: this.folder,
+      env: { ...cleanEnvironment(), GIT_TERMINAL_PROMPT: '0' },
+      maxBuffer: MAX_OUTPUT,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      timeout: mostMilliseconds,
+    });
+  }
+
   gitWithInput(input, ...args) {
     return execFileSync('git', args, {
       windowsHide: true,
