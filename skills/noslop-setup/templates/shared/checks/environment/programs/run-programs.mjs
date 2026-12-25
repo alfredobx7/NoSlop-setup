@@ -3,7 +3,7 @@ import { homedir } from 'node:os';
 import { delimiter, isAbsolute, join } from 'node:path';
 import { run } from '../../process.mjs';
 
-const MOST_SECONDS = 20;
+export const MOST_SECONDS = 20;
 const IS_WINDOWS = process.platform === 'win32';
 const VERSION = /\d+(?:\.\d+)+[-+.\w]*/;
 const PROJECT_PROGRAMS = /[\\/]node_modules[\\/]\.bin[\\/]?$/;
@@ -29,7 +29,7 @@ const COMMANDS = {
   podmanEngine: ['podman', 'info', '--format', '{{.Host.OS}}/{{.Version.Version}}'],
 };
 
-function programFolders(project) {
+export function programFolders(project) {
   const all = (process.env.PATH ?? '')
     .split(delimiter)
     .filter((folder) => isAbsolute(folder) && !PROJECT_PROGRAMS.test(folder));
@@ -41,7 +41,7 @@ function programFolders(project) {
 
 const endings = () => (IS_WINDOWS ? (process.env.PATHEXT ?? '.COM;.EXE;.BAT;.CMD').split(';') : ['']);
 
-function isFile(path) {
+export function isFile(path) {
   try {
     return !lstatSync(path).isDirectory();
   } catch {
@@ -49,8 +49,20 @@ function isFile(path) {
   }
 }
 
-const isInstalled = (name, folders) =>
+export const isInstalled = (name, folders) =>
   folders.some((folder) => endings().some((ending) => isFile(join(folder, `${name}${ending}`))));
+
+export const runIn = ({ folders }, command, args, { shell = IS_WINDOWS } = {}) =>
+  run(command, args, {
+    folder: homedir(),
+    shell,
+    mostSeconds: MOST_SECONDS,
+    variables: {
+      PATH: folders.join(delimiter),
+      NoDefaultCurrentDirectoryInExePath: '1',
+      COREPACK_ENABLE_NETWORK: '0',
+    },
+  });
 
 function versionIn({ exitCode, isTooSlow, stdout, stderr }) {
   const answer = `${stdout}\n${stderr}`.trim();
@@ -71,16 +83,7 @@ async function askProgram(name, { folders, skipped }) {
       ? { name, asked, problem: 'It is in the folder of the project, so this page does not start it' }
       : { name, asked, isMissing: true };
   }
-  const result = await run(command, args, {
-    folder: homedir(),
-    shell: IS_WINDOWS,
-    mostSeconds: MOST_SECONDS,
-    variables: {
-      PATH: folders.join(delimiter),
-      NoDefaultCurrentDirectoryInExePath: '1',
-      COREPACK_ENABLE_NETWORK: '0',
-    },
-  });
+  const result = await runIn({ folders }, command, args);
   return { name, asked, ...versionIn(result) };
 }
 

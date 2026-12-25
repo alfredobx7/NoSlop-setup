@@ -36,7 +36,7 @@ function bodyOf({ summary, source, details }) {
 
 const rowOf = (row) => {
   const { shape, label } = STATES[row.state];
-  return html`<details class="row" data-state="${shape}"${row.id ? html` id="${row.id}"` : ''}${row.state === PROBLEM ? new Html(' open') : ''}>
+  return html`<details class="row" data-state="${shape}"${row.key ? html` data-key="${row.key}"` : ''}${row.id ? html` id="${row.id}"` : ''}${row.state === PROBLEM ? new Html(' open') : ''}>
 <summary>${icon(shape, label)}<span class="name">${row.name}</span><span class="side">${inShort(row.summary)}</span><span class="took">${row.version ?? ''}</span></summary>
 ${bodyOf(row)}</details>
 `;

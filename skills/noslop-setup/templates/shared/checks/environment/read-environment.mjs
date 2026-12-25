@@ -15,7 +15,8 @@ import { readPythonPackages } from './packages/python-packages.mjs';
 import { namesToAsk, programGroups } from './programs/program-rows.mjs';
 import { PROGRAM_NAMES, runPrograms } from './programs/run-programs.mjs';
 import { Project } from './project.mjs';
-import { group, groupsOf, once } from './rows.mjs';
+import { failedRow, group, groupsOf, once } from './rows.mjs';
+import { readRunningSandboxes } from './sandbox/running/running-sandboxes.mjs';
 import { sandboxGroups } from './sandbox/sandbox-rows.mjs';
 import { ownRuleGroups } from './tools/own-rules.mjs';
 import { settingGroups } from './tools/settings-in-force.mjs';
@@ -59,7 +60,7 @@ const SECTIONS = [
     id: 'sandbox',
     title: 'Sandbox',
     about: 'If the build and the tests run in a closed container, such as Docker.',
-    readers: [sandboxGroups],
+    readers: [({ running }) => running, sandboxGroups],
   },
   {
     id: 'agents',
@@ -90,9 +91,14 @@ function contextFor(project) {
 export async function readEnvironment(repository) {
   const project = new Project(repository);
   const known = contextFor(project);
-  const programs = await runPrograms(project, namesToAsk(known, PROGRAM_NAMES));
+  const [programs, running] = await Promise.all([
+    runPrograms(project, namesToAsk(known, PROGRAM_NAMES)),
+    readRunningSandboxes(project).catch((error) => [
+      group('Sandboxes on this computer', '', () => [failedRow('Sandboxes', error)]),
+    ]),
+  ]);
   const branch = project.repository.tryGit('branch', '--show-current') || 'no branch';
-  const context = { ...known, programs };
+  const context = { ...known, programs, running };
   const read = SECTIONS.map(({ readers, ...section }) => ({
     ...section,
     groups: readers.flatMap((reader) => groupsOf(section.title, () => reader(context))),
