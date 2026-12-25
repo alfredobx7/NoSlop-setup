@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { Repository } from '../git.mjs';
 import { beforeCommit, checkMessage } from './before-commit.mjs';
 import { beforePush } from './before-push.mjs';
+import { saveStart } from './last-starts.mjs';
 import { runOwnHook } from './own-git-hooks.mjs';
 import { Stop } from './stop.mjs';
 
@@ -17,6 +18,7 @@ const [name, ...args] = process.argv.slice(2);
 
 try {
   const repository = new Repository(process.cwd());
+  saveStart(repository, name);
   const input = HAS_INPUT.includes(name) ? readFileSync(0, 'utf8') : null;
   runOwnHook(repository, name, args, input);
   await HOOKS[name]?.(repository, args, input);
