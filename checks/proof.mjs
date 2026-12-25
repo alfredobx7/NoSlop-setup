@@ -49,8 +49,9 @@ async function runTestFiles(settings, commands, files) {
 
 async function runOnOldCode({ repository, settings, folder, base }, files) {
   const packagesFrom = { folder, files: repository.filesIn('HEAD') };
+  const onBase = { files: repository.filesIn(base), packagesFrom, mainFolder: repository.mainFolder };
   return withCopyOf(repository, base, settings.alsoCopy, (oldFolder) =>
-    withCommands(settings, { folder: oldFolder, files: repository.filesIn(base), packagesFrom }, async (commands) => {
+    withCommands(settings, { folder: oldFolder, ...onBase }, async (commands) => {
       const build = settings.build ? await commands.run(settings.build) : null;
       copyFiles(folder, oldFolder, files);
       await commands.send(files);

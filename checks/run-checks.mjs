@@ -66,7 +66,7 @@ async function runFull(context, changes, noNewTest, onProgress) {
   const { repository, settings } = context;
   const files = repository.filesIn('HEAD');
   return withCopyOf(repository, 'HEAD', settings.alsoCopy, (folder) =>
-    withCommands(settings, { folder, files }, (commands) =>
+    withCommands(settings, { folder, files, mainFolder: repository.mainFolder }, (commands) =>
       runInOrder({ ...context, folder, commands }, changes, noNewTest, onProgress),
     ),
   );

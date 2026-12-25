@@ -11,6 +11,7 @@ import { countOf, PROBLEM, UNKNOWN } from '../rows.mjs';
 import { environmentSection, inShort, legend } from './rows.mjs';
 
 const STYLE = readFileSync(new URL('./page.css', import.meta.url), 'utf8');
+const RELOAD_ON_RETURN = readFileSync(new URL('../sandbox/running/reload-on-return.js', import.meta.url), 'utf8');
 const TITLE = 'Development environment';
 const MOST_LINKS = 8;
 const SHORT_TITLES = { tools: 'Lint and tests', programs: 'Programs' };
@@ -71,6 +72,7 @@ ${sections.map(environmentSection)}
 ${about(environment)}
 </div>
 <script>${new Html(SCRIPT)}</script>
+<script>${new Html(RELOAD_ON_RETURN)}</script>
 </body>
 </html>
 `.text;
