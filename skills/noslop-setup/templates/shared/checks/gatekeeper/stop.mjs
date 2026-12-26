@@ -1,0 +1,42 @@
+import { withoutPasswords } from '../environment/hide-secrets.mjs';
+
+const MOST_NAMES = 10;
+const MOST_CHARACTERS_OF_A_NAME = 200;
+const MOST_CHARACTERS = 4000;
+const MOST_LINES = 40;
+const TERMINAL_CODE = /\p{Cc}\[[\d;?]*[@-~]/gu;
+const UNSAFE_CHARACTERS = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+/gu;
+
+export class Stop extends Error {
+  exitCode = 1;
+
+  constructor(reason, output = '') {
+    super(reason);
+    this.output = output;
+  }
+}
+
+export class NotJudged extends Stop {
+  exitCode = 2;
+}
+
+export function nameFirst(paths) {
+  const names = paths.slice(0, MOST_NAMES).map((path) => path.slice(0, MOST_CHARACTERS_OF_A_NAME));
+  return `${names.join(', ')}${paths.length > MOST_NAMES ? ` and ${paths.length - MOST_NAMES} more` : ''}`;
+}
+
+export const cleanLine = (text) =>
+  withoutPasswords(text.replace(TERMINAL_CODE, '').replace(UNSAFE_CHARACTERS, ' ')).slice(0, MOST_CHARACTERS).trimEnd();
+
+const lastLines = (text) => text.split('\n').map(cleanLine).filter(Boolean).slice(-MOST_LINES);
+
+export async function runCommand(work) {
+  try {
+    console.log(cleanLine(await work()));
+  } catch (error) {
+    const unexpected = `The gatekeeper could not finish: ${error.message}. Correct that on this computer, and run it again.`;
+    const { message, output, exitCode } = error instanceof Stop ? error : new NotJudged(unexpected);
+    console.error([cleanLine(message), ...lastLines(output)].join('\n  '));
+    process.exitCode = exitCode;
+  }
+}

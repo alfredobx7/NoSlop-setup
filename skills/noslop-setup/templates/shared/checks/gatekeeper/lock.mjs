@@ -1,0 +1,28 @@
+import { Repository } from '../git.mjs';
+import { fetchFromSandbox, fetchMain } from './fetch.mjs';
+import { readTree } from './git-data.mjs';
+import { demandGuardedFilesOfMain } from './guarded-files.mjs';
+import { lockPath, saveLock } from './lock-file.mjs';
+import { nameFirst, runCommand } from './stop.mjs';
+import { readAddress, readCommand } from './task.mjs';
+
+const USAGE = 'node checks/gatekeeper/lock.mjs <task> --from <sandbox>/<branch> --tests <file or folder> [--tests ...]';
+
+await runCommand(async () => {
+  const options = { from: { type: 'string' }, tests: { type: 'string', multiple: true } };
+  const { task, values, refuse } = readCommand(options, USAGE);
+  const { from = '', tests: wanted = [] } = { ...values };
+  const paths = [wanted].flat();
+  const address = readAddress(from);
+  if (!address || paths.length === 0) {
+    throw refuse('it needs the sandbox and the branch with the tests, and at least one test.');
+  }
+  const repository = new Repository(process.cwd());
+  const facts = { repository, task };
+  const tree = readTree(repository, await fetchFromSandbox(facts, address));
+  const tests = paths.map((path) => lockPath(repository, tree, path));
+  demandGuardedFilesOfMain(readTree(repository, fetchMain(facts)), tree, paths);
+  saveLock(repository, task, { ...address, tests });
+  const locked = tests.flatMap(({ files }) => files.map(({ path }) => path));
+  return `The tests of "${task}" are locked: ${nameFirst(locked)}. When the code is ready, run node checks/gatekeeper/judge.mjs ${task}`;
+});
