@@ -20,7 +20,7 @@ await runCommand(async () => {
   }
   const repository = new Repository(process.cwd());
   const facts = { repository, task };
-  const tree = readTree(repository, await fetchFromSandbox(facts, address));
+  const tree = readTree(repository, await fetchFromSandbox(facts, address, 'tests'));
   const tests = paths.map((path) => lockPath(repository, tree, path));
   demandGuardedFilesOfMain(readTree(repository, fetchBase(facts).mainCommit), tree, paths);
   saveLock(repository, task, { ...address, tests });

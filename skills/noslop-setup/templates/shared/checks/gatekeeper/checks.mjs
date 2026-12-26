@@ -21,7 +21,10 @@ export async function runChecks(facts) {
   }
   const problem = `Git could not move ${settings.base} to the newest commit. Look at the output, and run the command again.`;
   readGit(repository, ['update-ref', '--no-deref', `refs/remotes/${settings.base}`, mainCommit], problem);
-  const result = await withWorktree(facts, (place) => run(process.execPath, [CHECK], { ...place, signal }));
+  const result = await withWorktree(facts, (place) => {
+    facts.isBeingJudged = true;
+    return run(process.execPath, [CHECK], { ...place, signal });
+  });
   const { exitCode, startError, stdout } = result;
   if (exitCode === 1 && IS_RED.test(stdout) && FOUND_A_PROBLEM.test(stdout)) {
     throw new Stop('The commit is stopped: its checks are red. Correct the code, not the checks.', outputOf(result));
@@ -32,4 +35,5 @@ export async function runChecks(facts) {
       outputOf(result),
     );
   }
+  return { isBeingJudged: false };
 }

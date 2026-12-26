@@ -4,6 +4,7 @@ import { accessSync, constants, existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { asTheUserHadIt } from '../installed-programs.mjs';
 import { settingsFor } from '../settings-for.mjs';
+import { onlyOurHooksIn } from './only-our-hooks.mjs';
 import { Stop } from './stop.mjs';
 
 const CLIENT_HOOK =
@@ -33,6 +34,9 @@ export function runOwnHook(repository, name, args, input) {
     return;
   }
   const path = join(folderFor(repository), name);
+  if (onlyOurHooksIn(process.env)) {
+    throw new Stop(`The gatekeeper never runs the project's own hook ${path}. Let a person push this commit.`);
+  }
   if (!canRun(path)) {
     throw new Stop(`The project's own hook ${path} may not be run as a program. Run: chmod +x "${path}"`);
   }

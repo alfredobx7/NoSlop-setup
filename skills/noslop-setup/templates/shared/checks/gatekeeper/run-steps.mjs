@@ -11,7 +11,8 @@ async function letSignalsArrive() {
 }
 
 async function runInOrder(steps, facts) {
-  for (const { name, run } of steps) {
+  const needed = steps.filter(({ isOnlyToPublish }) => facts.isToBePublished || !isOnlyToPublish);
+  for (const { name, run } of needed) {
     const start = performance.now();
     facts.step = name;
     try {
@@ -24,14 +25,19 @@ async function runInOrder(steps, facts) {
   }
 }
 
+const stoppedByHand = ({ step, lock }) =>
+  new NotJudged(
+    step === 'publish'
+      ? `The gatekeeper was stopped by hand while it published. Look on GitHub if the branch "${lock.branch}" is there, and run the command again.`
+      : 'Nothing was judged: the gatekeeper was stopped by hand. Run the command again.',
+  );
+
 async function findOutcome(readTask, steps, facts) {
   try {
     readTask(facts);
     await runInOrder(steps, facts);
   } catch (error) {
-    return facts.signal.aborted
-      ? new NotJudged('Nothing was judged: the gatekeeper was stopped by hand. Run the command again.')
-      : asStop(error);
+    return facts.signal.aborted ? stoppedByHand(facts) : asStop(error);
   }
   return facts.approval;
 }

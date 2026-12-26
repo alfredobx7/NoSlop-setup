@@ -73,7 +73,7 @@ test('writes a line for a run that is refused before anything is fetched', (t) =
   assert.equal(others.length, 0);
   assertLine(noAttempt, { result: refused.status === 1 ? 'stopped' : 'not judged', reason: /user/ });
   assert.equal(noAttempt.step, 'attempt');
-  assertLine(publish, { result: 'not judged', reason: /cannot publish yet/ });
+  assertLine(publish, { result: 'not judged', reason: /reviewer/ });
   assert.equal(wrongName.result, 'not judged');
   const everyWord = JSON.stringify(wrongName);
   assert.doesNotMatch(everyWord, /hunter2|\\u001b|\\n/);

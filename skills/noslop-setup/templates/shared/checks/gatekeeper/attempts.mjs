@@ -2,6 +2,7 @@ import { existsSync, rmSync } from 'node:fs';
 import { fetchBase } from './fetch.mjs';
 import { placeInMemory } from './memory.mjs';
 import { makeNewFile } from './new-file.mjs';
+import { demandReviewerToPublish } from './publish-branch.mjs';
 import { Stop } from './stop.mjs';
 
 const MOST_RUNS_WITHOUT_JUDGEMENT = 10;
@@ -23,12 +24,17 @@ function takeFirstFree(facts, kind, most) {
 
 export function startAttempt(facts) {
   const base = fetchBase(facts);
+  if (facts.isToBePublished) {
+    demandReviewerToPublish(base);
+  }
   const refuse = (reason) =>
     new Stop(
       `The task "${facts.task}" is stopped: ${reason}, so nothing was judged. Show the user the reasons in ${placeInMemory(facts.repository, 'log.jsonl')}. The user decides what happens next, such as a clearer or smaller task with a new name.`,
     );
   if (existsSync(fileOf(facts, NOT_JUDGED, MOST_RUNS_WITHOUT_JUDGEMENT))) {
-    throw refuse(`${MOST_RUNS_WITHOUT_JUDGEMENT} runs started the checks and ended without a judgement`);
+    throw refuse(
+      `${MOST_RUNS_WITHOUT_JUDGEMENT} runs started the checks or the reviewer and ended without a judgement`,
+    );
   }
   const attempt = takeFirstFree(facts, ATTEMPTS, base.attempts);
   if (!attempt) {
@@ -38,7 +44,7 @@ export function startAttempt(facts) {
 }
 
 export function giveAttemptBack(facts) {
-  if (facts.step === 'checks' || (facts.step === 'review' && facts.reviewer)) {
+  if (facts.isBeingJudged) {
     takeFirstFree(facts, NOT_JUDGED, MOST_RUNS_WITHOUT_JUDGEMENT);
   }
   rmSync(fileOf(facts, ATTEMPTS, facts.attempt), { force: true });

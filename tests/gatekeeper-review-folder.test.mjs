@@ -92,7 +92,8 @@ test('shows the reviewer the whole commit, and nothing of the repository runs', 
   const { folder, run, removeIt } = makeFolder(t, repository, base, commit);
   assert.equal(run.status, 0, String(run.stderr));
   const diff = fs.readFileSync(join(folder, 'change.diff'), 'utf8');
-  assert.ok(diff.startsWith(`commit ${commit}\nauthor Tester\n\n${MESSAGE}`), diff.slice(0, 300));
+  assert.ok(fs.readFileSync(join(folder, 'message.txt'), 'utf8').includes(MESSAGE));
+  assert.ok(diff.startsWith('diff --git ') && !diff.includes(MESSAGE), diff.slice(0, 300));
   const tree = repository.git(['ls-tree', '-r', '-z', '--name-only', commit]).split('\0').filter(Boolean);
   assert.deepEqual(filesIn(join(folder, 'code')), tree.sort());
   for (const { path, content, mode, shows } of CASES) {
