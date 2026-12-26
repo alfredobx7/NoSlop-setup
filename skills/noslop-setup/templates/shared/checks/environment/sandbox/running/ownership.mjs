@@ -1,14 +1,15 @@
-import { realpathSync, statSync } from 'node:fs';
-import { isAbsolute } from 'node:path';
+import { readdirSync, realpathSync, statSync } from 'node:fs';
+import { basename, dirname, isAbsolute, join, sep } from 'node:path';
 import { programFolders, runIn } from '../../programs/run-programs.mjs';
 
-const WORKTREE = /^worktree (.+)$/gm;
 const NETWORK_PATH = /^[\\/]{2}/;
 const ORIGIN = ['config', '--local', '--get', 'remote.origin.url'];
+const REPOSITORY = ['rev-parse', '--path-format=absolute', '--git-common-dir', '--show-superproject-working-tree'];
+const WORKTREES = ['worktree', 'list', '--porcelain'];
 
-function comparable(folder) {
-  const slashed = folder.replaceAll('\\', '/').replace(/(?<=.)\/+$/, '');
-  return process.platform === 'win32' ? slashed.toLowerCase() : slashed;
+function comparable(path) {
+  const composed = path.normalize('NFC');
+  return process.platform === 'win32' ? composed.toLowerCase() : composed;
 }
 
 function realFolder(folder) {
@@ -27,6 +28,42 @@ function isFolder(path) {
   }
 }
 
+function namesIn(folder) {
+  try {
+    return readdirSync(folder);
+  } catch {
+    return [];
+  }
+}
+
+const onDisk = (place) => ({ place, path: place, isThere: true });
+
+function nearestOnDisk(folder) {
+  const parent = dirname(folder);
+  if (isFolder(folder) || parent === folder) {
+    return onDisk(realFolder(folder));
+  }
+  const above = nearestOnDisk(parent);
+  const gone = { ...above, path: join(above.path, basename(folder)), isThere: false };
+  if (!above.isThere) {
+    return gone;
+  }
+  const wanted = comparable(basename(folder));
+  const alike = namesIn(above.place).find((name) => comparable(name) === wanted && isFolder(join(above.place, name)));
+  return alike ? onDisk(realFolder(join(above.place, alike))) : gone;
+}
+
+const isAtOrUnder = (folder, path) => `${comparable(path)}${sep}`.startsWith(`${comparable(folder)}${sep}`);
+
+function goneWorktreesOf(repository) {
+  return (repository.tryGit(...WORKTREES) ?? '')
+    .split(/\r?\n/)
+    .filter((line) => line.startsWith('worktree '))
+    .map((line) => nearestOnDisk(line.slice('worktree '.length)))
+    .filter(({ isThere }) => !isThere)
+    .map(({ path }) => path);
+}
+
 const sameAddress = (address) =>
   address
     .trim()
@@ -35,33 +72,41 @@ const sameAddress = (address) =>
 
 export function ownershipOf(project) {
   const places = programFolders(project);
-  const listed = project.repository.tryGit('worktree', 'list', '--porcelain') ?? '';
-  const roots = [project.folder, ...[...listed.matchAll(WORKTREE)].map(([, folder]) => folder.trim())].map((root) =>
-    comparable(realFolder(root)),
-  );
+  const [ownRepository] = (project.repository.tryGit(...REPOSITORY) ?? '').split(/\r?\n/);
   const origin = sameAddress(project.repository.tryGit(...ORIGIN) ?? '');
+  const goneWorktrees = goneWorktreesOf(project.repository);
   const asked = new Map();
 
-  async function isClone(folder) {
-    const { exitCode, stdout } = await runIn(places, 'git', ['-C', folder, ...ORIGIN], { shell: false });
-    return exitCode === 0 && sameAddress(stdout) === origin;
+  async function askGit(folder, args) {
+    const answer = await runIn(places, 'git', ['-C', folder, ...args], { shell: false }).catch(() => null);
+    return answer?.exitCode === 0 ? answer.stdout.trim() : '';
+  }
+
+  async function isOurs({ place, path, isThere }) {
+    if (!isAbsolute(ownRepository)) {
+      return false;
+    }
+    if (!isThere && goneWorktrees.some((worktree) => isAtOrUnder(worktree, path))) {
+      return true;
+    }
+    const [repository, superproject] = (await askGit(place, REPOSITORY)).split(/\r?\n/);
+    if (!isAbsolute(repository)) {
+      return false;
+    }
+    if (comparable(realFolder(repository)) === comparable(realFolder(ownRepository))) {
+      return true;
+    }
+    const canBeClone = origin && !superproject && (isThere || project.isAround(place));
+    return Boolean(canBeClone) && sameAddress(await askGit(place, ORIGIN)) === origin;
   }
 
   return async function isOfProject(folder) {
     if (!isAbsolute(folder) || NETWORK_PATH.test(folder)) {
       return false;
     }
-    const real = realFolder(folder);
-    const place = comparable(real);
-    if (roots.some((root) => place === root || place.startsWith(`${root}/`))) {
-      return true;
+    if (!asked.has(folder)) {
+      asked.set(folder, isOurs(nearestOnDisk(folder)));
     }
-    if (!origin || !isFolder(real)) {
-      return false;
-    }
-    if (!asked.has(place)) {
-      asked.set(place, isClone(real));
-    }
-    return asked.get(place);
+    return asked.get(folder);
   };
 }

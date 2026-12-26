@@ -8,7 +8,7 @@ const sandboxOf = (entry) => ({
   isRunning: entry.status === 'running',
   agent: textOf(entry.agent),
   image: textOf(entry.image),
-  folder: textOf(entry.workspaces?.[0]).replace(MOUNT_MODE, ''),
+  folders: [entry.workspaces ?? []].flat().map((workspace) => textOf(workspace).replace(MOUNT_MODE, '')),
   memory: textOf(entry.memory),
   processors: textOf(entry.cpus),
   made: entry.created_at,

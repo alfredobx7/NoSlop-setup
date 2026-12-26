@@ -5,7 +5,7 @@ import { delimiter, dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { createWithFiles, openEnvironment, serve, useVariables } from './environment-dashboard.mjs';
 
-const OURS = 'Sandboxes on this computer';
+const OURS = 'Sandboxes of this project';
 const OTHERS = 'Sandboxes of other projects';
 const REAL_PATH = process.env.PATH;
 const KINDS = ['sbx', 'docker', 'podman'];
@@ -130,10 +130,11 @@ test('a sandbox belongs to the project by its folder, worktree or clone with the
   });
   const { inGroup } = await look(t, answers, project);
   assert.deepEqual(namesIn(inGroup(OURS)), ['clone', 'inside', 'worktree']);
-  assert.deepEqual(namesIn(inGroup(OTHERS)), ['beside', 'stranger', 'unlabelled']);
+  assert.deepEqual(inGroup(OTHERS), []);
 });
 test('a container that the checks started is shown as The checks', async (t) => {
-  const { inGroup } = await look(t, () => ({ docker: docker(['noslop-4711', 'noslop-sandbox=container']) }));
+  const labels = (own) => `noslop-sandbox=container,noslop-project=${own}`;
+  const { inGroup } = await look(t, (own) => ({ docker: docker(['noslop-4711', labels(own)]) }));
   const rows = [...inGroup(OURS), ...inGroup(OTHERS)];
   assert.equal(rows.length, 1);
   assert.match(everything(rows[0]), /The checks/);
@@ -186,15 +187,21 @@ test('with no sandbox at all one row says so, and looking only reads: nothing is
   assert.deepEqual([unasked, asked.filter((call) => !reading.test(call))], [[], []]);
 });
 test('text from outside is escaped, and variables, commands and unknown labels are not shown', async (t) => {
-  const [name, folder] = ['<img src=x onerror=alert(1)>', '/code/<script>alert(2)</script>'];
+  const project = createWithFiles(t);
+  const name = '<img src=x onerror=alert(1)>';
+  const folder = `${fs.realpathSync.native(project.folder)}/<script>alert(2)</script>`;
   const hidden = { env: 'hidden-env', Env: 'hidden-env', command: 'hidden-command', Command: 'hidden-command' };
-  const { inGroup, text } = await look(t, () => ({
-    sbx: sbx([name, folder, 'running', hidden]),
-    docker: docker(['web', `${composeFolder(folder)},private.key=hidden-label`, 'running', hidden]),
-    podman: podman(['db', { 'private.key': 'hidden-label' }, 'running', hidden]),
-  }));
+  const { inGroup, text } = await look(
+    t,
+    () => ({
+      sbx: sbx([name, folder, 'running', hidden]),
+      docker: docker(['web', `${composeFolder(folder)},private.key=hidden-label`, 'running', hidden]),
+      podman: podman(['db', { ...inDevContainer(folder), 'private.key': 'hidden-label' }, 'running', hidden]),
+    }),
+    project,
+  );
   assert.doesNotMatch(text, /<img src=x|<script>alert|hidden-(env|command|label)|private\.key/);
-  const rows = inGroup(OTHERS);
+  const rows = inGroup(OURS);
   assert.deepEqual(namesIn(rows), [name, 'db', 'web'].sort());
   assert.ok(rows.find((row) => row.name === 'web').body.includes(folder));
 });

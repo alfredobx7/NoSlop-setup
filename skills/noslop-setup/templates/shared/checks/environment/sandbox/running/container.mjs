@@ -10,7 +10,7 @@ export const containerOf = ({ name, labels, entry, made }) => ({
   isRunning: entry.State === 'running',
   state: shownState(textOf(entry.State)),
   image: textOf(entry.Image),
-  folder: textOf(FOLDER_LABELS.map((label) => labels[label]).find(Boolean)),
+  folders: [textOf(FOLDER_LABELS.map((label) => labels[label]).find(Boolean))],
   isOfChecks: labels[OF_CHECKS.label] === OF_CHECKS.value,
   made,
 });
