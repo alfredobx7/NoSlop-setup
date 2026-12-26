@@ -56,7 +56,7 @@ export async function startAgent(sandbox, work) {
   process.stdout.write(withoutControlCharacters(result.stdout));
   process.stderr.write(withoutControlCharacters(result.stderr));
   console.log(
-    `\nGet the work with \`git fetch sandbox-${name}\`. It is not checked yet: never run it directly on the computer.`,
+    `\nWake the sandbox and get the work with:\n\n  sbx exec ${name} true\n  git fetch sandbox-${name}\n\nIt is not checked yet: never run it directly on the computer.`,
   );
   const problem = whyItFailed(result);
   if (problem) {

@@ -6,6 +6,7 @@ export const APPROVE = 'Nothing is wrong.\nVERDICT {word} approve\n';
 export const WORD = /VERDICT ([\w-]+) approve/;
 
 const FAKE_SBX = `
+import { execFileSync } from 'node:child_process';
 import { appendFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 const [root, ...args] = process.argv.slice(2);
@@ -19,7 +20,10 @@ if (args[0] === 'ls') {
   const word = input.match(/VERDICT ([\\w-]+) approve/)?.[1] ?? 'no-word-was-given';
   process.stdout.write(answers.say.replaceAll('{word}', word));
   process.exitCode = answers.exit;
-} else if (!(args[1] === 'box' && args.at(-1) === 'true')) {
+} else if (args[1] === 'box' && args.at(-1) === 'true') {
+  const address = ['-C', join(root, 'project'), 'config', 'remote.sandbox-box.url', join(root, 'sandbox')];
+  execFileSync('git', address);
+} else {
   if (args.join(' ').includes('mktemp')) process.stdout.write('/tmp/made-' + process.pid + '-' + Date.now() + '\\n');
   process.exitCode = answers.otherExit;
 }
