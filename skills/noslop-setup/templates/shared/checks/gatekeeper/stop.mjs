@@ -3,6 +3,7 @@ import { withoutPasswords } from '../environment/hide-secrets.mjs';
 const MOST_NAMES = 10;
 const MOST_CHARACTERS_OF_A_NAME = 200;
 const MOST_CHARACTERS = 4000;
+const MOST_CHARACTERS_OF_A_SHOWN_LINE = 9000;
 const MOST_LINES = 40;
 const TERMINAL_CODE = /\p{Cc}\[[\d;?]*[@-~]/gu;
 const UNSAFE_CHARACTERS = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+/gu;
@@ -27,10 +28,15 @@ export function nameFirst(paths) {
   return `${names.join(', ')}${paths.length > MOST_NAMES ? ` and ${paths.length - MOST_NAMES} more` : ''}`;
 }
 
-export const cleanLine = (text) =>
-  withoutPasswords(text.replace(TERMINAL_CODE, '').replace(UNSAFE_CHARACTERS, ' ')).slice(0, MOST_CHARACTERS).trimEnd();
+export const cleanLine = (text, most = MOST_CHARACTERS) =>
+  withoutPasswords(text.replace(TERMINAL_CODE, '').replace(UNSAFE_CHARACTERS, ' ')).slice(0, most).trimEnd();
 
-export const lastLines = (text) => text.split('\n').map(cleanLine).filter(Boolean).slice(-MOST_LINES);
+export const lastLines = (text) =>
+  text
+    .split('\n')
+    .map((line) => cleanLine(line, MOST_CHARACTERS_OF_A_SHOWN_LINE))
+    .filter(Boolean)
+    .slice(-MOST_LINES);
 
 export const asStop = (error) =>
   error instanceof Stop

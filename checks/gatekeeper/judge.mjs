@@ -4,10 +4,12 @@ import { runChecks } from './checks.mjs';
 import { fetchCommit } from './fetch.mjs';
 import { stopGuardedFiles } from './guarded-files.mjs';
 import { compareLockedTests } from './locked-tests.mjs';
+import { publish } from './publish.mjs';
+import { checkPublishBranch } from './publish-branch.mjs';
 import { askReviewer } from './review.mjs';
 import { runSteps } from './run-steps.mjs';
 import { checkShape } from './shape.mjs';
-import { NotJudged, runCommand } from './stop.mjs';
+import { runCommand } from './stop.mjs';
 import { readCommand } from './task.mjs';
 
 const USAGE = 'node checks/gatekeeper/judge.mjs <task> [--publish]';
@@ -18,17 +20,16 @@ const STEPS = [
   { name: 'shape', run: checkShape },
   { name: 'locked tests', run: compareLockedTests },
   { name: 'guarded files', run: stopGuardedFiles },
+  { name: 'branch', run: checkPublishBranch, isOnlyToPublish: true },
   { name: 'checks', run: runChecks },
   { name: 'review', run: askReviewer },
+  { name: 'publish', run: publish, isOnlyToPublish: true },
 ];
 
 function readTask(facts) {
   const { task, values } = readCommand({ publish: { type: 'boolean' } }, USAGE);
-  const { publish = false } = { ...values };
-  facts.task = task;
-  if (publish) {
-    throw new NotJudged('Nothing was started: the gatekeeper cannot publish yet. Leave out --publish.');
-  }
+  const isToBePublished = 'publish' in values;
+  Object.assign(facts, { task, isToBePublished });
 }
 
 await runCommand(() => runSteps(new Repository(process.cwd()), readTask, STEPS));

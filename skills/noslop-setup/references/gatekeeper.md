@@ -1,0 +1,82 @@
+# The gatekeeper
+
+A program on the user's computer that stands between the agent and GitHub. It fetches one commit from the [sandbox of the agent](agent-sandbox.md), sees that the tests are unchanged, runs the checks, and asks another agent to review it. Only an approved commit leaves the computer, exactly as it was judged. Only a person merges.
+
+## Offer it
+
+Offer it together with the sandbox for agents. We recommend both. Never turn it on without a yes.
+
+- **Say first:** the reviewer is an agent and can be wrong. Each review uses some of the user's plan. We have not tried Codex or Windows with it yet.
+- **A no** is written to `docs/project.md`. The user then reviews and pushes the work of the agent without this help.
+
+## What is needed
+
+- The [sandbox for the tests](choices.md#sandbox), with Docker or Podman. Without it, nothing is judged.
+- Two [sandboxes for agents](agent-sandbox.md#make-one): `<project>-builder` writes the code, and `<project>-reviewer` reviews it. Nobody reviews their own work.
+- A project on GitHub, as the remote `origin`. With the program `gh`, the pull request is opened for you. Without it, you get a link.
+
+## Set it up after a yes
+
+1. Make both sandboxes, and prove that each one is closed, as in [agent-sandbox.md](agent-sandbox.md#make-one).
+2. On a new branch, add this to `checks/settings.json`:
+
+   ```json
+   "gatekeeper": { "attempts": 3, "reviewer": { "sandbox": "<project>-reviewer", "limit": 2, "minutes": 15 } }
+   ```
+
+   `limit` is the most that Claude Code may use for one review. Leave it out for Codex.
+
+3. Open a pull request. The settings count only when a person has merged them into the main branch.
+4. Help the user to [protect main on GitHub](#protect-main-on-github).
+
+## How a task goes
+
+1. One agent writes only the tests, on a branch in the builder's sandbox, and commits them.
+2. Lock the tests. After this, nobody can change them for this task:
+
+   ```
+   node checks/gatekeeper/lock.mjs <task> --from <project>-builder/<branch> --tests <file or folder>
+   ```
+
+3. Another agent writes the code on the same branch. The tests and the code become exactly one commit on the newest main. Its message has a title, `## What's new` and `## Why`.
+4. Judge it, and open the pull request when it is approved:
+
+   ```
+   node checks/gatekeeper/judge.mjs <task> --publish
+   ```
+
+   Without `--publish`, it only judges, and nothing is pushed. Leave it out when the project has another `pre-push` hook than the one that `checks/hooks/turn-on.mjs` writes, or a `core.hooksPath` that is not a full path.
+
+5. After a no, give the reason to the agent that builds, and judge again. There are at most 3 attempts, unless the settings say something else. Then the user decides.
+6. The user reads the report and the pull request, and merges.
+
+A branch that is already on this computer with another commit is never moved. A branch whose name cannot exist next to the new one, such as `work` next to `work/fix`, also stops it. A person removes or renames that branch first.
+
+## What the exit code means
+
+| Code | Meaning                                                                                         | What to do                                                 |
+| ---- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| 0    | Approved. With `--publish`, the branch is pushed too, and you see the address or the link.      | The user reads it and merges.                              |
+| 1    | Stopped. The commit is not good enough, or no attempt is left.                                  | Correct the code, or ask the user when no attempt is left. |
+| 2    | Not judged, or approved but not published, such as without internet. The attempt is given back. | Correct what the message says, and run it again.           |
+
+Every run writes one line in `.git/noslop/gatekeeper/log.jsonl`. After 10 runs that started the checks or the reviewer without a judgement, the task stops, and the user decides. A run that was approved but not published does not count.
+
+## Protect main on GitHub
+
+The gatekeeper only works on this computer. GitHub must also refuse what did not go through a pull request with green checks. The user needs admin rights on the repository:
+
+1. Open the repository on GitHub, then **Settings**, **Rules**, **Rulesets**, **New ruleset**, **New branch ruleset**.
+2. Set it to **Active**. Under **Target branches**, choose the default branch. Leave the bypass list empty.
+3. Turn on **Require a pull request before merging** and **Block force pushes**.
+4. Turn on **Require status checks to pass**, and add the checks that are named in [On GitHub](checks.md#on-github). They can be chosen after they have run once.
+
+Private repositories may need a paid plan.
+
+## What it does not do
+
+- It does not prove that the code is right. The reviewer can miss a mistake, so a person still reads the change.
+- It does not let an agent change `checks/`, settings, packages or other files that judge the code. A person makes those changes.
+- It does not publish with a `pre-push` hook that differs from the one `checks/hooks/turn-on.mjs` writes, because that hook would not run. While it publishes, git starts only our own `pre-push`, from a new folder outside the code of the agent. It also refuses a `core.hooksPath` that is not a full path. After an update of the checks, run `node checks/hooks/turn-on.mjs` again. With a hook of the project, leave out `--publish`. A person pushes the commit after the approval.
+- It does not check other programs that the user's own git settings start, such as a filter, `core.sshCommand` or a credential helper. When such a setting names a file in the project, git could run the agent's version of that file on the computer. Use full paths outside the project there.
+- It never merges, never forces a push and never skips our own `pre-push` hook.

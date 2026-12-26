@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
+import { onlyOurHooksIn } from './hooks/only-our-hooks.mjs';
 import { asTheUserHadIt } from './installed-programs.mjs';
 
 const MOST_TIME_TO_STOP = 5000;
@@ -15,7 +16,7 @@ const NOT_PASSED_ON = [FROM_A_GIT_HOOK, HIDDEN_GIT_SETTINGS, MAKES_NODE_TESTS_LO
 
 export function cleanEnvironment() {
   const kept = Object.entries(process.env).filter(([name]) => !NOT_PASSED_ON.some((pattern) => pattern.test(name)));
-  return asTheUserHadIt({ ...Object.fromEntries(kept), GIT_NO_REPLACE_OBJECTS: '1' });
+  return asTheUserHadIt({ ...Object.fromEntries(kept), GIT_NO_REPLACE_OBJECTS: '1', ...onlyOurHooksIn(process.env) });
 }
 
 function environmentFor(folder) {

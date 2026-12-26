@@ -36,11 +36,11 @@ function fetchRef({ repository, task }, remote, source, name) {
   return repository.commitOf(ref);
 }
 
-export async function fetchFromSandbox(facts, { sandbox, branch }) {
+export async function fetchFromSandbox(facts, { sandbox, branch }, name) {
   const remote = `sandbox-${sandbox}`;
   demandRemote(facts.repository, remote);
   await wake(sandbox, facts.signal);
-  return fetchRef(facts, remote, `refs/heads/${branch}`, 'commit');
+  return fetchRef(facts, remote, `refs/heads/${branch}`, name);
 }
 
 export function fetchBase(facts) {
@@ -58,5 +58,5 @@ export function fetchBase(facts) {
 
 export async function fetchCommit(facts) {
   const lock = readLock(facts.repository, facts.task);
-  return { lock, commit: await fetchFromSandbox(facts, lock) };
+  return { lock, commit: await fetchFromSandbox(facts, lock, 'commit') };
 }

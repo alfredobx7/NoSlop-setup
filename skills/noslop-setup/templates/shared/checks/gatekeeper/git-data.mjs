@@ -5,7 +5,9 @@ import { placeInMemory } from './memory.mjs';
 import { NotJudged, Stop } from './stop.mjs';
 
 const MOST_MILLISECONDS = 10 * 60 * 1000;
-const SAFE_SETTINGS = '-c core.protectNTFS=true -c core.protectHFS=true -c fetch.fsckObjects=true'.split(' ');
+const SAFE_SETTINGS = 'core.protectNTFS=true core.protectHFS=true core.fsmonitor=false fetch.fsckObjects=true'
+  .split(' ')
+  .flatMap((setting) => ['-c', setting]);
 
 function folderWithoutHooks(repository) {
   const folder = placeInMemory(repository, 'no-hooks');

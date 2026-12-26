@@ -6,23 +6,8 @@ import { Repository } from '../git.mjs';
 import { NOT_WRITABLE, whyNotWritable } from '../places.mjs';
 import { settingsFor } from '../settings-for.mjs';
 import { GIT, hooksIn } from './catalog.mjs';
+import { hookText, OURS, SIGN } from './hook-text.mjs';
 import { ownHookNames } from './own-git-hooks.mjs';
-
-const OURS = ['pre-commit', 'pre-merge-commit', 'commit-msg', 'pre-push'];
-const SIGN = 'NoSlop';
-const ADVICE =
-  'This branch does not have the NoSlop checks, so git is stopped. Bring them in first: git merge <main branch>';
-
-const whenMissing = (name) => (OURS.includes(name) ? `  echo "${ADVICE}" >&2\n  exit 1` : '  exit 0');
-
-const textFor = (name, path) => `#!/bin/sh
-: ${SIGN}
-checks="$(git rev-parse --show-toplevel)/${path}"
-if [ ! -f "$checks" ]; then
-${whenMissing(name)}
-fi
-exec node "$checks" ${name} "$@"
-`;
 
 function checkPlaces(repository, folder, names) {
   const problems = names
@@ -78,7 +63,7 @@ function turnOn({ replace }) {
   const path = relative(repository.folder, join(here, 'git-hook.mjs')).replaceAll('\\', '/');
   mkdirSync(folder, { recursive: true });
   for (const name of names) {
-    writeFileSync(join(folder, name), textFor(name, path));
+    writeFileSync(join(folder, name), hookText(name, path));
     chmodSync(join(folder, name), 0o755);
   }
   console.log(

@@ -54,6 +54,9 @@ export async function askReviewer(facts) {
   const limit = limitFor(sandbox, reviewer);
   const verdict = newVerdict();
   const work = { ...reviewer, limit, task: verdict.question, canOnlyRead: true, signal };
-  const result = await withReviewFolder(facts, sandbox, (place) => runAgent(place, work));
-  return { approval: judgeAnswer(facts, verdict, result) };
+  const result = await withReviewFolder(facts, sandbox, (place) => {
+    facts.isBeingJudged = true;
+    return runAgent(place, work);
+  });
+  return { approval: judgeAnswer(facts, verdict, result), isBeingJudged: false };
 }

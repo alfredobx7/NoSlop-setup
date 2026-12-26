@@ -19,14 +19,14 @@ export GIT_DIR="$folder/git" GIT_WORK_TREE="$folder/code"
 git init --quiet --template=
 mkdir -p "$GIT_DIR/info"
 echo '* -text !eol !ident !filter !working-tree-encoding !diff' > "$GIT_DIR/info/attributes"
-git log --max-count=1 --no-color --format='commit %H%nauthor %an%n%n%B' "$commit" > change.diff
-git diff --text --no-ext-diff --no-textconv --no-color --no-renames "$base" "$commit" >> change.diff
+git log --max-count=1 --no-color --format='commit %H%nauthor %an%n%n%B' "$commit" > message.txt
+git diff --text --no-ext-diff --no-textconv --no-color --no-renames "$base" "$commit" > change.diff
 git read-tree "$commit"
 git -c core.symlinks=false checkout-index --all
 rm -rf "$GIT_DIR"`;
 
 const STOP_PROGRAMS_AND_REMOVE = `for process in /proc/[0-9]*; do
-  if [ "$(readlink "$process/cwd" 2>/dev/null)" = "$1" ]; then kill -9 "\${process#/proc/}"; fi
+  case "$(readlink "$process/cwd" 2>/dev/null)" in "$1" | "$1"/*) kill -9 "\${process#/proc/}" ;; esac
 done
 rm -rf "$1"`;
 

@@ -38,7 +38,7 @@ test('asks for a sandbox when a good commit reaches the checks, and never exits 
   const files = Object.fromEntries([...ORDINARY, ...NEAR_GUARDED].map((path) => [path, '1\n']));
   const commit = scene.build({ ...GOOD, ...files });
   assertNoSandbox(scene.judge());
-  assertRefused(scene.judge({}, '--publish'), /cannot publish yet/, 2);
+  assertRefused(scene.judge({}, '--publish'), /reviewer/, 2);
   assertNoSandbox(scene.judge({ env: { GIT_DIR: scene.at('planted'), GIT_INDEX_FILE: scene.at('planted') } }));
   const refs = scene.git('project', ['for-each-ref', '--format=%(objectname)', `refs/noslop/gatekeeper/${TASK}/`]);
   for (const id of [commit, scene.git('origin', ['rev-parse', 'main'])]) assert.ok(refs.includes(id), refs);
