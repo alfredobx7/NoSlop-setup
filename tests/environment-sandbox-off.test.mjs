@@ -32,7 +32,7 @@ async function summaryWhenFailing(t, program, errorText) {
   const path = `${fakePrograms(t)}${delimiter}${process.env.PATH}`;
   useVariables(t, { PATH: path, NODE_NO_WARNINGS: '1', FAILING_PROGRAM: program, FAILING_TEXT: errorText });
   const { inGroup } = await openEnvironment(t, createWithFiles(t));
-  const [row, ...more] = inGroup('Sandboxes on this computer');
+  const [row, ...more] = inGroup('Sandboxes of this project');
   assert.deepEqual(more, []);
   return row.summary;
 }

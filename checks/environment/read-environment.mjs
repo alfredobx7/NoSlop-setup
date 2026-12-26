@@ -97,7 +97,7 @@ export async function readEnvironment(repository) {
   const [programs, running] = await Promise.all([
     runPrograms(project, namesToAsk(known, PROGRAM_NAMES)),
     readRunningSandboxes(project).catch((error) => [
-      group('Sandboxes on this computer', '', () => [failedRow('Sandboxes', error)]),
+      group('Sandboxes of this project', '', () => [failedRow('Sandboxes', error)]),
     ]),
   ]);
   const branch = project.repository.tryGit('branch', '--show-current') || 'no branch';

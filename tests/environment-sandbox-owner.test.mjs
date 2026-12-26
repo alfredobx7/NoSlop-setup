@@ -40,8 +40,8 @@ test('a container of the checks belongs to the project that started it', async (
   fakePrograms(t, containers.join('\n'));
   const { inGroup } = await openEnvironment(t, project);
   const shown = (group) => inGroup(group).map(({ name, body }) => `${name} ${/mine|theirs|unknown/.exec(body)}`);
-  assert.deepEqual(shown('Sandboxes on this computer'), ['The checks mine']);
-  assert.deepEqual(shown('Sandboxes of other projects').sort(), ['The checks theirs', 'The checks unknown']);
+  assert.deepEqual(shown('Sandboxes of this project'), ['The checks mine']);
+  assert.deepEqual(shown('Sandboxes of other projects'), []);
 });
 
 for (const folder of ['\\\\host\\share', '//host/share']) {
