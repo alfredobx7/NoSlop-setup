@@ -52,9 +52,10 @@ node checks/agents/run-agent.mjs --sandbox <project>-builder --task <file> --lim
 
 ## Get the work
 
-The sandbox must be awake. `sbx exec <project>-builder true` wakes it.
+The git remote is there only while the sandbox is awake, so wake it first.
 
 ```
+sbx exec <project>-builder true
 git fetch sandbox-<project>-builder <branch>
 ```
 

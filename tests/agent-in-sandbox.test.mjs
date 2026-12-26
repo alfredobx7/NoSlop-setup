@@ -141,7 +141,7 @@ testEach('the agent gets exact arguments and the task on stdin', STARTS, (t, age
   assert.deepEqual(given[0], ['ls', '--json']);
   assert.deepEqual(given.slice(1), [[...start, ...command]]);
   assert.equal(calls()[1].input, TASK);
-  assert.match(stdout, /All done\.[\s\S]*git fetch sandbox-shop/);
+  assert.match(stdout, /All done\.[\s\S]*sbx exec shop true\s*\n\s*git fetch sandbox-shop/);
   assert.match(output, /not checked yet.*directly on (the|your) computer/is);
   assert.doesNotMatch(stdout, /not tried/i);
 });

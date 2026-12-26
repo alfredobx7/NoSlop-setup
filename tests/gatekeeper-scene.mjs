@@ -25,7 +25,11 @@ const FIRST_FILES = {
 const FAKE_SBX = `const [root, ...call] = process.argv.slice(1);
 process.chdir(root);
 fs.appendFileSync('calls.jsonl', JSON.stringify(call) + '\\n');
-if (fs.existsSync('asleep')) fs.renameSync('asleep', 'sandbox');`;
+if (fs.existsSync('asleep')) fs.renameSync('asleep', 'sandbox');
+if (call.join(' ') === 'exec box true') {
+  const address = ['-C', 'project', 'config', 'remote.sandbox-box.url', path.resolve('sandbox')];
+  require('node:child_process').execFileSync('git', address);
+}`;
 
 export const nodeProgram = (code, ...args) => JSON.stringify([process.execPath, '-e', code, ...args]);
 
@@ -52,7 +56,7 @@ export class Scene {
     this.commit('origin', FIRST_FILES);
     this.git('.', ['clone', '--quiet', 'origin', 'project']);
     this.git('.', ['clone', '--quiet', 'origin', 'sandbox']);
-    this.git('project', ['remote', 'add', 'sandbox-box', this.at('sandbox')]);
+    this.git('project', ['config', 'remote.sandbox-box.fetch', '+refs/heads/*:refs/remotes/sandbox-box/*']);
     this.git('sandbox', ['checkout', '--quiet', '-b', BRANCH]);
     this.build();
   }
@@ -104,7 +108,13 @@ export class Scene {
     this.moveBranch(this.git('sandbox', ['commit-tree', tree, '-p', 'origin/main', '-m', 'Raw entry']));
   }
 
+  letSandboxSleep() {
+    const args = ['config', '--unset-all', 'remote.sandbox-box.url'];
+    spawnSync('git', args, { cwd: this.at('project'), env: this.env });
+  }
+
   start(program, args, { env = {}, folder = 'project' } = {}) {
+    this.letSandboxSleep();
     const { status, stdout, stderr } = spawnSync(process.execPath, [join(COMMANDS, program), ...args], {
       cwd: this.at(folder),
       env: { ...this.env, ...env },

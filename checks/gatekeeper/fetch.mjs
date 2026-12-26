@@ -19,16 +19,15 @@ async function wake(sandbox, signal) {
   }
 }
 
-function demandRemote(repository, remote) {
+function demandRemote(repository, remote, advice) {
   if (!repository.tryGit('config', '--get-all', `remote.${remote}.url`)) {
     throw new NotJudged(
-      `Nothing was fetched: this project has no git remote "${remote}", and git would read the name as a folder. Correct the name, or add the remote with git remote add ${remote} <address>.`,
+      `Nothing was fetched: this project has no git remote "${remote}", and git would read the name as a folder. ${advice}`,
     );
   }
 }
 
 function fetchRef({ repository, task }, remote, source, name) {
-  demandRemote(repository, remote);
   const ref = `refs/noslop/gatekeeper/${task}/${name}`;
   const problem = `Git could not fetch "${source}" from "${remote}": it is missing, damaged or out of reach. Check the git remote and the branch, and make the commit again if git calls it damaged.`;
   const refs = `+${source}:${ref}`;
@@ -36,17 +35,26 @@ function fetchRef({ repository, task }, remote, source, name) {
   return repository.commitOf(ref);
 }
 
+function fetchFromOrigin(facts, source) {
+  demandRemote(facts.repository, 'origin', 'Correct the name, or add the remote with git remote add origin <address>.');
+  return fetchRef(facts, 'origin', source, 'main');
+}
+
 export async function fetchFromSandbox(facts, { sandbox, branch }, name) {
   const remote = `sandbox-${sandbox}`;
-  demandRemote(facts.repository, remote);
   await wake(sandbox, facts.signal);
+  demandRemote(
+    facts.repository,
+    remote,
+    'Correct the name of the sandbox. Docker Sandboxes makes this remote itself, but only for a sandbox that has its own copy of the project.',
+  );
   return fetchRef(facts, remote, `refs/heads/${branch}`, name);
 }
 
 export function fetchBase(facts) {
   const { repository } = facts;
-  const { baseBranch } = readBaseSettings(repository, fetchRef(facts, 'origin', 'HEAD', 'main'));
-  const mainCommit = fetchRef(facts, 'origin', `refs/heads/${baseBranch}`, 'main');
+  const { baseBranch } = readBaseSettings(repository, fetchFromOrigin(facts, 'HEAD'));
+  const mainCommit = fetchFromOrigin(facts, `refs/heads/${baseBranch}`);
   const base = readBaseSettings(repository, mainCommit);
   if (base.baseBranch !== baseBranch) {
     throw new NotJudged(
