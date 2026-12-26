@@ -1,8 +1,10 @@
+import './installed-programs.mjs';
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
+import { asTheUserHadIt } from './installed-programs.mjs';
 
 const MOST_TIME_TO_STOP = 5000;
 const FROM_A_GIT_HOOK = /^GIT_(DIR|WORK_TREE|INDEX_FILE|PREFIX|OBJECT_DIRECTORY|ALTERNATE_OBJECT_DIRECTORIES)$/;
@@ -13,7 +15,7 @@ const NOT_PASSED_ON = [FROM_A_GIT_HOOK, HIDDEN_GIT_SETTINGS, MAKES_NODE_TESTS_LO
 
 export function cleanEnvironment() {
   const kept = Object.entries(process.env).filter(([name]) => !NOT_PASSED_ON.some((pattern) => pattern.test(name)));
-  return { ...Object.fromEntries(kept), GIT_NO_REPLACE_OBJECTS: '1' };
+  return asTheUserHadIt({ ...Object.fromEntries(kept), GIT_NO_REPLACE_OBJECTS: '1' });
 }
 
 function environmentFor(folder) {

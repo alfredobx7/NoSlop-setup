@@ -1,3 +1,4 @@
+import '../installed-programs.mjs';
 import { spawn } from 'node:child_process';
 
 const OPENERS = { win32: ['rundll32', 'url.dll,FileProtocolHandler'], darwin: ['open'], linux: ['xdg-open'] };

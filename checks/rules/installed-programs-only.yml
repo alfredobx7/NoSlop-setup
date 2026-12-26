@@ -1,0 +1,21 @@
+id: installed-programs-only
+language: JavaScript
+severity: error
+message: >-
+  Importing node:child_process without installed-programs.mjs is banned: on Windows, a program in the folder of the project would be started instead of the installed one. Import installed-programs.mjs first, without a name: the file is skills/noslop-setup/templates/shared/checks/installed-programs.mjs, with a copy in checks/. Write its path relative to your file. For a shell that runs a command of the user, pass env: asTheUserHadIt(environment) from that file.
+files:
+  - "checks/**"
+  - "installer/**"
+  - "skills/**"
+rule:
+  kind: string_fragment
+  regex: '^(node:)?child_process$'
+  inside:
+    stopBy: end
+    kind: program
+    not:
+      has:
+        kind: import_statement
+        has:
+          field: source
+          regex: 'installed-programs\.mjs'

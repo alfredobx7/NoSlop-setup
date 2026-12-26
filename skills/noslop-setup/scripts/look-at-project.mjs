@@ -1,3 +1,4 @@
+import '../templates/shared/checks/installed-programs.mjs';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
