@@ -6,7 +6,8 @@ A program on the user's computer that stands between the agent and GitHub. It fe
 
 Offer it together with the sandbox for agents. We recommend both. Never turn it on without a yes.
 
-- **Say first:** the reviewer is an agent and can be wrong. Each review uses some of the user's plan. We have not tried Codex or Windows with it yet.
+- **Say first:** the reviewer is an agent and can be wrong. Each review uses some of the user's plan.
+- **Every agent:** offer and recommend it in the same way for Claude Code and Codex. `--prove` shows on this computer that each sandbox is closed. When the proof fails, say what failed and do not use the gatekeeper.
 - **A no** is written to `docs/project.md`. The user then reviews and pushes the work of the agent without this help.
 
 ## What is needed
