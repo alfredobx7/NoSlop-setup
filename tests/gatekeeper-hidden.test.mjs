@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import test from 'node:test';
-import { assertRefused, lockedScene, NOT_RUN_YET, Scene, TASK } from './gatekeeper-scene.mjs';
+import { assertRefused, lockedScene, NO_SANDBOX, Scene, TASK } from './gatekeeper-scene.mjs';
 
 const GOOD = { 'code.mjs': 'export const answer = 2;\n' };
 const MOST_NAMED_FILES = 10;
@@ -105,6 +105,7 @@ test('stops double names on Windows only when the commit adds or changes one of 
   const tree = scene.git('sandbox', ['mktree', '-z'], `${scene.git('sandbox', ['ls-tree', '-z', main])}${testsFolder}`);
   const base = scene.git('sandbox', ['commit-tree', tree, '-p', main, '-m', 'Tests']);
   const judge = (changes) => {
+    scene.build();
     const draft = commitRaw(scene, 'sandbox', base, changes);
     const commit = scene.git('sandbox', ['commit-tree', `${draft}^{tree}`, '-p', main, '-m', 'Task']);
     scene.moveBranch(commit);
@@ -112,7 +113,7 @@ test('stops double names on Windows only when the commit adds or changes one of 
   };
   for (const changes of [GOOD, { 'pair.md': null }]) {
     const { status, output } = judge(changes);
-    assert.match(output, NOT_RUN_YET);
+    assert.match(output, NO_SANDBOX);
     assert.equal(status, 2, output);
   }
   const doubled = [{ 'Pair.md': 'changed\n' }, { 'pair.md': 'changed\n' }, { 'PAIR.md': 'third\n' }];

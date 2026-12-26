@@ -30,12 +30,18 @@ export const cleanLine = (text) =>
 
 const lastLines = (text) => text.split('\n').map(cleanLine).filter(Boolean).slice(-MOST_LINES);
 
+export const asStop = (error) =>
+  error instanceof Stop
+    ? error
+    : new NotJudged(
+        `The gatekeeper could not finish: ${error.message}. Correct that on this computer, and run it again.`,
+      );
+
 export async function runCommand(work) {
   try {
     console.log(cleanLine(await work()));
   } catch (error) {
-    const unexpected = `The gatekeeper could not finish: ${error.message}. Correct that on this computer, and run it again.`;
-    const { message, output, exitCode } = error instanceof Stop ? error : new NotJudged(unexpected);
+    const { message, output, exitCode } = asStop(error);
     console.error([cleanLine(message), ...lastLines(output)].join('\n  '));
     process.exitCode = exitCode;
   }

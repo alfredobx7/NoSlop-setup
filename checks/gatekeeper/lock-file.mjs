@@ -1,10 +1,11 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname } from 'node:path';
 import { readJson } from '../files.mjs';
 import { describeFiles } from './git-data.mjs';
+import { placeInMemory } from './memory.mjs';
 import { NotJudged, Stop } from './stop.mjs';
 
-const pathOfLock = ({ commonFolder }, task) => join(commonFolder, 'noslop', 'gatekeeper', 'locks', `${task}.json`);
+const pathOfLock = (repository, task) => placeInMemory(repository, 'locks', `${task}.json`);
 const isText = (value) => typeof value === 'string';
 
 const isWhole = (lock) =>

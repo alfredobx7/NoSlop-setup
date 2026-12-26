@@ -3,6 +3,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { dockerSandboxes } from '../environment/sandbox/running/kinds/docker-sandboxes.mjs';
 import { run } from '../process.mjs';
+import { readBaseSettings } from './base-settings.mjs';
 import { readGit } from './git-data.mjs';
 import { readLock } from './lock-file.mjs';
 import { NotJudged } from './stop.mjs';
@@ -16,9 +17,9 @@ const sandboxCommand = () =>
     ? JSON.parse(process.env.NOSLOP_SBX)
     : [existsSync(INSTALLED) ? INSTALLED : dockerSandboxes.command];
 
-async function wake(sandbox) {
+async function wake(sandbox, signal) {
   const [program, ...first] = sandboxCommand();
-  const limits = { folder: homedir(), mostSeconds: MOST_SECONDS_TO_WAKE };
+  const limits = { folder: homedir(), mostSeconds: MOST_SECONDS_TO_WAKE, signal };
   const { exitCode, startError, isTooSlow } = await run(program, [...first, 'exec', sandbox, 'true'], limits);
   if (exitCode !== 0) {
     const ending = isTooSlow ? `it took more than ${MOST_SECONDS_TO_WAKE} seconds` : `exit code ${exitCode}`;
@@ -28,22 +29,44 @@ async function wake(sandbox) {
   }
 }
 
-function fetchBranch({ repository, task }, remote, branch, name) {
+function demandRemote(repository, remote) {
+  if (!repository.tryGit('config', '--get-all', `remote.${remote}.url`)) {
+    throw new NotJudged(
+      `Nothing was fetched: this project has no git remote "${remote}", and git would read the name as a folder. Correct the name, or add the remote with git remote add ${remote} <address>.`,
+    );
+  }
+}
+
+function fetchRef({ repository, task }, remote, source, name) {
+  demandRemote(repository, remote);
   const ref = `refs/noslop/gatekeeper/${task}/${name}`;
-  const problem = `Git could not fetch the branch "${branch}" from "${remote}": it is missing, damaged or out of reach. Check the git remote and the branch, and make the commit again if git calls it damaged.`;
-  const source = `+refs/heads/${branch}:${ref}`;
-  readGit(repository, ['fetch', '--quiet', '--no-auto-maintenance', ...LEAVE_NO_TRACE, '--', remote, source], problem);
+  const problem = `Git could not fetch "${source}" from "${remote}": it is missing, damaged or out of reach. Check the git remote and the branch, and make the commit again if git calls it damaged.`;
+  const refs = `+${source}:${ref}`;
+  readGit(repository, ['fetch', '--quiet', '--no-auto-maintenance', ...LEAVE_NO_TRACE, '--', remote, refs], problem);
   return repository.commitOf(ref);
 }
 
 export async function fetchFromSandbox(facts, { sandbox, branch }) {
-  await wake(sandbox);
-  return fetchBranch(facts, `sandbox-${sandbox}`, branch, 'commit');
+  const remote = `sandbox-${sandbox}`;
+  demandRemote(facts.repository, remote);
+  await wake(sandbox, facts.signal);
+  return fetchRef(facts, remote, `refs/heads/${branch}`, 'commit');
 }
 
-export const fetchMain = (facts) => fetchBranch(facts, 'origin', 'main', 'main');
+export function fetchBase(facts) {
+  const { repository } = facts;
+  const { baseBranch } = readBaseSettings(repository, fetchRef(facts, 'origin', 'HEAD', 'main'));
+  const mainCommit = fetchRef(facts, 'origin', `refs/heads/${baseBranch}`, 'main');
+  const base = readBaseSettings(repository, mainCommit);
+  if (base.baseBranch !== baseBranch) {
+    throw new NotJudged(
+      `Nothing was judged: the settings on origin/${baseBranch} name another "base", origin/${base.baseBranch}. A person makes "base" the same on both.`,
+    );
+  }
+  return { ...base, mainCommit };
+}
 
-export async function fetchCommits(facts) {
+export async function fetchCommit(facts) {
   const lock = readLock(facts.repository, facts.task);
-  return { lock, commit: await fetchFromSandbox(facts, lock), mainCommit: fetchMain(facts) };
+  return { lock, commit: await fetchFromSandbox(facts, lock) };
 }
