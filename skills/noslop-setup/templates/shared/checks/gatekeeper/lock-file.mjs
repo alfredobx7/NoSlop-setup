@@ -1,8 +1,7 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
 import { readJson } from '../files.mjs';
 import { describeFiles } from './git-data.mjs';
 import { placeInMemory } from './memory.mjs';
+import { makeNewFile } from './new-file.mjs';
 import { NotJudged, Stop } from './stop.mjs';
 
 const pathOfLock = (repository, task) => placeInMemory(repository, 'locks', `${task}.json`);
@@ -38,12 +37,9 @@ export function lockPath(repository, tree, path) {
 }
 
 export function saveLock(repository, task, lock) {
-  const path = pathOfLock(repository, task);
-  mkdirSync(dirname(path), { recursive: true });
-  try {
-    writeFileSync(path, `${JSON.stringify(lock, null, 2)}\n`, { flag: 'wx' });
-  } catch (error) {
-    const problem = `No lock is made: the task "${task}" already has one, and a lock is never overwritten, so that nobody can weaken the tests. Use a new task name if the tests must change.`;
-    throw error.code === 'EEXIST' ? new Stop(problem) : error;
+  if (!makeNewFile(pathOfLock(repository, task), `${JSON.stringify(lock, null, 2)}\n`)) {
+    throw new Stop(
+      `No lock is made: the task "${task}" already has one, and a lock is never overwritten, so that nobody can weaken the tests. Use a new task name if the tests must change.`,
+    );
   }
 }

@@ -1,18 +1,24 @@
-import { realpathSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { dockerSandboxes } from '../environment/sandbox/running/kinds/docker-sandboxes.mjs';
 import { run } from '../process.mjs';
 import { Stop, withoutControlCharacters } from './stop.mjs';
 
 const MOST_SECONDS_TO_LIST = 60;
 const KNOWN_AGENTS = ['claude', 'codex'];
+const INSTALLED = join(homedir(), dockerSandboxes.placeInHome);
 const INSTALL_PAGE = 'https://docs.docker.com/ai/sandboxes/';
 
-export async function sbx(args, { mostSeconds, input = null }) {
-  const [program, ...first] = process.env.NOSLOP_SBX ? JSON.parse(process.env.NOSLOP_SBX) : ['sbx'];
-  return run(program, [...first, ...args], { folder: process.cwd(), mostSeconds, input });
+export async function sbx(args, { mostSeconds, input = null, signal = null }) {
+  const installed = existsSync(INSTALLED) ? INSTALLED : dockerSandboxes.command;
+  const [program, ...first] = process.env.NOSLOP_SBX ? JSON.parse(process.env.NOSLOP_SBX) : [installed];
+  return run(program, [...first, ...args], { folder: homedir(), mostSeconds, input, signal });
 }
 
-async function listSandboxes() {
-  const { exitCode, startError, stdout, stderr } = await sbx(['ls', '--json'], { mostSeconds: MOST_SECONDS_TO_LIST });
+async function listSandboxes(signal) {
+  const limits = { mostSeconds: MOST_SECONDS_TO_LIST, signal };
+  const { exitCode, startError, stdout, stderr } = await sbx(['ls', '--json'], limits);
   if (startError) {
     throw new Stop(`The program sbx cannot be started. Install Docker Sandboxes: ${INSTALL_PAGE}`);
   }
@@ -54,8 +60,8 @@ function isUnderstood({ mounts, workspaces, effective_working_dir: folder }) {
   return isTextList(mounts ?? []) && isTextList(workspaces ?? []) && typeof folder === 'string' && folder !== '';
 }
 
-export async function findSandbox(name) {
-  const sandboxes = await listSandboxes();
+export async function findSandbox(name, signal = null) {
+  const sandboxes = await listSandboxes(signal);
   if (!Array.isArray(sandboxes)) {
     throw new Stop('The answer of `sbx ls --json` is not understood. Update sbx and try again.');
   }

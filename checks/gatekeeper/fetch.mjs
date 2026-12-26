@@ -1,8 +1,5 @@
-import { existsSync } from 'node:fs';
-import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { sbx } from '../agents/sandbox.mjs';
 import { dockerSandboxes } from '../environment/sandbox/running/kinds/docker-sandboxes.mjs';
-import { run } from '../process.mjs';
 import { readBaseSettings } from './base-settings.mjs';
 import { readGit } from './git-data.mjs';
 import { readLock } from './lock-file.mjs';
@@ -10,17 +7,10 @@ import { NotJudged } from './stop.mjs';
 
 const MOST_SECONDS_TO_WAKE = 120;
 const LEAVE_NO_TRACE = '--no-tags --no-prune --no-recurse-submodules --no-write-fetch-head --refmap='.split(' ');
-const INSTALLED = join(homedir(), dockerSandboxes.placeInHome);
-
-const sandboxCommand = () =>
-  process.env.NOSLOP_SBX
-    ? JSON.parse(process.env.NOSLOP_SBX)
-    : [existsSync(INSTALLED) ? INSTALLED : dockerSandboxes.command];
 
 async function wake(sandbox, signal) {
-  const [program, ...first] = sandboxCommand();
-  const limits = { folder: homedir(), mostSeconds: MOST_SECONDS_TO_WAKE, signal };
-  const { exitCode, startError, isTooSlow } = await run(program, [...first, 'exec', sandbox, 'true'], limits);
+  const limits = { mostSeconds: MOST_SECONDS_TO_WAKE, signal };
+  const { exitCode, startError, isTooSlow } = await sbx(['exec', sandbox, 'true'], limits);
   if (exitCode !== 0) {
     const ending = isTooSlow ? `it took more than ${MOST_SECONDS_TO_WAKE} seconds` : `exit code ${exitCode}`;
     throw new NotJudged(

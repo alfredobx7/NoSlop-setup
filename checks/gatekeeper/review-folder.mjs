@@ -1,0 +1,61 @@
+import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { sbx } from '../agents/sandbox.mjs';
+import { outputOf } from '../results.mjs';
+import { NotJudged, warn } from './stop.mjs';
+
+const MOST_SECONDS = 300;
+const BRIEF = new URL('brief.md', import.meta.url);
+
+const FILL_FOLDER = `set -eu
+umask 077
+folder=$1 base=$2 commit=$3
+mkdir "$folder" "$folder/code"
+cd "$folder"
+cat > brief.md
+export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_NO_REPLACE_OBJECTS=1
+export GIT_ALTERNATE_OBJECT_DIRECTORIES=/run/sandbox/source/.git/objects
+export GIT_DIR="$folder/git" GIT_WORK_TREE="$folder/code"
+git init --quiet --template=
+mkdir -p "$GIT_DIR/info"
+echo '* -text !eol !ident !filter !working-tree-encoding !diff' > "$GIT_DIR/info/attributes"
+git log --max-count=1 --no-color --format='commit %H%nauthor %an%n%n%B' "$commit" > change.diff
+git diff --text --no-ext-diff --no-textconv --no-color --no-renames "$base" "$commit" >> change.diff
+git read-tree "$commit"
+git -c core.symlinks=false checkout-index --all
+rm -rf "$GIT_DIR"`;
+
+const STOP_PROGRAMS_AND_REMOVE = `for process in /proc/[0-9]*; do
+  if [ "$(readlink "$process/cwd" 2>/dev/null)" = "$1" ]; then kill -9 "\${process#/proc/}"; fi
+done
+rm -rf "$1"`;
+
+async function fillFolder({ mainCommit, commit, signal }, sandbox, folder) {
+  const command = ['sh', '-c', FILL_FOLDER, 'sh', folder, mainCommit, commit];
+  const limits = { mostSeconds: MOST_SECONDS, input: readFileSync(BRIEF, 'utf8'), signal };
+  const result = await sbx(['exec', '-i', sandbox.name, ...command], limits);
+  if (result.exitCode !== 0 || result.startError) {
+    throw new NotJudged(
+      `No reviewer was asked: the files could not be put in the sandbox "${sandbox.name}". Look at the output, check that the sandbox can start and has git, and run the command again.`,
+      outputOf(result),
+    );
+  }
+}
+
+async function removeFolder({ name }, folder) {
+  const command = ['exec', name, 'sh', '-c', STOP_PROGRAMS_AND_REMOVE, 'sh', folder];
+  const { exitCode } = await sbx(command, { mostSeconds: MOST_SECONDS });
+  if (exitCode !== 0) {
+    warn(`The folder ${folder} could not be removed from the sandbox "${name}". Remove it there.`);
+  }
+}
+
+export async function withReviewFolder(facts, sandbox, work) {
+  const folder = `/tmp/noslop-review-${randomUUID()}`;
+  try {
+    await fillFolder(facts, sandbox, folder);
+    return await work({ ...sandbox, folder });
+  } finally {
+    await removeFolder(sandbox, folder);
+  }
+}

@@ -4,6 +4,7 @@ import { runChecks } from './checks.mjs';
 import { fetchCommit } from './fetch.mjs';
 import { stopGuardedFiles } from './guarded-files.mjs';
 import { compareLockedTests } from './locked-tests.mjs';
+import { askReviewer } from './review.mjs';
 import { runSteps } from './run-steps.mjs';
 import { checkShape } from './shape.mjs';
 import { NotJudged, runCommand } from './stop.mjs';
@@ -18,6 +19,7 @@ const STEPS = [
   { name: 'locked tests', run: compareLockedTests },
   { name: 'guarded files', run: stopGuardedFiles },
   { name: 'checks', run: runChecks },
+  { name: 'review', run: askReviewer },
 ];
 
 function readTask(facts) {
