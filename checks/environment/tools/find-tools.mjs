@@ -22,7 +22,7 @@ function readPackage(file, read) {
   }
 }
 
-const withoutComments = (text) => text.replace(/^[^\S\n]*#.*$/gm, '');
+export const withoutComments = (text) => text.replace(/^[^\S\n]*#.*$/gm, '');
 
 function sourcesIn(files, read, moreCommands) {
   const texts = (pattern) =>

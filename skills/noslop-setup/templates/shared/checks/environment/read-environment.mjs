@@ -8,6 +8,7 @@ import { agentGroups, ourAgents, readAgents } from './hooks/agent-hooks.mjs';
 import { readGitHookFiles } from './hooks/git-hook-files.mjs';
 import { gitHookRows } from './hooks/git-hooks.mjs';
 import { noslopHookRows, noslopHooks } from './hooks/noslop-hooks.mjs';
+import { hookToolGroups, otherCheckGroups, readOtherCommands } from './other-commands/other-commands.mjs';
 import { readCheckTools } from './packages/check-tools.mjs';
 import { readNodePackages } from './packages/node-packages.mjs';
 import { packageGroups } from './packages/package-rows.mjs';
@@ -36,13 +37,14 @@ const SECTIONS = [
       ({ agents }) => agentGroups(agents),
       (context) =>
         areaGroups(context, ['Git hooks']).map((found) => ({ ...found, title: 'Tools that set up git hooks' })),
+      hookToolGroups,
     ],
   },
   {
     id: 'tools',
     title: 'Lint, formatting, types, tests and secrets',
     about: 'The tools that look at the code. The version to the right is the one that is installed.',
-    readers: [codeToolGroups, ownRuleGroups, settingGroups],
+    readers: [codeToolGroups, otherCheckGroups, ownRuleGroups, settingGroups],
   },
   {
     id: 'packages',
@@ -78,6 +80,7 @@ function contextFor(project) {
     gitHooks: once(() => readGitHookFiles(project)),
     node: once(() => readNodePackages(project)),
     python: once(() => readPythonPackages(project)),
+    otherCommands: once(() => readOtherCommands(project)),
     checkTools: once(() => readCheckTools(project)),
   };
   return {
