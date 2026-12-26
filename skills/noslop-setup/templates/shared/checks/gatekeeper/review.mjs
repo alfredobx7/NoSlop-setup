@@ -36,7 +36,7 @@ function judgeAnswer({ task, commit }, verdict, result) {
   const report = verdict.hideWord(result.stdout);
   if (!problem && isApproved) {
     const message = `The task "${task}" is approved: the checks are green and the reviewer found nothing that must change in the commit ${commit}. A person reads the report and merges exactly this commit.`;
-    return { result: 'approved', message, output: report };
+    return { result: 'approved', commit, message, output: report };
   }
   if (!problem && needsFix) {
     throw new Stop('The commit is stopped: the reviewer found something to correct. Read the report.', report);
