@@ -53,6 +53,7 @@ If the user wants nothing new in a project that has code, decline `choices` with
 | The checks in a project that has code                              | [references/existing.md](references/existing.md), which points to [references/checks.md](references/checks.md) |
 | Newer checks in a project that already has them, or to remove them | [references/update.md](references/update.md)                                                                   |
 | Their own git hook or lint rule                                    | [references/custom.md](references/custom.md)                                                                   |
+| An agent that writes code in a closed sandbox                      | [references/agent-sandbox.md](references/agent-sandbox.md)                                                     |
 
 The folder counts as empty when it has no code. `.git`, agent folders, a README and a license do not count as code.
 
