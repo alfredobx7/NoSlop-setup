@@ -1,4 +1,5 @@
 import { parseArgs } from 'node:util';
+import { isDangerousPath } from './path-names.mjs';
 import { NotJudged } from './stop.mjs';
 
 const TASK_NAME = /^[a-z0-9][a-z0-9-]*$/;
@@ -20,6 +21,9 @@ export function readCommand(options, usage) {
   const [task, ...others] = given.positionals;
   if (!TASK_NAME.test(task ?? '') || others.length > 0) {
     throw refuse('it needs one task, named with small letters, digits and -.');
+  }
+  if (isDangerousPath(task)) {
+    throw refuse('Windows reserves the name of this task. Use another name.');
   }
   return { task, values: given.values, refuse };
 }

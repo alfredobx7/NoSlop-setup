@@ -4,10 +4,10 @@ import { nameOnWindows } from './path-names.mjs';
 import { nameFirst, Stop } from './stop.mjs';
 
 const GUARDED_PATHS = [
-  /(^|\/)\.|\.(config|workspace)\.|\.(toml|ini|cfg|exe|com|bat|cmd|ps1|dll)$/,
-  /^checks(\/|$)|(^|\/)node_modules(\/|$)/,
+  /(^|\/)\.|\.(config|workspace)\.|\.(toml|ini|cfg|exe|com|bat|cmd|psm?1|dll|vbs|msi|in)$|\.conf\.[cm]?[jt]s$/,
+  /^checks(\/|$)|(^|\/)(node_modules|requirements)(\/|$)/,
   /(^|\/)(package\.(json|json5|yaml)|npm-shrinkwrap\.json|pnpm-workspace\.yaml|[^/]+[-.]lock(b|\.json|\.yaml)?)$/,
-  /(^|\/)(pnpmfile\.[^./]+|requirements[^/]*\.txt|pipfile|setup\.py|(agents|claude)(\.[^/]+)?\.md)$/,
+  /(^|\/)(pnpmfile\.[^./]+|(requirements|constraints)[^/]*\.txt|(site|user)customize\.py|pipfile|setup\.py|(agents|claude|gemini)(\.[^/]+)?\.md)$/,
   /(^|\/)(sgconfig\.ya?ml|jsconfig[^/]*\.json|lefthook-local\.ya?ml)$/,
 ];
 const TOOL_SETTINGS = AREAS.flatMap(({ tools }) => tools.map((tool) => tool.files))

@@ -1,14 +1,25 @@
 import { isUtf8 } from 'node:buffer';
 import { hash } from 'node:crypto';
+import { mkdirSync, readdirSync } from 'node:fs';
+import { placeInMemory } from './memory.mjs';
 import { NotJudged, Stop } from './stop.mjs';
 
 const MOST_MILLISECONDS = 10 * 60 * 1000;
-const SAFE_SETTINGS =
-  '-c core.hooksPath=/dev/null -c core.protectNTFS=true -c core.protectHFS=true -c fetch.fsckObjects=true'.split(' ');
+const SAFE_SETTINGS = '-c core.protectNTFS=true -c core.protectHFS=true -c fetch.fsckObjects=true'.split(' ');
+
+function folderWithoutHooks(repository) {
+  const folder = placeInMemory(repository, 'no-hooks');
+  mkdirSync(folder, { recursive: true });
+  if (readdirSync(folder).length > 0) {
+    throw new NotJudged(`Nothing was judged: ${folder} must stay empty, so that git runs no hooks. Empty it.`);
+  }
+  return folder;
+}
 
 export function readGit(repository, args, problem) {
+  const noHooks = ['-c', `core.hooksPath=${folderWithoutHooks(repository)}`];
   try {
-    return repository.gitBytes(MOST_MILLISECONDS, ...SAFE_SETTINGS, ...args);
+    return repository.gitBytes(MOST_MILLISECONDS, ...noHooks, ...SAFE_SETTINGS, ...args);
   } catch (error) {
     throw new NotJudged(problem, error.message);
   }

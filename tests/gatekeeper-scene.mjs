@@ -10,7 +10,7 @@ export const BRANCH = 'work/fix';
 export const LOCKED_TEST = 'tests/locked.test.mjs';
 export const HELPER = 'tests/deep/helper.mjs';
 export const TESTS = { [LOCKED_TEST]: 'locked\n', [HELPER]: 'helper\n' };
-export const NOT_RUN_YET = /have not run yet/;
+export const NO_SANDBOX = /never runs directly on the computer/;
 
 const COMMANDS = fileURLToPath(new URL('../skills/noslop-setup/templates/shared/checks/gatekeeper/', import.meta.url));
 const CONTROL_CHARACTER = /(?![\r\n\t])[\p{Cc}\p{Cf}]/u;
@@ -18,7 +18,7 @@ const FIRST_FILES = {
   '.gitattributes': '* text=auto eol=lf\n',
   '.gitignore': 'ignored/\n',
   'AGENTS.md': 'Work on a branch.\n',
-  'checks/settings.json': '{}\n',
+  'checks/settings.json': '{"tools":["gitleaks"],"tests":{"all":"node --test","file":["node","--test"]}}\n',
   'code.mjs': 'export const answer = 1;\n',
   'package.json': '{}\n',
 };
@@ -32,7 +32,7 @@ export const nodeProgram = (code, ...args) => JSON.stringify([process.execPath, 
 export function assertRefused({ status, output }, words, expected = 1) {
   assert.equal(status, expected, output);
   assert.match(output, words);
-  assert.doesNotMatch(output, NOT_RUN_YET);
+  assert.doesNotMatch(output, NO_SANDBOX);
   assert.doesNotMatch(output, CONTROL_CHARACTER);
 }
 
