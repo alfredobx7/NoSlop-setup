@@ -85,6 +85,7 @@ async function main() {
       error: { type: 'string', multiple: true },
       hooks: { type: 'string' },
       agents: { type: 'string' },
+      'agent-mode': { type: 'string' },
       sandbox: { type: 'string' },
       use: { type: 'string' },
       image: { type: 'string' },
@@ -96,6 +97,9 @@ async function main() {
     },
   });
   const [command, name] = positionals;
+  if (values['agent-mode'] !== undefined && (command !== 'done' || name !== 'consent')) {
+    throw new Error('Use --agent-mode only with done consent.');
+  }
   if (values.help || !['start', 'status', 'done', 'decline', 'hooks', 'sandbox'].includes(command)) {
     console.log(HELP);
     return values.help ? 0 : 1;

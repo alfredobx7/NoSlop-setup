@@ -1,3 +1,4 @@
+import { agentModeChoice, requireVerifiedMode } from './agent-mode.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
@@ -24,6 +25,9 @@ export function changeSandbox(repository, { use, answer, image, setup, install }
   if (!words) {
     throw new Error('Give the exact answer of the user with --answer.');
   }
+  const consent = readSetup(repository)?.records.consent;
+  agentModeChoice(consent?.agentMode, consent?.agents, sandbox);
+  requireVerifiedMode(consent);
   const path = join(repository.folder, SETTINGS_FILE);
   if (!existsSync(path)) {
     throw new Error('There are no checks yet. The user chooses the sandbox in the step "consent".');

@@ -1,3 +1,4 @@
+import { agentModeChoice, requireVerifiedMode } from './agent-mode.mjs';
 import { HOOK_NAMES } from '../../templates/shared/checks/hooks/catalog.mjs';
 import { readSettings, SETTINGS_FILE } from '../../templates/shared/checks/settings.mjs';
 import { AGENT_NAMES, agentsWithOurHooks, hookFiles } from '../agent-hooks.mjs';
@@ -58,6 +59,8 @@ export function changeHooks(repository, values) {
     ? readNames(values.agents, 'agents', AGENT_NAMES)
     : (consent?.agents ?? agentsWithOurHooks(read));
   const choice = readChoice({ hooks: hooks.join(',') || 'none', agents: agents.join(',') || 'none' });
+  agentModeChoice(consent?.agentMode, choice.agents, consent?.sandbox);
+  requireVerifiedMode(consent);
   if (text !== null) {
     writeChoice(repository, read, text, choice);
   }
