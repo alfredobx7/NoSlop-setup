@@ -28,10 +28,20 @@ function killGroup(id) {
   try {
     process.kill(-id, 'SIGKILL');
   } catch (error) {
-    if (error.code !== 'ESRCH') {
+    if (!['ESRCH', 'EPERM'].includes(error.code)) {
       throw error;
     }
   }
+}
+
+function withDescendants(id) {
+  const { stdout } = spawnSync('ps', ['-A', '-o', 'pid=,ppid='], { encoding: 'utf8', timeout: MOST_TIME_TO_STOP });
+  const processes = Array.from((stdout ?? '').matchAll(/(\d+) +(\d+)/g), ([, ...ids]) => ids.map(Number));
+  const family = [id];
+  for (const parent of family) {
+    family.push(...processes.filter(([, parentId]) => parentId === parent).map(([child]) => child));
+  }
+  return family;
 }
 
 function stopWithChildren(child) {
@@ -42,20 +52,19 @@ function stopWithChildren(child) {
       stdio: 'ignore',
     });
   } else {
-    killGroup(child.pid);
+    withDescendants(child.pid).forEach(killGroup);
   }
   child.stdout.destroy();
   child.stderr.destroy();
-  child.unref();
 }
 
-function stopWhenTooSlow(child, mostSeconds, finish) {
-  const limit = AbortSignal.timeout(Math.round(mostSeconds * 1000));
+function stopWhenAborted(child, limit, whenStopped) {
   const stop = () => {
-    finish(null, null, true);
+    whenStopped();
     stopWithChildren(child);
   };
   limit.addEventListener('abort', stop);
+  child.on('spawn', () => limit.aborted && stop());
   child.on('close', () => limit.removeEventListener('abort', stop));
   child.on('error', () => limit.removeEventListener('abort', stop));
 }
@@ -70,7 +79,8 @@ function sendInput(child, input) {
   return problem;
 }
 
-export function run(command, args, { folder, shell = false, mostSeconds = 0, variables = {}, input = null }) {
+export function run(command, args, options) {
+  const { folder, shell = false, mostSeconds = 0, variables = {}, input = null, signal = null } = options;
   const started = Date.now();
   return new Promise((resolve) => {
     const child = spawn(command, args, {
@@ -78,7 +88,7 @@ export function run(command, args, { folder, shell = false, mostSeconds = 0, var
       env: { ...environmentFor(folder), ...variables },
       shell,
       windowsHide: true,
-      detached: mostSeconds > 0 && process.platform !== 'win32',
+      detached: (mostSeconds > 0 || signal !== null) && process.platform !== 'win32',
       stdio: [input ? 'pipe' : 'ignore', 'pipe', 'pipe'],
     });
     const sent = sendInput(child, input);
@@ -100,7 +110,13 @@ export function run(command, args, { folder, shell = false, mostSeconds = 0, var
     child.on('error', (error) => finish(null, error));
     child.on('close', (exitCode) => finish(exitCode, sent.error));
     if (mostSeconds > 0) {
-      stopWhenTooSlow(child, mostSeconds, finish);
+      stopWhenAborted(child, AbortSignal.timeout(Math.round(mostSeconds * 1000)), () => {
+        finish(null, null, true);
+        child.unref();
+      });
+    }
+    if (signal) {
+      stopWhenAborted(child, signal, () => child.ref());
     }
   });
 }

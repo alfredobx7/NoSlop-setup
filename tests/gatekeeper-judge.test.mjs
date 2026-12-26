@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { chmodSync, existsSync, rmSync } from 'node:fs';
 import test from 'node:test';
-import { assertRefused, BRANCH, lockedScene, NOT_RUN_YET, nodeProgram, TASK } from './gatekeeper-scene.mjs';
+import { assertRefused, BRANCH, lockedScene, NO_SANDBOX, nodeProgram, TASK } from './gatekeeper-scene.mjs';
 
 const GOOD = { 'code.mjs': 'export const answer = 2;\n' };
 const ORDINARY = [
@@ -28,18 +28,18 @@ const NEAR_GUARDED = [
   'src/ini.mjs',
 ];
 
-const assertNotRunYet = ({ status, output }) => {
-  assert.match(output, NOT_RUN_YET);
+const assertNoSandbox = ({ status, output }) => {
+  assert.match(output, NO_SANDBOX);
   assert.equal(status, 2, output);
 };
 
-test('says that the checks have not run yet for a good commit, and never exits with 0', (t) => {
+test('asks for a sandbox when a good commit reaches the checks, and never exits with 0', (t) => {
   const scene = lockedScene(t);
   const files = Object.fromEntries([...ORDINARY, ...NEAR_GUARDED].map((path) => [path, '1\n']));
   const commit = scene.build({ ...GOOD, ...files });
-  assertNotRunYet(scene.judge());
+  assertNoSandbox(scene.judge());
   assertRefused(scene.judge({}, '--publish'), /cannot publish yet/, 2);
-  assertNotRunYet(scene.judge({ env: { GIT_DIR: scene.at('planted'), GIT_INDEX_FILE: scene.at('planted') } }));
+  assertNoSandbox(scene.judge({ env: { GIT_DIR: scene.at('planted'), GIT_INDEX_FILE: scene.at('planted') } }));
   const refs = scene.git('project', ['for-each-ref', '--format=%(objectname)', `refs/noslop/gatekeeper/${TASK}/`]);
   for (const id of [commit, scene.git('origin', ['rev-parse', 'main'])]) assert.ok(refs.includes(id), refs);
 });
@@ -48,7 +48,7 @@ test('wakes the sandbox before the fetch', (t) => {
   const scene = lockedScene(t);
   scene.build(GOOD);
   scene.fallAsleep();
-  assertNotRunYet(scene.judge());
+  assertNoSandbox(scene.judge());
   assert.equal(scene.sbxCalls(), '["exec","box","true"]\n');
 });
 
@@ -64,7 +64,7 @@ test('leaves nothing in the project and runs none of its hooks', (t) => {
   }
   const before = scene.whatPeopleSee();
   rmSync(marker, { force: true });
-  assertNotRunYet(scene.judge());
+  assertNoSandbox(scene.judge());
   assert.equal(existsSync(marker), false);
   assert.deepEqual(scene.whatPeopleSee(), before);
   scene.git('project', ['update-ref', 'refs/heads/proof', 'HEAD']);
