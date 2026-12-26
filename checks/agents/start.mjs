@@ -52,9 +52,6 @@ export function runAgent({ name, agent, folder }, work) {
 export async function startAgent(sandbox, work) {
   const { name, agent } = sandbox;
   checkLimit(agent, work.limit);
-  if (agent === 'codex') {
-    console.log('Codex in a sandbox is not tried by us yet.');
-  }
   const result = await runAgent(sandbox, work);
   process.stdout.write(withoutControlCharacters(result.stdout));
   process.stderr.write(withoutControlCharacters(result.stderr));

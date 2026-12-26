@@ -30,12 +30,12 @@ It is probably not for you if you are new to programming, or want a tool that bu
 
 ## Support
 
-| Area                              | Support                                                                             |
-| --------------------------------- | ----------------------------------------------------------------------------------- |
-| Agents                            | Claude Code and Codex                                                               |
-| Systems                           | Windows and Linux. macOS is not supported yet.                                      |
-| Languages                         | JavaScript, TypeScript, CSS and Python. Other tools can be added as a command.      |
-| Sandbox for the agent, gatekeeper | Experimental, above all with Codex. Read the result yourself before you rely on it. |
+| Area                              | Support                                                                        |
+| --------------------------------- | ------------------------------------------------------------------------------ |
+| Agents                            | Claude Code and Codex                                                          |
+| Systems                           | Windows and Linux. macOS is not supported yet.                                 |
+| Languages                         | JavaScript, TypeScript, CSS and Python. Other tools can be added as a command. |
+| Sandbox for the agent, gatekeeper | Experimental. Read the result yourself before you rely on it.                  |
 
 ## Installation
 

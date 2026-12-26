@@ -143,7 +143,7 @@ testEach('the agent gets exact arguments and the task on stdin', STARTS, (t, age
   assert.equal(calls()[1].input, TASK);
   assert.match(stdout, /All done\.[\s\S]*git fetch sandbox-shop/);
   assert.match(output, /not checked yet.*directly on (the|your) computer/is);
-  assert.equal(/not tried[\s\S]*All done/i.test(stdout), agent === 'codex', stdout);
+  assert.doesNotMatch(stdout, /not tried/i);
 });
 
 const ENDS = Object.entries({ 124: /time limit/i, 137: /time limit/i, 125: /could not start/i, 113: /\b113\b/ });

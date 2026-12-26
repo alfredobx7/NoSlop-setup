@@ -6,7 +6,7 @@ A closed place where a coding agent writes code in its own copy of the project. 
 
 Offer it with the other choices, or when the user wants an agent to work alone. Nothing is installed or made before a yes.
 
-- **Say first:** we have tried Claude Code on Windows. We have not tried Codex, macOS or Linux yet.
+- **Every agent:** offer and recommend it in the same way for Claude Code and Codex. `--prove` shows on this computer that the sandbox is closed. When the proof fails, say what failed and do not use the sandbox.
 - **"You decide"** means our recommendation: make one. Afterwards, list what was done.
 - **A no** is written to `docs/project.md`, and the setup is still ready. Say the risk once: the agent then works directly on the computer, and only hooks and permissions stop it.
 
