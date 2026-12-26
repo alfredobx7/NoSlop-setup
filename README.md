@@ -2,148 +2,174 @@
 
 # NoSlop-setup
 
-NoSlop helps you choose which checks a coding agent must pass before it commits or pushes code. It works in new and existing projects and keeps the tools you already use.
+**Checks that a coding agent has to pass before its code reaches your main branch.**
 
-## From code to merge
+[Installation](#installation) · [How it works](#how-it-works) · [Gatekeeper](#gatekeeper) · [Hooks](#hooks) · [Commands](#commands) · [Update](#update) · [Limits](#limits) · [Contributing](#contributing)
 
-This example shows the recommended workflow with independent review and GitHub checks enabled. You choose which steps to enforce.
+NoSlop-setup is a skill for Claude Code and Codex. It sets up linting, tests, git hooks, independent review and sandboxes in your repository. You choose each part, and you are the one who merges.
+
+## Why
+
+Coding agents write code faster than anyone can review it. They also skip tests, weaken a test until it passes, and say that work is done when it is not. Written instructions do not prevent that, because an agent can ignore them.
+
+NoSlop-setup moves the rules out of the prompt and into programs that stop the work:
+
+- **Tests that prove something.** Changed tests also run against the old code, to show that they catch the difference.
+- **A result tied to the code.** A push needs a green check for exactly that content. Change one line and you need a new check.
+- **A second opinion.** Another agent reviews what an agent has written before it is committed.
+- **Isolation.** Tests can run in a container without internet access or your files. The agent itself can work in a separate sandbox.
+- **A record.** A local dashboard shows every run, failure and decision.
+
+## Who it is for
+
+Developers and teams who let agents write production code and want to control what gets in.
+
+You should be comfortable with git, branches, pull requests and the terminal, and know how your project is built and tested. NoSlop-setup explains its recommendations, but it does not teach these basics. The sandboxes also require some knowledge of Docker.
+
+It is probably not for you if you are new to programming, or want a tool that builds the app for you.
+
+## Support
+
+| Area                              | Support                                                                             |
+| --------------------------------- | ----------------------------------------------------------------------------------- |
+| Agents                            | Claude Code and Codex                                                               |
+| Systems                           | Windows and Linux. macOS is not supported yet.                                      |
+| Languages                         | JavaScript, TypeScript, CSS and Python. Other tools can be added as a command.      |
+| Sandbox for the agent, gatekeeper | Experimental, above all with Codex. Read the result yourself before you rely on it. |
+
+## Installation
+
+### Requirements
+
+- [Git](https://git-scm.com)
+- [Node.js](https://nodejs.org) 22 or newer
+- Claude Code or Codex
+- Optional: Docker or Podman to run the tests in a container
+- Optional: [Docker Sandboxes](https://docs.docker.com/ai/sandboxes/) for the agent sandbox and the gatekeeper. It needs a free Docker account.
+
+### 1. Add the skill
+
+Run the command for your agent in the top folder of your project.
+
+Claude Code:
+
+```bash
+npx github:alfredobx7/NoSlop-setup --agents claude
+```
+
+Codex:
+
+```bash
+npx github:alfredobx7/NoSlop-setup --agents codex
+```
+
+This only adds the skill, in `.claude/skills/noslop-setup` or `.agents/skills/noslop-setup`. No hooks, tools or settings are changed. Add `--list` to see the files first without writing anything.
+
+### 2. Start the setup
+
+Open your agent in the same folder and write:
+
+| Agent       | Command         |
+| ----------- | --------------- |
+| Claude Code | `/noslop-setup` |
+| Codex       | `$noslop-setup` |
+
+### 3. Choose what you want
+
+The agent looks at your project and shows one list of recommended tools and hooks, with the reason for each and the risk of leaving it out. Remove what you do not want. Tools that you already use and that work are kept. Nothing is installed before you approve the list.
+
+### 4. See that it works
+
+The setup makes deliberate mistakes in a temporary copy of your project and confirms that each tool you chose stops them. It is not finished until they do.
+
+**Codex:** run `/hooks`, read and trust the hooks of the project, and start a new session. The agent hooks do not run before that.
+
+## How it works
 
 ![The agent writes a failing test, implements the change and requests a review. Local checks run before commit and push. GitHub checks the pull request before you merge. Failed checks send the change back for a fix.](assets/workflow.png)
 
-**Before a commit**, the agent runs the relevant tests. With review enabled, a second agent reviews the staged files. Git runs fast checks for lint errors, formatting problems and exposed secrets. Changing the staged files requires another review.
+This is the recommended workflow. Each step only applies if you turned it on.
 
-**Before a push**, NoSlop runs the full suite on a clean, temporary copy of the commit on your computer. For behavior changes, it also runs the changed test files against the old code to check that they catch the difference.
+| When            | What happens                                                                                                                                                                |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Before a commit | Fast checks for lint, formatting, types and secrets. A commit from an agent also needs a review of exactly that change by another agent.                                    |
+| Before a push   | The full checks run on a clean copy of the commit. Without a green result, the push is stopped.                                                                             |
+| On GitHub       | Lint, types, secrets, build and tests run again. Very large pull requests are stopped. Make the checks required in your branch rules, or a red check will not stop a merge. |
+| Merge           | You decide.                                                                                                                                                                 |
 
-A successful run saves a **green receipt** for the exact file contents. The push hook verifies that receipt and scans the commit history for secrets. Change the code and you need a new green check.
+### Gatekeeper
 
-**On GitHub**, Actions can run the checks again on the pull request. Make those checks required in your branch rules to block merges when they fail. You decide when to merge.
+Optional, for longer tasks without supervision. One agent writes the tests and they are locked. Another agent writes the code in a sandbox. The gatekeeper runs on your computer, outside the agent's reach:
 
-## Get started
+1. It fetches the commit and stops it if the tests, the checks or the settings were changed.
+2. It runs the checks, with the tests in a container.
+3. It asks a reviewer agent in a separate sandbox.
+4. If everything is approved, it pushes the commit and opens the pull request. Without the GitHub CLI, `gh`, you get a link to open it yourself.
 
-1. Install [Git](https://git-scm.com) and [Node.js](https://nodejs.org) 22 or newer.
-2. Open a terminal in the top folder of your project and run the command for your agent:
+It needs a project on GitHub, Docker or Podman for the tests, and Docker Sandboxes for the agents. A task has three attempts by default. The gatekeeper never merges. Read the [guide](skills/noslop-setup/references/gatekeeper.md).
 
-   Claude Code:
+## Limits
 
-   ```bash
-   npx github:alfredobx7/NoSlop-setup --agents claude
-   ```
+- Local git hooks can be bypassed by anyone with access to the computer. Protect your main branch on GitHub as well.
+- A reviewer agent can miss mistakes. Read the change before you merge it.
+- Green checks show that the tests pass, not that the tests cover everything.
+- Reviews and extra agents use your Claude or Codex plan.
+- The full checks take time, and more in a large project.
 
-   Codex:
-
-   ```bash
-   npx github:alfredobx7/NoSlop-setup --agents codex
-   ```
-
-3. Open your agent in the same folder and write its command from the table. To update later, run the same line again.
-   
-The agent asks what you're building, checks what's already installed and recommends tools and hooks. Review the list and leave out anything you don't want. Installation starts after your approval. NoSlop then introduces deliberate errors in a temporary copy to verify that the tools catch them.
-
-**Codex users** should open `/hooks`, review and trust the project hooks, then start a new session.
-
-## Update
-
-Run the same command again. It shows what is new, and overwrites or removes nothing before you have chosen:
-
-| Your choice                              | What happens                                                                                                                          |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Keep my files and update everything else | The files that you changed stay as they are. When our version has something new, it is saved in `.checks/updates` so you can compare. |
-| Replace my files too                     | You get our version of every file. A copy of yours is saved in `.checks/updates`.                                                     |
-| Stop                                     | Nothing changes.                                                                                                                      |
-
-NoSlop saves a fingerprint of every file that it installs in `noslop-files.txt`. That is how it knows which files you have changed. Files that you added yourself are never touched.
-
-The command updates the skill. The checks in your project's `checks/` folder are updated by your agent, with the same list and the same choices. Write `/noslop-setup` in Claude Code or `$noslop-setup` in Codex, and ask it to update the checks.
-
-Without a terminal that can ask, add `--agents claude`, `--keep` or `--replace`. `--list` only shows the list, and `--help` shows every option.
-
-## Choose your hooks
-
-Hooks run automatically when Git or your agent performs an action.
-
-| Git hook       | What it does                                                             |
-| -------------- | ------------------------------------------------------------------------ |
-| `protect-main` | Blocks direct commits and pushes to the main branch.                     |
-| `check-commit` | Runs fast checks before each commit.                                     |
-| `check-push`   | Blocks new code without a green receipt.                                 |
-| `review`       | Requires a review record for the staged changes before an agent commits. |
-| `ai-names`     | Checks branch names, commit messages and authors for AI attribution.     |
-
-| Agent hook      | What it does                                                                                           |
-| --------------- | ------------------------------------------------------------------------------------------------------ |
-| `dashboard`     | Starts the local dashboard when a session begins.                                                      |
-| `tests-first`   | Requires a test change before implementation unless behavior stays the same and the agent records why. |
-| `no-bypass`     | Blocks commands that try to skip Git hooks.                                                            |
-| `finish-green`  | Checks for unverified new commits when the agent finishes.                                             |
-| `pull-requests` | Requires the project's pull request command and blocks agent merges.                                   |
-| `pstack`        | Requires the agent to read the poteto-mode workflow when installed.                                    |
-
-## Explore the dashboard
-
-Use the check history to follow a run, inspect a failure or compare branches. Each run shows the files, tests and decisions behind the result.
-
-Open **Environment** to see how your project is configured. For example, if a check runs for one developer but not another, compare the active hooks and installed versions.
-
-| Section                     | What you can inspect                                                                                                                                                                                                                                  |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Hooks                       | The hooks Git actually runs, including Husky, and whether each of the 11 NoSlop hooks is on, off or broken. Inspect agent hooks for Claude Code, Codex, Cursor and Gemini CLI, including the event, command, timeout and source file where available. |
-| Code checks                 | Linters, formatters, type checkers, test runners, custom rules and their configuration files, including `checks/settings.json`.                                                                                                                       |
-| Dependencies                | Requested and installed versions across tracked `package.json` files, Python requirements and virtual environments, the lockfile and package manager.                                                                                                 |
-| Programs and versions       | Git, Node.js, the package manager, Gitleaks, GitHub CLI, Claude Code and Codex. Python projects also show Python and uv.                                                                                                                              |
-| Security, agents and GitHub | Secret scanners, Dependabot, Renovate, GitHub Actions and other CI workflows, agent instructions and skills. For `.env` files, the dashboard shows only filenames and whether Git ignores them.                                                       |
+## Hooks
 
 <details>
-<summary>Which tools and files does Environment check?</summary>
+<summary>All 11 hooks</summary>
 
-- **Agent hooks** include project and user settings for Claude Code and Codex, Claude Code's local settings and enabled plugins, `.cursor/hooks.json` and `.gemini/settings.json`.
-- **Linting** covers Biome, ESLint, Oxlint, Stylelint, HTMLHint, Ruff, Flake8 and Pylint. Custom rules can flag comments or timers.
-- **Formatting** covers Biome, Prettier, dprint, Black and Ruff.
-- **Type checking** covers TypeScript, Pyright and mypy.
-- **Tests** include Vitest, Jest, Playwright, Cypress, Mocha, Node's test runner, pytest and unittest.
-- **Python dependencies** come from `pyproject.toml`, `requirements*.txt` and the virtual environment.
-- **Secret scanners** include Gitleaks, detect-secrets and TruffleHog.
-- **Agent instructions** include `AGENTS.md`, `CLAUDE.md` and `GEMINI.md`.
+| Git hook       | What it does                                                      |
+| -------------- | ----------------------------------------------------------------- |
+| `protect-main` | Stops commits and pushes straight to the main branch.             |
+| `check-commit` | Runs the fast checks before each commit.                          |
+| `check-push`   | Stops a push without a green check for that exact commit.         |
+| `review`       | Stops a commit from an agent until another agent has reviewed it. |
+| `ai-names`     | Stops commits, branches and pull requests that name an AI tool.   |
+
+| Agent hook      | What it does                                                                      |
+| --------------- | --------------------------------------------------------------------------------- |
+| `tests-first`   | Stops code edits on a branch until a test has been added or changed.              |
+| `no-bypass`     | Stops commands that skip the git hooks.                                           |
+| `finish-green`  | Stops the agent from finishing while new commits have no green check.             |
+| `pull-requests` | Makes the agent use the project's pull request command, and stops it from merging. |
+| `dashboard`     | Starts the dashboard with each session.                                           |
+| `pstack`        | Makes the agent read the poteto-mode workflow, if pstack is installed.            |
 
 </details>
 
-## Useful commands
+To change a hook later, ask your agent, for example: "Turn off the dashboard at startup."
 
-Run these from the project folder after setup.
+## Commands
 
-| Command                               | Purpose                                              |
-| ------------------------------------- | ---------------------------------------------------- |
-| `node checks/dashboard.mjs --address` | Find the running dashboard.                          |
-| `node checks/dashboard.mjs`           | Start the dashboard manually.                        |
-| `node checks/check.mjs --fast`        | Check your working files before committing.          |
-| `node checks/format.mjs`              | Format the code.                                     |
-| `node checks/review.mjs`              | Check review status for the staged files.            |
-| `node checks/check.mjs`               | Run the full checks on the latest commit.            |
-| `node checks/pr.mjs`                  | Push the branch and open or update its pull request. |
+Run these in your project after the setup.
 
-## Tips
+| Command                               | What it does                                             |
+| ------------------------------------- | -------------------------------------------------------- |
+| `node checks/check.mjs --fast`        | Runs the fast checks on your working files.              |
+| `node checks/check.mjs`               | Runs the full checks on the latest commit.               |
+| `node checks/format.mjs`              | Formats the code.                                        |
+| `node checks/review.mjs`              | Shows if the staged change has been reviewed.            |
+| `node checks/pr.mjs`                  | Pushes the branch and opens or updates its pull request. |
+| `node checks/dashboard.mjs --address` | Shows the address of the dashboard.                      |
+| `node checks/hooks/turn-on.mjs`       | Turns on the git hooks. Run it once in each new clone.   |
 
-- Keep changes small so reviewers can follow them and failures are easier to trace.
-- After cloning a project, install its dependencies and run `node checks/hooks/turn-on.mjs` to activate Git hooks on that computer.
-- Ask your agent to change a hook in plain language. For example, “Turn off automatic dashboard startup.”
-- If several people can push to the repository, protect the main branch on GitHub as well.
+## Update
+
+1. Run the installation command again. It lists what is new, and asks before it overwrites or removes anything.
+2. Start the skill and ask it to update the checks. The files in `checks/` are copies, so they are updated separately.
+
+If you changed our files, you can keep your versions or replace them. A replaced file is saved in `.checks/updates`.
+
+## Remove
+
+Start the skill and ask it to remove the checks. It shows the list of files first.
 
 ## Contributing
 
-Want to report a bug, improve the docs or send a fix? Read the [contribution guide](CONTRIBUTING.md) to set up a fork, run the checks and open a pull request.
-
-## Work on this repository
-
-```bash
-pnpm install
-node checks/hooks/turn-on.mjs
-node checks/check.mjs
-```
-
-The first command installs the tools. The second is your choice. It turns on the git hooks, which stop commits and pushes to `main` and pushes without a green check. The third runs lint, formatting, the search for secrets and the tests on the last commit.
-
-Install `gitleaks` first. `node skills/noslop-setup/scripts/check-computer.mjs` shows the command for your computer.
-
-`checks/` is a copy of `skills/noslop-setup/templates/shared/checks`. Change the template, and then run `pnpm copy-checks`. GitHub runs these checks on every pull request.
+Read the [contribution guide](CONTRIBUTING.md). Report security problems as described in [SECURITY.md](SECURITY.md).
 
 ## License
 
