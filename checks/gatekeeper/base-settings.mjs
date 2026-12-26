@@ -1,4 +1,5 @@
 import { readSettings, SETTINGS_FILE } from '../settings.mjs';
+import { reviewerIn } from './reviewer-settings.mjs';
 import { NotJudged } from './stop.mjs';
 
 const ATTEMPTS = 3;
@@ -24,7 +25,7 @@ function branchIn({ base }) {
 export function readBaseSettings(repository, commit) {
   try {
     const settings = readSettings(repository.read(commit, SETTINGS_FILE));
-    return { settings, baseBranch: branchIn(settings), attempts: attemptsIn(settings) };
+    return { settings, baseBranch: branchIn(settings), attempts: attemptsIn(settings), reviewer: reviewerIn(settings) };
   } catch (error) {
     throw new NotJudged(
       `Nothing was judged: the gatekeeper cannot use ${SETTINGS_FILE} on the main branch of origin (${error.message}). A person corrects it there.`,

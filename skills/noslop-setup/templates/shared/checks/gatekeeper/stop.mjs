@@ -8,6 +8,7 @@ const TERMINAL_CODE = /\p{Cc}\[[\d;?]*[@-~]/gu;
 const UNSAFE_CHARACTERS = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+/gu;
 
 export class Stop extends Error {
+  result = 'stopped';
   exitCode = 1;
 
   constructor(reason, output = '') {
@@ -17,6 +18,7 @@ export class Stop extends Error {
 }
 
 export class NotJudged extends Stop {
+  result = 'not judged';
   exitCode = 2;
 }
 
@@ -28,7 +30,7 @@ export function nameFirst(paths) {
 export const cleanLine = (text) =>
   withoutPasswords(text.replace(TERMINAL_CODE, '').replace(UNSAFE_CHARACTERS, ' ')).slice(0, MOST_CHARACTERS).trimEnd();
 
-const lastLines = (text) => text.split('\n').map(cleanLine).filter(Boolean).slice(-MOST_LINES);
+export const lastLines = (text) => text.split('\n').map(cleanLine).filter(Boolean).slice(-MOST_LINES);
 
 export const asStop = (error) =>
   error instanceof Stop
@@ -37,12 +39,16 @@ export const asStop = (error) =>
         `The gatekeeper could not finish: ${error.message}. Correct that on this computer, and run it again.`,
       );
 
+export const warn = (text) => console.error(cleanLine(text));
+
+const textOf = ({ message, output = '' }) => [cleanLine(message), ...lastLines(output)].join('\n  ');
+
 export async function runCommand(work) {
   try {
-    console.log(cleanLine(await work()));
+    console.log(textOf(await work()));
   } catch (error) {
-    const { message, output, exitCode } = asStop(error);
-    console.error([cleanLine(message), ...lastLines(output)].join('\n  '));
-    process.exitCode = exitCode;
+    const stop = asStop(error);
+    console.error(textOf(stop));
+    process.exitCode = stop.exitCode;
   }
 }

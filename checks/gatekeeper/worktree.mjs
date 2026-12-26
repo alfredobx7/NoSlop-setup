@@ -1,12 +1,14 @@
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { bringAlong, withFolder } from '../code-copy.mjs';
 import { LOCK_FILES } from '../environment/programs/package-managers.mjs';
 import { readGit } from './git-data.mjs';
-import { NotJudged, nameFirst } from './stop.mjs';
+import { NotJudged, nameFirst, warn } from './stop.mjs';
 
-const PACKAGE_FILES = ['package.json', ...Object.keys(LOCK_FILES)].map((name) => `:(glob)**/${name}`);
+const PACKAGE_FILES = ['package.json', 'pyproject.toml', 'requirements*.txt', ...Object.keys(LOCK_FILES)].map(
+  (name) => `:(glob)**/${name}`,
+);
 
 function differentPackageFiles({ repository, mainCommit }) {
   const args = ['diff', '--name-only', '-z', mainCommit, '--', ...PACKAGE_FILES];
@@ -27,6 +29,18 @@ function bringWhatIsNeeded(facts, place) {
   }
 }
 
+async function removeWorktree(repository, folder, place, linkToGit) {
+  try {
+    await rm(folder, { recursive: true, force: true, maxRetries: 5 });
+  } catch {
+    if (existsSync(place)) {
+      writeFileSync(join(place, '.git'), linkToGit);
+    }
+  }
+  const problem = `Git could not remove the worktree ${place}. Run git worktree remove --force on it.`;
+  readGit(repository, ['worktree', 'remove', '--force', place], problem);
+}
+
 export const withWorktree = (facts, work) =>
   withFolder(async (folder) => {
     const place = join(folder, 'project');
@@ -34,12 +48,11 @@ export const withWorktree = (facts, work) =>
     mkdirSync(temporary);
     const failed = 'Git could not make a worktree for the checks. Look at the output.';
     readGit(facts.repository, ['worktree', 'add', '--quiet', '--detach', place, facts.commit], failed);
+    const linkToGit = readFileSync(join(place, '.git'));
     try {
       bringWhatIsNeeded(facts, place);
       return await work({ folder: place, variables: { TMPDIR: temporary, TEMP: temporary, TMP: temporary } });
     } finally {
-      await rm(folder, { recursive: true, force: true, maxRetries: 5 });
-      const problem = `Git could not remove the worktree ${place}. Look at the output, and run git worktree remove --force on it.`;
-      readGit(facts.repository, ['worktree', 'remove', '--force', place], problem);
+      await removeWorktree(facts.repository, folder, place, linkToGit).catch(({ message }) => warn(message));
     }
   });

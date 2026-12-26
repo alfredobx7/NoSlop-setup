@@ -6,8 +6,11 @@ const SANDBOX_NAME = /^[A-Za-z0-9][A-Za-z0-9.-]*$/;
 const MODEL_NAME = /^[A-Za-z0-9][\w.:/@[\]-]*$/;
 const NUMBER = /^\d+(\.\d+)?$/;
 const WHOLE_NUMBER = /^\d+$/;
-const HIGHEST_LIMIT = 10;
+export const HIGHEST_LIMIT = 10;
 const MOST_MINUTES = 240;
+
+export const isSandboxName = (name) => typeof name === 'string' && SANDBOX_NAME.test(name);
+export const isModelName = (name) => typeof name === 'string' && MODEL_NAME.test(name);
 
 function parse(args) {
   try {
