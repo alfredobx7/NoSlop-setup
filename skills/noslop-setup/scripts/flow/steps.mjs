@@ -46,6 +46,8 @@ const STEPS = {
     asks: PROOF,
     todo: 'This step makes one error for each tool and sees that it is stopped. For a check of the project itself, give the error with --error "<name>|<new file that it reads>|<text with an error>".',
   },
+  reviewer: { asks: 'answer', todo: 'Configure the independent reviewer in the private copy after installing checks.' },
+  placement: { asks: 'answer', todo: 'Ask where to keep this verified setup. Nothing is pushed, published or merged.' },
   report: {
     asks: 'text',
     todo: 'Tell the user in plain words what was set up, what was tested, and what is not done.',
@@ -99,13 +101,19 @@ export function stepsFor(setup) {
         : (name === 'agent-hooks' && protectedMode) ||
           !STEPS[name].needs ||
           hooksIn(hooks, STEPS[name].needs).length > 0;
-  return steps.filter((name) => isNeeded(name) && !(keepsItsOwnTools(setup) && INSTALL.includes(name)));
+  const order = steps.filter((name) => isNeeded(name) && !(keepsItsOwnTools(setup) && INSTALL.includes(name)));
+  if (!setup.draft || !order.includes('checks')) return order;
+  const phased = order.filter((name) => name !== 'agent-sandbox');
+  if (setup.records.consent?.agentMode === 'gatekeeper') phased.splice(phased.indexOf('checks') + 1, 0, 'reviewer');
+  if (protectedMode) phased.splice(phased.indexOf('trial'), 0, 'agent-sandbox');
+  phased.splice(phased.indexOf('report'), 0, 'placement');
+  return phased;
 }
 
 export const nextStep = (setup) => stepsFor(setup).find((name) => !setup.records[name]) ?? null;
 
 export function reopen(setup, name) {
-  const { steps } = PATHS[setup.path];
+  const steps = setup.draft ? stepsFor(setup) : PATHS[setup.path].steps;
   const kept = Object.entries(setup.records).filter(([step]) => steps.indexOf(step) < steps.indexOf(name));
   return { ...setup, records: Object.fromEntries(kept) };
 }

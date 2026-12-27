@@ -1,3 +1,5 @@
+import { activate, place } from './placement.mjs';
+import { configureReviewer, verifyDraft } from './draft.mjs';
 import { proveAgentMode } from './protected.mjs';
 import { agentModeChoice } from './agent-mode.mjs';
 import { findPath } from './find-path.mjs';
@@ -30,6 +32,7 @@ function readOrForget(repository) {
 
 export function start(repository, { again, main }) {
   const old = again ? readOrForget(repository) : readSetup(repository);
+  if (old?.draft) stop('Start a fresh private setup with draft in the original project.');
   const isUnfinished = old !== null && !isFromOlderVersion(old) && nextStep(old) !== null;
   if (isUnfinished && !again) {
     return main
@@ -98,6 +101,12 @@ function finish(repository, setup, name, values) {
   if (asks === 'command') {
     checkCommand(repository, setup, name, words);
   }
+  if (name === 'reviewer')
+    return { state: 'done', words, sandbox: configureReviewer(repository, setup, values.reviewer) };
+  if (name === 'placement') {
+    checkThatAllHolds(repository, setup);
+    return { state: 'done', words, ...place(repository, setup, values.keep) };
+  }
   if (name === 'report') {
     checkThatAllHolds(repository, setup);
   }
@@ -123,9 +132,11 @@ function decline(setup, name, { answer }) {
 
 export async function record(repository, command, name, values) {
   const setup = readStarted(repository);
+  if (setup.draft) verifyDraft(repository, setup);
   checkOrder(setup, name);
   const result = command === 'done' ? await finish(repository, setup, name, values) : decline(setup, name, values);
   const changed = { ...setup, records: { ...setup.records, [name]: result } };
+  if (name === 'report' && setup.draft && changed.records.placement) activate(repository, changed);
   saveSetup(repository, changed);
   return changed;
 }

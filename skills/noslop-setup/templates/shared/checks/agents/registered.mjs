@@ -3,6 +3,7 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { Repository } from '../git.mjs';
+import { activeBase } from './activation.mjs';
 import { Stop } from './stop.mjs';
 
 export function protectedRecords(repository) {
@@ -30,6 +31,7 @@ export function requireLauncher(folder) {
 }
 
 export async function verifyRegistered(repository, name) {
+  const local = activeBase(repository, true);
   const records = protectedRecords(repository);
   if (records?.consent.agentMode !== 'gatekeeper') return false;
   const root = join(homedir(), '.noslop', 'private-tasks');
@@ -41,6 +43,7 @@ export async function verifyRegistered(repository, name) {
     agents,
     sandbox,
     agentTrial: 2,
+    ...(local ? { commit: local } : {}),
   };
   if (proof?.state !== 'done' || !/^[0-9a-f-]{36}$/.test(proof.id) || process.env.NOSLOP_SBX || process.env.NOSLOP_GH)
     throw new Stop('Missing protected setup.');
@@ -54,7 +57,10 @@ export async function verifyRegistered(repository, name) {
   const { installedSandbox } = await load('sandbox');
   await proveNetwork(installedSandbox, name);
   const { verifyTask } = await load('task');
-  await verifyTask({ agent: task.agent, project: task.project, base: repository.commitOf('origin/main') }, task);
+  await verifyTask(
+    { agent: task.agent, project: task.project, base: local ?? repository.commitOf('origin/main') },
+    task,
+  );
   for (const repo of [repository, new Repository(task.project)]) {
     if (repo.git('remote', 'get-url', '--all', `sandbox-${name}`) !== `/sandbox/${name}`)
       throw new Stop('Invalid task transport.');

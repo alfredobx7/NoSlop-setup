@@ -10,13 +10,17 @@ Offer it together with the sandbox for agents. We recommend both. Never turn it 
 - **Every agent:** offer and recommend it in the same way for Claude Code and Codex. `--prove` shows on this computer that each sandbox is closed. When the proof fails, say what failed and do not use the gatekeeper.
 - **A no** is written to `docs/project.md`. The user then reviews and pushes the work of the agent without this help.
 
-## What is needed
+## Private installations
+
+For [private setup](private-setup.md) use the printed folder and the [verified launcher](protected-launcher.md). Skip the in-place setup below. The private workflow requires no origin, push or pull request. Use the locking and review steps with `--local` only.
+
+## What is needed for in-place setup
 
 - The [sandbox for the tests](choices.md#sandbox), with Docker or Podman. Without it, nothing is judged.
 - Two [sandboxes for agents](agent-sandbox.md#make-one): `<project>-builder` writes the code, and `<project>-reviewer` reviews it. Nobody reviews their own work.
 - A project on GitHub, as the remote `origin`. With the program `gh`, the pull request is opened for you. Without it, you get a link.
 
-## Set it up after a yes
+## Set it up in place after a yes
 
 1. Make both sandboxes, and prove that each one is closed, as in [agent-sandbox.md](agent-sandbox.md#make-one).
 2. On a new branch, add this to `checks/settings.json`:

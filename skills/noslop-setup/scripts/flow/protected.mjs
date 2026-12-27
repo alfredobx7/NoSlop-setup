@@ -1,3 +1,5 @@
+import { activeBase } from '../../templates/shared/checks/agents/activation.mjs';
+import { approvedCommit } from './placement.mjs';
 import { createInterface } from 'node:readline';
 import { runAgent, whyItFailed } from '../../templates/shared/checks/agents/start.mjs';
 import { findSandbox } from '../../templates/shared/checks/agents/sandbox.mjs';
@@ -15,12 +17,21 @@ export async function runtime() {
 }
 
 export async function trustedBase(repository, consent) {
+  return verifyBase(repository, consent, activeBase(repository));
+}
+
+async function verifyBase(repository, consent, local, selected = undefined) {
   if (consent.agentMode !== 'gatekeeper') return repository.commitOf('HEAD');
-  const main = repository.commitOf('origin/main');
+  const main = local ?? repository.commitOf('origin/main');
   const settings = main && repository.tryGit('show', `${main}:checks/settings.json`);
   const config = settings && JSON.parse(settings);
+  if (local && (config?.base !== 'origin/main' || (selected && config.gatekeeper?.reviewer?.sandbox !== selected))) {
+    throw new Error('The reviewer or base differs from the private setup.');
+  }
   if (!config?.gatekeeper?.reviewer?.sandbox || config.sandbox?.program !== consent.sandbox) {
-    throw new Error('Gatekeeper needs a separate reviewer and matching test isolation on origin/main.');
+    throw new Error(
+      'Gatekeeper needs a separate reviewer and matching test isolation on origin/main. For a new installation, run flow.mjs draft on clean local main.',
+    );
   }
   try {
     if (process.env.NOSLOP_SBX || process.env.NOSLOP_GH) throw new Error('Remove tool overrides.');
@@ -38,7 +49,8 @@ export async function trustedBase(repository, consent) {
 export async function proveAgentMode(repository, setup, live, agentTest, pause = false) {
   if (!live) throw new Error('Agent isolation is not verified. Use done agent-sandbox --live.');
   const { consent } = setup.records;
-  const base = await trustedBase(repository, consent);
+  const local = setup.draft ? approvedCommit(repository, setup) : null;
+  const base = await verifyBase(repository, consent, local, setup.records.reviewer?.sandbox);
   if (!agentTest) throw new Error('Confirm model usage with --live --agent-test before verifying agents.');
   if (consent.agentMode === 'gatekeeper') {
     const config = JSON.parse(repository.git('show', `${base}:checks/settings.json`));
@@ -66,7 +78,7 @@ export async function proveAgentMode(repository, setup, live, agentTest, pause =
     }
   }
   const id = randomUUID();
-  const receipt = JSON.stringify(binding(repository, consent));
+  const receipt = JSON.stringify(binding(repository, consent, local));
   writeFileSync(join(root, `verified-${id}.json`), receipt, { flag: 'wx', mode: 0o600 });
   return { state: 'done', commit: base, id };
 }

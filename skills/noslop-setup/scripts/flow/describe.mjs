@@ -12,6 +12,8 @@ const WORDS = { answer: ' --answer "<the exact answer of the user>"', text: ' --
 
 const usageOf = (name) => {
   if (name === 'agent-sandbox') return 'done agent-sandbox --live --agent-test';
+  if (name === 'reviewer') return 'done reviewer --reviewer <sandbox> --answer "<user choice>"';
+  if (name === 'placement') return 'done placement --keep <private|local-main|share> --answer "<user choice>"';
   const { asks } = stepNamed(name);
   if (name === 'consent') {
     return `${CONSENT}${WORDS.answer}`;
@@ -44,12 +46,24 @@ function signInHelp({ agents, agentMode }) {
   return lines;
 }
 
+function guidance(setup, next) {
+  if (setup.draft && next === 'confirm')
+    return 'Ask whether the project description is correct. If not, run flow.mjs draft in the original project and describe it again.';
+  if (setup.draft && next === 'branch') return 'Use the existing private setup/noslop branch.';
+  return stepNamed(next).todo;
+}
+
 function endingOf(setup, broken) {
   const next = nextStep(setup);
   if (next) {
     return [
       `Next: ${next}`,
-      stepNamed(next).todo,
+      guidance(setup, next),
+      ...(next === 'placement'
+        ? [
+            'private keeps this copy only. local-main waits for your fast-forward. share prepares a local branch for later publication. Review the settings before exporting.',
+          ]
+        : []),
       ...(next === 'consent' ? [hookList(), sandboxList(), SIGN_IN] : []),
       ...(next === 'agent-sandbox' ? signInHelp(setup.records.consent) : []),
       `Then: ${usageOf(next)}`,

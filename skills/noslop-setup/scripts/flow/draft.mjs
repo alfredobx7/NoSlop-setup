@@ -1,0 +1,60 @@
+import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { prepareSource } from '../../templates/shared/checks/agents/host-state.mjs';
+import { reviewerIn } from '../../templates/shared/checks/gatekeeper/reviewer-settings.mjs';
+import { Repository } from '../../templates/shared/checks/git.mjs';
+import { writeWhole } from '../../templates/shared/checks/files.mjs';
+import { hostRoot } from './agent-mode.mjs';
+import { findPath } from './find-path.mjs';
+import { saveSetup } from './record.mjs';
+
+const canonical = realpathSync.native;
+const marker = (folder) => `${folder}.draft.json`;
+
+export function createDraft(source) {
+  const base = source.commitOf('refs/heads/main');
+  if (!base || source.commitOf('HEAD') !== base || !source.isClean()) {
+    throw new Error('Start from a clean checkout of committed local main. Your files were not moved.');
+  }
+  mkdirSync(hostRoot(), { recursive: true, mode: 0o700 });
+  const repository = new Repository(prepareSource(hostRoot(), source.folder, base));
+  repository.git('branch', '-m', 'main');
+  repository.git('switch', '-c', 'setup/noslop');
+  const folder = canonical(repository.folder);
+  const draft = { folder, source: canonical(source.folder), base };
+  writeFileSync(marker(folder), JSON.stringify(draft), { flag: 'wx', mode: 0o600 });
+  const setup = { draft, path: findPath(repository.filesNow()), mainBranch: 'main', records: {} };
+  saveSetup(repository, setup);
+  console.log(`Private setup: ${folder}`);
+  return setup;
+}
+
+export function verifyDraft(repository, setup) {
+  const folder = canonical(repository.folder);
+  const draft = setup.draft;
+  if (
+    !draft ||
+    draft.folder !== folder ||
+    canonical(join(folder, '..')) !== canonical(hostRoot()) ||
+    canonical(repository.commonFolder) !== join(folder, '.git') ||
+    readFileSync(marker(folder), 'utf8') !== JSON.stringify(draft) ||
+    repository.branch !== 'setup/noslop' ||
+    repository.commitOf('refs/heads/main') !== draft.base ||
+    repository.git('remote').split('\n').includes('origin')
+  ) {
+    throw new Error('Invalid private setup. Return to the original private setup folder.');
+  }
+}
+
+export function configureReviewer(repository, setup, sandbox) {
+  verifyDraft(repository, setup);
+  if (!sandbox) throw new Error('Choose a separate reviewer with --reviewer <sandbox>.');
+  const path = join(repository.folder, 'checks', 'settings.json');
+  if (canonical(path) !== join(setup.draft.folder, 'checks', 'settings.json')) throw new Error('Unsafe settings path.');
+  const config = JSON.parse(readFileSync(path, 'utf8'));
+  const gatekeeper = config.gatekeeper ?? {};
+  config.gatekeeper = { ...gatekeeper, reviewer: { ...gatekeeper.reviewer, sandbox } };
+  reviewerIn(config);
+  writeWhole(path, `${JSON.stringify(config, null, 2)}\n`);
+  return sandbox;
+}
