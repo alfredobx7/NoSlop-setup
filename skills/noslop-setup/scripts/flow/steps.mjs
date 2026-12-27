@@ -28,7 +28,7 @@ const STEPS = {
   branch: { asks: PROOF, todo: 'Create a branch for the setup. The first commit is the only one that goes to main.' },
   'agent-sandbox': {
     asks: PROOF,
-    todo: 'Verify a private agent sandbox with a real stop and restart. This starts no coding agent.',
+    todo: 'Verify a private agent sandbox with a real stop and restart. Get permission for a model call per agent and a separate reviewer call for Gatekeeper. Each Claude call has a USD 0.25 limit.',
   },
   checks: { asks: PROOF, todo: 'Install what the user said yes to, and add the checks as in references/checks.md.' },
   sandbox: {
@@ -90,12 +90,15 @@ export const chosenHooks = ({ records }) => records.consent?.hooks ?? HOOK_NAMES
 export function stepsFor(setup) {
   const { steps } = PATHS[setup.path];
   const hooks = chosenHooks(setup);
+  const protectedMode = ['sandbox', 'gatekeeper'].includes(setup.records.consent?.agentMode);
   const isNeeded = (name) =>
     name === 'agent-sandbox'
-      ? ['sandbox', 'gatekeeper'].includes(setup.records.consent?.agentMode)
+      ? protectedMode
       : name === 'sandbox'
         ? chosenSandbox(setup) !== NO_SANDBOX
-        : !STEPS[name].needs || hooksIn(hooks, STEPS[name].needs).length > 0;
+        : (name === 'agent-hooks' && protectedMode) ||
+          !STEPS[name].needs ||
+          hooksIn(hooks, STEPS[name].needs).length > 0;
   return steps.filter((name) => isNeeded(name) && !(keepsItsOwnTools(setup) && INSTALL.includes(name)));
 }
 

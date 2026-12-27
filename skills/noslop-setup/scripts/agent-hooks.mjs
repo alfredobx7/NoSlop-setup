@@ -20,7 +20,8 @@ const DASHBOARD = /(start|run)-dashboard\.mjs/;
 
 export const AGENT_NAMES = Object.keys(AGENTS);
 
-const hasOurHooks = (text) => /checks\W+hooks\W+/.test(text ?? '');
+const hasOurHooks = (text) =>
+  text?.includes('Direct host tools are blocked by NoSlop') || /checks\W+hooks\W+/.test(text ?? '');
 
 const hasOurAttribution = (text, defaults) =>
   Boolean(defaults && text?.includes('"sessionUrl"')) &&
@@ -28,7 +29,33 @@ const hasOurAttribution = (text, defaults) =>
 
 export const agentsWithOurHooks = (read) => AGENT_NAMES.filter((name) => hasOurHooks(read(AGENTS[name].file)));
 
-function onlyChosen(template, chosen) {
+function noSlopHostGuard(fs) {
+  function privateSource(line) {
+    const [, , , root, target, options] = line.split(' ');
+    if (target !== '/run/sandbox/source' || !options.split(',').includes('ro')) return false;
+    const parts = root.split('/');
+    const name = parts.pop();
+    return parts.pop() === 'private-tasks' && parts.pop() === '.noslop' && /^source-[a-zA-Z0-9]{6}$/.test(name);
+  }
+  try {
+    const input = JSON.parse(fs.readFileSync(0, 'utf8'));
+    if (['Read', 'Grep', 'Glob'].includes(input.tool_name)) return;
+    if (fs.readFileSync('/proc/self/mountinfo', 'utf8').split(String.fromCharCode(10)).some(privateSource)) return;
+  } catch {}
+  const hookSpecificOutput = {
+    hookEventName: 'PreToolUse',
+    permissionDecision: 'deny',
+    permissionDecisionReason:
+      'Direct host tools are blocked by NoSlop. Ask the trusted operator to run work.mjs outside the agent.',
+  };
+  console.log(JSON.stringify({ hookSpecificOutput }));
+}
+
+const HOST_GUARD = `(${noSlopHostGuard.toString().replace(/\s+/g, ' ')})(require('node:fs'))`;
+
+const protectedMode = (mode) => ['sandbox', 'gatekeeper'].includes(mode);
+
+function onlyChosen(template, chosen, protect) {
   const wanted = hooksIn(chosen, AGENT);
   const isWanted = ({ command }) =>
     DASHBOARD.test(command)
@@ -38,20 +65,33 @@ function onlyChosen(template, chosen) {
   const kept = Object.entries(hooks)
     .map(([event, entries]) => [event, entries.filter((entry) => entry.hooks.every(isWanted))])
     .filter(([, entries]) => entries.length > 0);
-  return { attribution: chosen.includes('ai-names') ? attribution : undefined, hooks: Object.fromEntries(kept) };
+  const selected = Object.fromEntries(kept);
+  if (protect) {
+    const guard = { hooks: [{ type: 'command', command: `node -e "${HOST_GUARD}"` }] };
+    selected.PreToolUse = [guard, ...(selected.PreToolUse ?? [])];
+  }
+  return { attribution: chosen.includes('ai-names') ? attribution : undefined, hooks: selected };
 }
 
 const isEmpty = ({ attribution, hooks }) => !attribution && Object.keys(hooks).length === 0;
 
-export function hookFiles({ agents, hooks }, readTemplate, read) {
+export function hookFiles({ agents, hooks, agentMode }, readTemplate, read) {
   return AGENT_NAMES.map((name) => {
     const template = readTemplate(...AGENTS[name].template);
+    const text = read(AGENTS[name].file);
+    if (
+      text?.includes('Direct host tools are blocked by NoSlop') &&
+      !protectedMode(agentMode) &&
+      agentMode !== 'local'
+    ) {
+      throw new Error('Cannot verify the agent mode. Run setup again before changing hooks.');
+    }
     return {
       ...AGENTS[name],
-      ours: onlyChosen(template, agents.includes(name) ? hooks : []),
+      ours: onlyChosen(template, agents.includes(name) ? hooks : [], agents.includes(name) && protectedMode(agentMode)),
       isChosen: agents.includes(name),
       defaults: JSON.parse(template).attribution,
-      text: read(AGENTS[name].file),
+      text,
     };
   })
     .filter(
@@ -61,7 +101,11 @@ export function hookFiles({ agents, hooks }, readTemplate, read) {
     .map(({ file, add, ours, defaults }) => ({ file, change: (text) => add(text, ours, defaults) }));
 }
 
-export function dashboardNote({ agents, hooks }) {
+export function dashboardNote({ agents, hooks, agentMode }) {
+  if (protectedMode(agentMode)) {
+    const trust = agents.includes('codex') ? ' Approve the hooks with /hooks in Codex after each change.' : '';
+    return `Direct host coding is blocked for ${agents.join(', ')} when hooks are enabled. The trusted operator runs work.mjs outside the agent. Hooks cannot enforce OS isolation.${trust}`;
+  }
   if (hooksIn(hooks, AGENT).length === 0 || agents.length === 0) {
     return 'No hooks were added for an agent. Start the dashboard with: node checks/dashboard.mjs';
   }

@@ -7,7 +7,7 @@ export async function proveNetwork(execute, name) {
   for (const target of TARGETS) {
     const args = ['policy', 'check', 'network', '--json', '--sandbox', name, target];
     const result = await execute(args, { mostSeconds: 30 });
-    if (result.exitCode !== 0 || result.isTooSlow || result.startError)
+    if (![0, 1].includes(result.exitCode) || result.isTooSlow || result.startError)
       throw new Stop('Cannot read the network policy.');
     const answer = JSON.parse(result.stdout);
     if (

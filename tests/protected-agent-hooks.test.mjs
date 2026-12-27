@@ -1,0 +1,150 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { realpathSync } from 'node:fs';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { stepsFor } from '../skills/noslop-setup/scripts/flow/steps.mjs';
+import { createAgreedProject } from './walk-the-flow.mjs';
+
+const setupFile = '.git/noslop/setup.json';
+const files = ['.claude/settings.json', '.codex/hooks.json'];
+
+function install(t, mode, hooks = 'none') {
+  const project = createAgreedProject(t, {}, { agents: 'all', sandbox: 'docker', hooks });
+  const setup = JSON.parse(project.read(setupFile));
+  const { consent } = setup.records;
+  const id = randomUUID();
+  consent.agentMode = mode;
+  setup.records['agent-sandbox'] = { state: 'done', id };
+  project.write(setupFile, JSON.stringify(setup));
+  const receipt = {
+    project: realpathSync.native(project.folder),
+    agentTrial: 2,
+    mode,
+    agents: consent.agents,
+    sandbox: 'docker',
+  };
+  project.write(`.noslop/private-tasks/verified-${id}.json`, JSON.stringify(receipt));
+  const run = (script, ...args) => {
+    const file = new URL(`../skills/noslop-setup/scripts/${script}.mjs`, import.meta.url);
+    const result = spawnSync(process.execPath, [fileURLToPath(file), ...args], {
+      cwd: project.folder,
+      encoding: 'utf8',
+      env: { ...process.env, HOME: project.folder, USERPROFILE: project.folder },
+    });
+    assert.equal(result.status, 0, result.stderr + result.stdout);
+  };
+  run(
+    'add-checks',
+    '--for',
+    'web',
+    '--tools',
+    'gitleaks',
+    '--tests',
+    'node --test',
+    '--test-file',
+    'node --test',
+    '--base',
+    'main',
+  );
+  return { project, run, setup };
+}
+
+const input = (tool) => ({ hook_event_name: 'PreToolUse', tool_name: tool, tool_input: { command: 'git status' } });
+
+function checkGuard(project) {
+  for (const file of files) {
+    const entries = JSON.parse(project.read(file)).hooks.PreToolUse;
+    const guards = entries.filter(({ matcher }) => !matcher || new RegExp(matcher).test('exec_command'));
+    assert.equal(guards.length, 1);
+    const [{ command }] = guards[0].hooks;
+    const result = spawnSync(command, {
+      cwd: project.folder,
+      input: JSON.stringify(input('exec_command')),
+      shell: true,
+      encoding: 'utf8',
+    });
+    assert.equal(result.status, 0, result.stderr);
+    const answer = JSON.parse(result.stdout).hookSpecificOutput;
+    assert.equal(answer.permissionDecision, 'deny');
+    assert.match(answer.permissionDecisionReason, /work\.mjs/);
+  }
+}
+
+for (const mode of ['sandbox', 'gatekeeper']) {
+  test(`${mode} installs and verifies the host guard even without optional hooks`, (t) => {
+    const { project, setup } = install(t, mode);
+    assert.ok(stepsFor(setup).includes('agent-hooks'));
+    checkGuard(project);
+    project.removeSetup();
+    checkGuard(project);
+  });
+
+  test(`${mode} keeps the host guard when changing optional hooks and updating`, (t) => {
+    const { project, run } = install(t, mode, 'no-bypass');
+    checkGuard(project);
+    run('flow', 'hooks', '--off', 'no-bypass', '--answer', 'Remove only the optional hook');
+    checkGuard(project);
+    run('update-checks', '--keep');
+    checkGuard(project);
+  });
+}
+
+test('direct edit and command hooks stop for protected and damaged setup records', (t) => {
+  const { project } = install(t, 'sandbox', 'no-bypass');
+  for (const tool of ['Bash', 'PowerShell', 'apply_patch', 'Write', 'Edit', 'NotebookEdit']) {
+    assert.match(project.runHook(input(tool)), /"deny"/);
+  }
+  project.write(setupFile, '{');
+  assert.match(project.runHook(input('Bash')), /"deny"/);
+  project.write('.git/config', '[broken');
+  assert.match(project.runHook(input('PowerShell')), /"deny"/);
+});
+
+test('changing optional hooks cannot silently remove protection when the setup record is lost', (t) => {
+  const { project } = install(t, 'sandbox', 'no-bypass');
+  project.removeSetup();
+  const result = project.runScript(
+    'flow.mjs',
+    'hooks',
+    '--off',
+    'no-bypass',
+    '--answer',
+    'Remove only the optional hook',
+  );
+  assert.equal(result.status, 1, result.output);
+  assert.match(result.output, /agent mode/i);
+  checkGuard(project);
+});
+
+test('the installed guard permits a private Windows source mount only when it is read-only', (t) => {
+  const { project } = install(t, 'gatekeeper');
+  const [{ hooks }] = JSON.parse(project.read(files[1])).hooks.PreToolUse;
+  const source = '/c/Users/Operator/.noslop/private-tasks/source-A3a9zy';
+  for (const [root, options, allowed] of [
+    [source, 'ro,nosuid,nodev', true],
+    [source, 'rw,nosuid,nodev', false],
+    [`${source}other`, 'ro', false],
+    ['/c/Users/Operator/project', 'ro', false],
+  ]) {
+    const mount = `80 72 0:32 ${root} /run/sandbox/source ${options} - virtiofs host rw`;
+    const program = hooks[0].command.slice('node -e "'.length, -1);
+    const result = spawnSync(
+      process.execPath,
+      [
+        '-e',
+        `
+      const fs=require('node:fs');
+      const read=fs.readFileSync;
+      fs.readFileSync=(file,...args)=>file==='/proc/self/mountinfo' ? ${JSON.stringify(mount)} : read(file,...args);
+      {${program}}
+    `,
+      ],
+      { encoding: 'utf8', input: JSON.stringify(input('Bash')) },
+    );
+    assert.equal(result.status, 0, result.stderr);
+    if (allowed) assert.equal(result.stdout, '');
+    else assert.match(result.stdout, /"deny"/);
+  }
+});

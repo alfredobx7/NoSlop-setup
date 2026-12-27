@@ -43,14 +43,15 @@ function fetchFromOrigin(facts, source) {
 
 export async function fetchFromSandbox(facts, { sandbox, branch }, name) {
   const remote = `sandbox-${sandbox}`;
+  let verified;
   try {
-    await verifyRegistered(facts.repository, sandbox);
+    verified = await verifyRegistered(facts.repository, sandbox);
   } catch {
     throw new NotJudged(
       'Gatekeeper requires a verified registered private task. Check setup and the sandbox identity.',
     );
   }
-  await wake(sandbox, facts.signal);
+  if (!verified) await wake(sandbox, facts.signal);
   demandRemote(
     facts.repository,
     remote,

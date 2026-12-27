@@ -11,7 +11,7 @@ const CONSENT =
 const WORDS = { answer: ' --answer "<the exact answer of the user>"', text: ' --text "<text>"' };
 
 const usageOf = (name) => {
-  if (name === 'agent-sandbox') return 'done agent-sandbox --live';
+  if (name === 'agent-sandbox') return 'done agent-sandbox --live --agent-test';
   const { asks } = stepNamed(name);
   if (name === 'consent') {
     return `${CONSENT}${WORDS.answer}`;
@@ -24,13 +24,34 @@ function lineOf(name, record) {
   return `  [${mark}] ${name}${record?.words ? `: ${record.words}` : ''}`;
 }
 
+const SIGN_IN =
+  'Sandbox and Gatekeeper need agent sign-in in addition to Docker login. Choose separate sign-in for each new sandbox or shared access. Shared access lets other sandboxes use your account and may incur usage charges.';
+
+function signInHelp({ agents, agentMode }) {
+  const lines = [
+    'For separate sign-in add --wait-for-login to the trial. A new task may need sign-in again. Continue it with --resume and the printed sandbox name.',
+    'For shared access the user runs the optional command on the host. Check the scope first. Never paste passwords, keys or codes into chat.',
+  ];
+  if (agents.includes('codex')) {
+    lines.push('Codex in one sandbox: sbx exec -it <name> codex login --device-auth');
+    lines.push('Codex shared across sandboxes: sbx secret set openai --oauth');
+  }
+  if (agents.includes('claude')) {
+    lines.push('Claude in one sandbox: sbx secret set anthropic --sandbox <name>');
+    lines.push('Claude shared API key: sbx secret set anthropic');
+  }
+  if (agentMode === 'gatekeeper') lines.push('Verify the reviewer separately before starting the trial.');
+  return lines;
+}
+
 function endingOf(setup, broken) {
   const next = nextStep(setup);
   if (next) {
     return [
       `Next: ${next}`,
       stepNamed(next).todo,
-      ...(next === 'consent' ? [hookList(), sandboxList()] : []),
+      ...(next === 'consent' ? [hookList(), sandboxList(), SIGN_IN] : []),
+      ...(next === 'agent-sandbox' ? signInHelp(setup.records.consent) : []),
       `Then: ${usageOf(next)}`,
       '',
       NOT_READY,

@@ -12,13 +12,32 @@ Explain the boundary before asking. Only the trusted operator runs the launcher.
 
 The launcher asks Docker to block direct GitHub connections. It still needs access to the chosen model provider. A network check for GitHub cannot rule out every other destination. Use an administrator-managed network allowlist and remove credential forwarding for unrelated services. Never put secrets in tracked files.
 
+## Sign-in before setup
+
+Explain this to the user before they choose Sandbox or Gatekeeper. Docker sign-in, a desktop agent session and model access inside a private sandbox are separate. A successful setup trial proves access in that instance only. Each new task uses a new private sandbox. A resumed task uses the same one. If you enable shared sign-in after creating a sandbox, an older task may still need separate sign-in. Test a new task before relying on shared sign-in. Keep unfinished tasks until you have recovered their work.
+
+Ask which scope the user wants. Do not set or replace credentials for them. Shared access allows other sandboxes to make requests using the account and can consume quota or incur charges. Use separate sign-in for projects with different trust levels. Never ask for passwords, keys or device codes in chat.
+
+| Agent       | One sandbox                                     | Shared across sandboxes         |
+| ----------- | ----------------------------------------------- | ------------------------------- |
+| Codex       | `sbx exec -it <name> codex login --device-auth` | `sbx secret set openai --oauth` |
+| Claude Code | `sbx secret set anthropic --sandbox <name>`     | `sbx secret set anthropic`      |
+
+The user runs the chosen command in their host terminal. Replace `<name>` with the printed name. The Anthropic commands prompt for an API key. Check `sbx secret set --help` for supported options. If the user already has access, verify it with the live trial. For Gatekeeper verify the reviewer separately, even if it uses the same provider. See [Docker credentials](https://docs.docker.com/sandboxes-cli/configuration/credentials/).
+
 ## Setup
 
 Install Docker Sandboxes with the user's consent. Use a committed base. A Gatekeeper project also needs a reviewer and the selected test sandbox on origin/main. Follow [the Gatekeeper guide](gatekeeper.md). The host trial runs once for each selected agent and uses a fresh source copy. Run from the project root with the installed skill's path.
 
 ```sh
-node <skill>/scripts/flow.mjs done agent-sandbox --live
+node <skill>/scripts/flow.mjs done agent-sandbox --live --agent-test
 ```
+
+Ask before using the model. Each selected agent must write a random one-line module in its private clone after a stop and restart. Setup checks the contents without executing them. Gatekeeper also sends a read-only challenge to the configured reviewer. Each call has a two-minute limit and each Claude call has a USD 0.25 budget. A shell-only trial from an earlier installation no longer counts. Run setup again to replace that proof.
+
+For manual sign-in, add `--wait-for-login`. In another terminal, sign in inside the printed sandbox. For Codex use `sbx exec -it <name> codex login --device-auth`. Return to the trusted terminal and type `ready`. Never paste credentials into a task. Authenticate the separate reviewer before the trial. A later task has its own sandbox and may need a new sign-in. Use `--resume` after signing in there.
+
+Both protected modes install a tool guard even when optional hooks are off. Enable and trust the hooks in every selected client. The guard blocks direct commands and edits in the host project. A client that ignores hooks or an account with independent host access is outside this protection. Use OS permissions and a separate trusted operator to enforce that boundary. Run the launcher from the trusted terminal outside the coding agent.
 
 Record the printed sandbox names and source paths. Stop and remove only disposable trial sandboxes after checking their identity. A failed trial stops setup. Keep the user's existing tools and run the failed step again after correcting the cause. Users who want different agents or isolation must run setup again.
 

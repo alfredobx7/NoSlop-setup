@@ -20,5 +20,5 @@ export function readConsent(project) {
     throw new Error(NO_CONSENT);
   }
   requireVerifiedMode(consent, repository);
-  return { hooks: consent.hooks, agents: consent.agents, sandbox: consent.sandbox };
+  return { hooks: consent.hooks, agents: consent.agents, sandbox: consent.sandbox, agentMode: consent.agentMode };
 }

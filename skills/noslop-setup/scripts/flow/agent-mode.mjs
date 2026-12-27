@@ -22,6 +22,7 @@ export const hostRoot = () => join(homedir(), '.noslop', 'private-tasks');
 export function binding(repository, consent) {
   return {
     project: realpathSync.native(repository.folder),
+    agentTrial: 2,
     mode: consent.agentMode,
     agents: consent.agents,
     sandbox: consent.sandbox,
@@ -31,7 +32,7 @@ export function binding(repository, consent) {
 export function problemWithMode(repository, setup) {
   const consent = setup.records.consent;
   const proof = setup.records['agent-sandbox'];
-  const missing = 'Agent isolation is not verified. Run done agent-sandbox --live from the trusted host.';
+  const missing = 'Agent isolation is not verified. Run done agent-sandbox --live --agent-test from the trusted host.';
   if (proof?.state !== 'done' || !/^[0-9a-f-]{36}$/.test(proof.id)) return missing;
   try {
     const file = join(hostRoot(), `verified-${proof.id}.json`);

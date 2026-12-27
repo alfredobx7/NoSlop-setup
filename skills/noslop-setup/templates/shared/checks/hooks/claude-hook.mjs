@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
+import { protectedRecords } from '../agents/registered.mjs';
 import { Repository } from '../git.mjs';
 import { hasReceipt } from '../receipt.mjs';
 import { filesInPatch, goesAroundHooks, pullRequestAction, readsSkill, savesReview } from './agent-commands.mjs';
@@ -166,11 +167,14 @@ function answerTo(input) {
     if (!project) {
       throw new Error('The project folder is not a git repository.');
     }
+    if (input.hook_event_name === 'PreToolUse' && protectedRecords(project)) {
+      return deny('Direct host tools are blocked. Ask the trusted operator to run work.mjs outside the agent.');
+    }
     return EVENTS[input.hook_event_name]?.({ input, project, session: new Session(project, input.session_id) });
   } catch (error) {
     console.error(error.message);
-    return input.hook_event_name === 'PreToolUse' && !isCommand(input)
-      ? deny(`The pstack check could not run, so the edit is stopped. Tell the user: ${error.message}`)
+    return input.hook_event_name === 'PreToolUse'
+      ? deny(`Cannot verify the project. Ask the operator to check setup before using work.mjs. ${error.message}`)
       : null;
   }
 }
