@@ -11,7 +11,11 @@ async function letSignalsArrive() {
 }
 
 async function runInOrder(steps, facts) {
-  const needed = steps.filter(({ isOnlyToPublish }) => facts.isToBePublished || !isOnlyToPublish);
+  const needed = steps.filter(({ isOnlyToPublish, localOnly, handoffOnly }) => {
+    if (localOnly) return facts.local;
+    if (handoffOnly) return facts.local || facts.isToBePublished;
+    return !isOnlyToPublish || facts.isToBePublished;
+  });
   for (const { name, run } of needed) {
     const start = performance.now();
     facts.step = name;

@@ -65,9 +65,13 @@ function demandNoHookOfTheProject({ repository, tree, settings }) {
   }
 }
 
-export function checkPublishBranch(facts) {
+export function checkLocalBranch(facts) {
   demandBranchOfItsOwn(facts);
   demandNoOtherBranch(facts);
+}
+
+export function checkPublishBranch(facts) {
+  checkLocalBranch(facts);
   demandNoHookOfTheProject(facts);
 }
 
