@@ -27,7 +27,9 @@ export function changeSandbox(repository, { use, answer, image, setup, install }
   }
   const consent = readSetup(repository)?.records.consent;
   agentModeChoice(consent?.agentMode, consent?.agents, sandbox);
-  requireVerifiedMode(consent);
+  requireVerifiedMode(consent, repository);
+  if (consent?.agentMode && consent.agentMode !== 'local' && sandbox !== consent.sandbox)
+    throw new Error('Run setup again to verify different test isolation.');
   const path = join(repository.folder, SETTINGS_FILE);
   if (!existsSync(path)) {
     throw new Error('There are no checks yet. The user chooses the sandbox in the step "consent".');

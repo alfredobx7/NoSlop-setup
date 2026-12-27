@@ -1,3 +1,4 @@
+import { proveAgentMode } from './protected.mjs';
 import { agentModeChoice } from './agent-mode.mjs';
 import { findPath } from './find-path.mjs';
 import { firstBroken, prove } from './proofs.mjs';
@@ -87,6 +88,7 @@ function readChoiceOrExplain(values) {
 }
 
 function finish(repository, setup, name, values) {
+  if (name === 'agent-sandbox') return proveAgentMode(repository, setup, values.live);
   const { asks } = stepNamed(name);
   if (asks === 'proof') {
     return checkProof(repository, setup, name, values);

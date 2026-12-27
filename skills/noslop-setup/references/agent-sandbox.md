@@ -19,6 +19,8 @@ Offer it with the other choices, or when the user wants an agent to work alone. 
 
 The user runs `sbx login`. The agent never types a password.
 
+For a protected setup, follow [the protected launcher](protected-launcher.md) instead of the manual commands below. The launcher creates a fresh private source and checks isolation before each coding task.
+
 ## Make one
 
 1. Run this in the project's main folder, with `codex` instead of `claude` for Codex:

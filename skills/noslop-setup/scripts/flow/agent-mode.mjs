@@ -1,3 +1,8 @@
+import { readFileSync, realpathSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
+import { readSetup } from './record.mjs';
 export function agentModeChoice(mode, agents, sandbox) {
   if (mode === undefined) return {};
   if (!['local', 'sandbox', 'gatekeeper'].includes(mode)) {
@@ -12,10 +17,36 @@ export function agentModeChoice(mode, agents, sandbox) {
   return { agentMode: mode };
 }
 
-export function requireVerifiedMode(consent) {
+export const hostRoot = () => join(homedir(), '.noslop', 'private-tasks');
+
+export function binding(repository, consent) {
+  return {
+    project: realpathSync.native(repository.folder),
+    mode: consent.agentMode,
+    agents: consent.agents,
+    sandbox: consent.sandbox,
+  };
+}
+
+export function problemWithMode(repository, setup) {
+  const consent = setup.records.consent;
+  const proof = setup.records['agent-sandbox'];
+  const missing = 'Agent isolation is not verified. Run done agent-sandbox --live from the trusted host.';
+  if (proof?.state !== 'done' || !/^[0-9a-f-]{36}$/.test(proof.id)) return missing;
+  try {
+    const file = join(hostRoot(), `verified-${proof.id}.json`);
+    const receipt = JSON.parse(readFileSync(file, 'utf8'));
+    if (!isDeepStrictEqual(receipt, binding(repository, consent))) return missing;
+    return null;
+  } catch {
+    return missing;
+  }
+}
+
+export function requireVerifiedMode(consent, repository) {
   if (!consent) return;
   agentModeChoice(consent.agentMode, consent.agents, consent.sandbox);
-  if (consent.agentMode !== undefined && consent.agentMode !== 'local') {
-    throw new Error('Agent isolation is not verified. This version cannot activate protected execution.');
-  }
+  if (consent.agentMode === undefined || consent.agentMode === 'local') return;
+  const problem = problemWithMode(repository, readSetup(repository));
+  if (problem) throw new Error(problem);
 }

@@ -118,6 +118,8 @@ Formatting all the old code at once changes almost every file. Do it in a pull r
 
 ## Sandbox
 
+Choose where the agent writes code separately. Follow [the protected launcher](protected-launcher.md) before choosing the test runner.
+
 This sandbox is where the tests run; the one where the agent writes the code is a separate choice, in [agent-sandbox.md](agent-sandbox.md).
 
 Ask where the tests, the build and the own checks should run. Recommend Docker, and say why in plain words: they run in a closed Linux container that has no files from the computer, no internet and no secrets. Only the packages are installed with the internet, when the image is made, before the code is there. The files in `alsoCopy` go in too. Then take the answer as it is.
