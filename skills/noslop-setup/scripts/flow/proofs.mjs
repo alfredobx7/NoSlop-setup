@@ -1,3 +1,4 @@
+import { problemWithMode } from './agent-mode.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -116,7 +117,7 @@ function proveGreen(repository) {
 
 const PROOFS = {
   branch: proveBranch,
-  'agent-sandbox': () => 'Agent isolation is not verified. This version cannot activate protected execution.',
+  'agent-sandbox': (repository, setup) => problemWithMode(repository, setup),
   checks: proveChecks,
   sandbox: proveSandbox,
   'git-hooks': proveGitHooks,
@@ -124,7 +125,7 @@ const PROOFS = {
   green: proveGreen,
   trial: (repository, _setup, errors) => tryEveryTool(repository, errors),
 };
-const STAYS_TRUE = ['checks', 'git-hooks', 'agent-hooks'];
+const STAYS_TRUE = ['agent-sandbox', 'checks', 'git-hooks', 'agent-hooks'];
 
 export const prove = (repository, setup, name, errors) => PROOFS[name](repository, setup, errors);
 

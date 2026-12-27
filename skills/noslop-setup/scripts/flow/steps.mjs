@@ -23,10 +23,13 @@ const STEPS = {
   },
   consent: {
     asks: 'answer',
-    todo: 'Show one list of everything that will be installed, added and changed, with every recommended hook, what it does and the risk without it, and the sandbox, with Docker as the recommendation. One yes is enough. Ask nothing hook by hook, and leave out what the user says no to. Install nothing before the yes.',
+    todo: 'Show one list of everything that will be installed, added and changed, with every recommended hook, what it does and the risk without it, and the sandbox, with Docker as the recommendation. Choose local, sandbox or gatekeeper for coding separately from test isolation. One yes is enough. Ask nothing hook by hook, and leave out what the user says no to. Install nothing before the yes.',
   },
   branch: { asks: PROOF, todo: 'Create a branch for the setup. The first commit is the only one that goes to main.' },
-  'agent-sandbox': { asks: PROOF, todo: 'Verify the private agent sandbox before installing checks.' },
+  'agent-sandbox': {
+    asks: PROOF,
+    todo: 'Verify a private agent sandbox with a real stop and restart. This starts no coding agent.',
+  },
   checks: { asks: PROOF, todo: 'Install what the user said yes to, and add the checks as in references/checks.md.' },
   sandbox: {
     asks: PROOF,

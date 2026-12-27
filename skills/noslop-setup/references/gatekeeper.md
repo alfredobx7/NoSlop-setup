@@ -32,6 +32,8 @@ Offer it together with the sandbox for agents. We recommend both. Never turn it 
 
 ## How a task goes
 
+In protected mode the trusted operator starts the builder through [the protected launcher](protected-launcher.md). Use its printed sandbox name in the lock command. Choose `--local` for an approved local branch without a push. Never combine it with `--publish`.
+
 1. One agent writes only the tests, on a branch in the builder's sandbox, and commits them.
 2. Lock the tests. After this, nobody can change them for this task:
 

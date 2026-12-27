@@ -14,10 +14,11 @@ export function readConsentOr(whenMissing, project) {
 }
 
 export function readConsent(project) {
-  const consent = readSetup(new Repository(project))?.records.consent;
+  const repository = new Repository(project);
+  const consent = readSetup(repository)?.records.consent;
   if (consent?.state !== 'done' || !consent.hooks || !consent.agents) {
     throw new Error(NO_CONSENT);
   }
-  requireVerifiedMode(consent);
+  requireVerifiedMode(consent, repository);
   return { hooks: consent.hooks, agents: consent.agents, sandbox: consent.sandbox };
 }

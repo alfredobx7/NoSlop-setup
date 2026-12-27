@@ -60,7 +60,9 @@ export function changeHooks(repository, values) {
     : (consent?.agents ?? agentsWithOurHooks(read));
   const choice = readChoice({ hooks: hooks.join(',') || 'none', agents: agents.join(',') || 'none' });
   agentModeChoice(consent?.agentMode, choice.agents, consent?.sandbox);
-  requireVerifiedMode(consent);
+  requireVerifiedMode(consent, repository);
+  if (consent?.agentMode && consent.agentMode !== 'local' && agents.join(',') !== consent.agents.join(','))
+    throw new Error('Run setup again to verify different agents.');
   if (text !== null) {
     writeChoice(repository, read, text, choice);
   }

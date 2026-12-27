@@ -37,6 +37,10 @@ It is probably not for you if you are new to programming, or want a tool that bu
 | Languages                         | JavaScript, TypeScript, CSS and Python. Other tools can be added as a command. |
 | Sandbox for the agent, gatekeeper | Experimental. Read the result yourself before you rely on it.                  |
 
+## Choose where the agent works
+
+The [protected launcher](skills/noslop-setup/references/protected-launcher.md) separates coding in Docker Sandboxes from running tests in containers. A trusted operator launches each task. Existing desktop sessions keep their own operating system permissions.
+
 ## Installation
 
 ### Requirements
