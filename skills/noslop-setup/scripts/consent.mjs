@@ -1,3 +1,4 @@
+import { requireVerifiedMode } from './flow/agent-mode.mjs';
 import { Repository } from '../templates/shared/checks/git.mjs';
 import { readSetup } from './flow/record.mjs';
 
@@ -17,5 +18,6 @@ export function readConsent(project) {
   if (consent?.state !== 'done' || !consent.hooks || !consent.agents) {
     throw new Error(NO_CONSENT);
   }
+  requireVerifiedMode(consent);
   return { hooks: consent.hooks, agents: consent.agents, sandbox: consent.sandbox };
 }

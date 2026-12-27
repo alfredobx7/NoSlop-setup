@@ -1,3 +1,4 @@
+import { agentModeChoice } from './agent-mode.mjs';
 import { findPath } from './find-path.mjs';
 import { firstBroken, prove } from './proofs.mjs';
 import { hookList, readChoice } from './hook-choice.mjs';
@@ -98,7 +99,10 @@ function finish(repository, setup, name, values) {
     checkThatAllHolds(repository, setup);
   }
   if (name === 'consent') {
-    return { state: 'done', words, ...readChoiceOrExplain(values), sandbox: readSandbox(values.sandbox) };
+    const choice = readChoiceOrExplain(values);
+    const sandbox = readSandbox(values.sandbox);
+    const mode = agentModeChoice(values['agent-mode'], choice.agents, sandbox);
+    return { state: 'done', words, ...choice, sandbox, ...mode };
   }
   return { state: 'done', words };
 }

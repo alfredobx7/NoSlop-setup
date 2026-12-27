@@ -116,6 +116,7 @@ function proveGreen(repository) {
 
 const PROOFS = {
   branch: proveBranch,
+  'agent-sandbox': () => 'Agent isolation is not verified. This version cannot activate protected execution.',
   checks: proveChecks,
   sandbox: proveSandbox,
   'git-hooks': proveGitHooks,
