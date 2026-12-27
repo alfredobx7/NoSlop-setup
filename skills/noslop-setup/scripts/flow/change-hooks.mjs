@@ -64,7 +64,7 @@ export function changeHooks(repository, values) {
   if (consent?.agentMode && consent.agentMode !== 'local' && agents.join(',') !== consent.agents.join(','))
     throw new Error('Run setup again to verify different agents.');
   if (text !== null) {
-    writeChoice(repository, read, text, choice);
+    writeChoice(repository, read, text, { ...choice, agentMode: consent?.agentMode });
   }
   if (consent) {
     saveChoice(repository, setup, choice, words);

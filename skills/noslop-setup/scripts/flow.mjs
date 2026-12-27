@@ -86,6 +86,8 @@ async function main() {
       hooks: { type: 'string' },
       agents: { type: 'string' },
       live: { type: 'boolean' },
+      'agent-test': { type: 'boolean' },
+      'wait-for-login': { type: 'boolean' },
       'agent-mode': { type: 'string' },
       sandbox: { type: 'string' },
       use: { type: 'string' },
@@ -98,6 +100,8 @@ async function main() {
     },
   });
   const [command, name] = positionals;
+  if (values['wait-for-login'] && !values['agent-test']) throw new Error('Use --wait-for-login with --agent-test.');
+  if (values['agent-test'] && !values.live) throw new Error('Use --agent-test with --live.');
   if (values.live && (command !== 'done' || name !== 'agent-sandbox'))
     throw new Error('Use --live with done agent-sandbox.');
   if (values['agent-mode'] !== undefined && (command !== 'done' || name !== 'consent')) {

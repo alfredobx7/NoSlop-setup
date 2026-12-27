@@ -31,11 +31,17 @@ export function requireLauncher(folder) {
 
 export async function verifyRegistered(repository, name) {
   const records = protectedRecords(repository);
-  if (records?.consent.agentMode !== 'gatekeeper') return;
+  if (records?.consent.agentMode !== 'gatekeeper') return false;
   const root = join(homedir(), '.noslop', 'private-tasks');
   const proof = records['agent-sandbox'];
   const { agents, sandbox } = records.consent;
-  const expected = { project: realpathSync.native(repository.folder), mode: 'gatekeeper', agents, sandbox };
+  const expected = {
+    project: realpathSync.native(repository.folder),
+    mode: 'gatekeeper',
+    agents,
+    sandbox,
+    agentTrial: 2,
+  };
   if (proof?.state !== 'done' || !/^[0-9a-f-]{36}$/.test(proof.id) || process.env.NOSLOP_SBX || process.env.NOSLOP_GH)
     throw new Stop('Missing protected setup.');
   const receipt = JSON.parse(readFileSync(join(root, `verified-${proof.id}.json`), 'utf8'));
@@ -44,14 +50,18 @@ export async function verifyRegistered(repository, name) {
   const { readTask } = await load('host-state');
   const { task, mode } = readTask(root, repository.folder, name);
   if (mode !== 'gatekeeper' || !agents.includes(task.agent)) throw new Stop('Invalid private task.');
+  const { proveNetwork } = await load('network');
+  const { installedSandbox } = await load('sandbox');
+  await proveNetwork(installedSandbox, name);
+  const { verifyTask } = await load('task');
+  await verifyTask({ agent: task.agent, project: task.project, base: repository.commitOf('origin/main') }, task);
   for (const repo of [repository, new Repository(task.project)]) {
     if (repo.git('remote', 'get-url', '--all', `sandbox-${name}`) !== `/sandbox/${name}`)
       throw new Stop('Invalid task transport.');
   }
   if (repository.tryGit('config', '--get-all', `remote.sandbox-${name}.uploadpack`) !== uploadCommand(name))
     throw new Stop('Invalid task transport.');
-  const { verifyTask } = await load('task');
-  await verifyTask({ agent: task.agent, project: task.project, base: repository.commitOf('origin/main') }, task);
+  return true;
 }
 
 export function uploadCommand(name) {

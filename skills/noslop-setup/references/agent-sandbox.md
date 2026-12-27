@@ -17,7 +17,7 @@ Offer it with the other choices, or when the user wants an agent to work alone. 
 - About 4 GB of memory for each sandbox.
 - On Windows, virtualization turned on.
 
-The user runs `sbx login`. The agent never types a password.
+The user runs `sbx login` for Docker. Before consent, explain [agent sign-in and account scope](protected-launcher.md#sign-in-before-setup). New sandboxes can require a separate login. The agent never handles credentials.
 
 For a protected setup, follow [the protected launcher](protected-launcher.md) instead of the manual commands below. The launcher creates a fresh private source and checks isolation before each coding task.
 

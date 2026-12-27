@@ -88,7 +88,8 @@ function readChoiceOrExplain(values) {
 }
 
 function finish(repository, setup, name, values) {
-  if (name === 'agent-sandbox') return proveAgentMode(repository, setup, values.live);
+  if (name === 'agent-sandbox')
+    return proveAgentMode(repository, setup, values.live, values['agent-test'], values['wait-for-login']);
   const { asks } = stepNamed(name);
   if (asks === 'proof') {
     return checkProof(repository, setup, name, values);

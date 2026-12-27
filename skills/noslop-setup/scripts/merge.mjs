@@ -72,7 +72,8 @@ export function addRules(text, given) {
     : `${text.trimEnd()}${isWindows ? '\r\n\r\n' : '\n\n'}${rules}`;
 }
 
-const OUR_HOOK = /checks\W+hooks\W+(claude-hook|start-dashboard|run-dashboard)\.mjs/;
+const OUR_HOOK =
+  /Direct host tools are blocked by NoSlop|checks\W+hooks\W+(claude-hook|start-dashboard|run-dashboard)\.mjs/;
 
 function mergeHooks(old = {}, ours) {
   const events = [...new Set([...Object.keys(old), ...Object.keys(ours)])];
