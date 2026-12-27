@@ -78,3 +78,8 @@ export async function findSandbox(name, signal = null) {
   checkPlace(found);
   return { name, agent: found.agent, folder: found.effective_working_dir };
 }
+
+export function installedSandbox(args, { mostSeconds, input = null, signal = null }) {
+  const program = existsSync(INSTALLED) ? INSTALLED : dockerSandboxes.command;
+  return run(program, args, { folder: homedir(), mostSeconds, input, signal });
+}

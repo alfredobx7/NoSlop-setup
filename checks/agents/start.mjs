@@ -14,7 +14,7 @@ const CAN_ONLY_READ = {
   codex: ['--sandbox', 'read-only', '--ephemeral', '--skip-git-repo-check'],
 };
 
-function agentCommand(agent, { limit, model, canOnlyRead = false }) {
+export function agentCommand(agent, { limit, model, canOnlyRead = false }) {
   const permissions = (canOnlyRead ? CAN_ONLY_READ : CAN_DO_EVERYTHING)[agent];
   const chosenModel = model ? ['--model', model] : [];
   if (agent === 'codex') {
@@ -23,7 +23,7 @@ function agentCommand(agent, { limit, model, canOnlyRead = false }) {
   return ['claude', '-p', ...permissions, '--max-budget-usd', limit, ...chosenModel];
 }
 
-function checkLimit(agent, limit) {
+export function checkLimit(agent, limit) {
   if (agent === 'claude' && limit === undefined) {
     throw new Stop('Say the most that the agent may use: --limit <number>, such as --limit 2.');
   }
