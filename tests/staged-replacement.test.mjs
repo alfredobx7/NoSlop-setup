@@ -26,9 +26,13 @@ for (const [from, to] of [
     p.git('add', '--', to);
     const result = p.runCheck('hooks/git-hook.mjs', {}, 'pre-commit');
     assert.equal(result.status, 0, result.output);
+    p.write(to, 'STAGED_TEST_MARKER\n');
+    const unstaged = p.runCheck('hooks/git-hook.mjs', {}, 'pre-commit');
+    assert.equal(unstaged.status, 0, unstaged.output);
+    p.git('add', '--', to);
     p.write(to, 'corrected after staging\n');
     const stale = p.runCheck('hooks/git-hook.mjs', {}, 'pre-commit');
     assert.equal(stale.status, 1, stale.output);
-    assert.match(stale.output, /git add/);
+    assert.match(stale.output, /synthetic/);
   });
 }

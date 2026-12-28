@@ -22,6 +22,7 @@ function describeStart(repository, mode, log) {
     id: `${started.replace(/[:.]/g, '-')}-${process.pid}`,
     title: commit ? repository.git('log', '-1', '--format=%s') : 'First commit',
     mode,
+    isStaged: repository.tree !== null,
     branch,
     commit,
     attempt: log.attemptFor(branch),
@@ -84,7 +85,7 @@ function whyNotNow(repository, mode) {
     : 'Commit or remove your changes first. A push check is for one exact commit.';
 }
 
-async function checkNow(repository, mode, reason, verifyInput) {
+async function checkNow(repository, mode, reason) {
   const problem = whyNotNow(repository, mode);
   if (problem) {
     console.error(problem);
@@ -98,7 +99,6 @@ async function checkNow(repository, mode, reason, verifyInput) {
     const cleaned = await cleanStart(repository, settings, start, reason);
     shown = cleaned.start;
     const { base, run } = await runAll(repository, settings, shown, log, cleaned.noNewTest);
-    if (run.result === 'green') verifyInput?.();
     if (run.result === 'green' && mode === 'full') {
       saveGreen(repository, run);
     }
@@ -121,8 +121,8 @@ async function checkNow(repository, mode, reason, verifyInput) {
   }
 }
 
-export async function checkAndLog(repository, mode, reason, verifyInput = undefined) {
-  const start = () => checkNow(repository, mode, reason, verifyInput);
+export async function checkAndLog(repository, mode, reason) {
+  const start = () => checkNow(repository, mode, reason);
   const mustWait = mode === 'full' && whyNotNow(repository, mode) === null;
   return mustWait ? inTurn(basename(repository.mainFolder), start) : start();
 }

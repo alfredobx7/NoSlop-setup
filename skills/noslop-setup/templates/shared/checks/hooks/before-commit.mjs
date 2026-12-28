@@ -2,27 +2,52 @@ import { readFileSync } from 'node:fs';
 import { checkAndLog } from '../check-and-log.mjs';
 import { hideSecretsInText } from '../hide-in-text.mjs';
 import { SECRETS } from '../secrets.mjs';
+import { SETTINGS_FILE } from '../settings.mjs';
 import { settingsFor } from '../settings-for.mjs';
+import { stagedTree } from '../staged-tree.mjs';
 import { aiMentionsIn } from './ai-mentions.mjs';
 import { isAgentSession } from './agent-session.mjs';
 import { aiLinesIn, isAi } from './ai-names.mjs';
 import { isChosen } from './chosen.mjs';
 import { checkOwnHooks } from './own-hooks.mjs';
 import { isProtected } from './protected-branches.mjs';
-import { isReviewed, stagedTree } from './reviews.mjs';
-import { commitInput } from './commit-input.mjs';
+import { isReviewed } from './reviews.mjs';
 import { Stop } from './stop.mjs';
 
 const SCISSORS = /^.* -{8,} >8 -{8,}$/m;
 const IDENTITY = /^(.*?) ?<([^>]*)> \d+ [+-]\d{4}$/;
 
 function checkReview(repository) {
-  if (isChosen(repository, 'review') && isAgentSession() && !isReviewed(repository, stagedTree(repository))) {
+  if (isChosen(repository, 'review') && isAgentSession() && !isReviewed(repository, repository.tree)) {
     throw new Stop(
       'The commit is stopped, because no other agent has reviewed exactly this change. Run node checks/review.mjs and do what it says.',
     );
   }
 }
+
+async function checkStaged(repository) {
+  if (repository.read(repository.tree, SETTINGS_FILE) === null) {
+    throw new Stop(
+      `The commit is stopped, because ${SETTINGS_FILE} is in the folder but not in the commit. Add it and commit again: git add --force ${SETTINGS_FILE}`,
+    );
+  }
+  if ((await checkAndLog(repository, 'fast')) !== 0) {
+    throw new Stop(
+      'The commit is stopped, because a check failed. Fix what is listed above, add the fix with git add, and commit again. Do not use --no-verify.',
+    );
+  }
+  if (stagedTree(repository) !== repository.tree) {
+    throw new Stop(
+      'The commit is stopped, because the index changed during the check. Look at git diff --cached and commit again.',
+    );
+  }
+}
+
+const stagedFiles = (repository) =>
+  repository
+    .changesSince(repository.commitOf('HEAD'), { includeUncommitted: true })
+    .filter(({ status }) => status !== 'D')
+    .map(({ file }) => file);
 
 export async function beforeCommit(repository, { isMerge = false } = {}) {
   const { branch } = repository;
@@ -31,13 +56,9 @@ export async function beforeCommit(repository, { isMerge = false } = {}) {
       `Commits on ${branch} are blocked, because ${branch} only changes through pull requests. Make a branch and commit there: git switch -c <name>`,
     );
   }
-  const enabled = isChosen(repository, 'check-commit');
-  const input = commitInput(repository, enabled);
-  checkOwnHooks(repository, 'files', input.files);
-  if (enabled && (await checkAndLog(repository, 'fast', undefined, input.verify)) !== 0) {
-    throw new Stop(
-      'The commit is stopped, because a check failed. Fix what is listed above and commit again. Do not use --no-verify.',
-    );
+  checkOwnHooks(repository, 'files', stagedFiles(repository));
+  if (isChosen(repository, 'check-commit')) {
+    await checkStaged(repository);
   }
   if (!isMerge) {
     checkReview(repository);

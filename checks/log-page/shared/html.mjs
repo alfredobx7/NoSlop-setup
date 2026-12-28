@@ -15,3 +15,10 @@ export const html = (parts, ...values) =>
 export const timeOf = (date) => new Date(date).toLocaleString('sv-SE').slice(0, 16);
 export const kindOf = (mode) => (mode === 'full' ? 'Push check' : 'Commit check');
 export const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
+
+export function alsoRead({ mode, isStaged }) {
+  if (mode === 'full') {
+    return '';
+  }
+  return isStaged ? ' and what was staged on top of it' : ' and uncommitted files';
+}

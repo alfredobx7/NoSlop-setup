@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import test from 'node:test';
+import { duringSecretSearch, ONLY_POSIX } from './commit-snapshot-project.mjs';
 import { createProject } from './temporary-project.mjs';
 
 const settings = 'checks/settings.json';
@@ -31,7 +32,7 @@ test('a correction after git add must be staged before the commit can pass', (t)
   p.write(file, fixed);
   const result = p.hook();
   assert.equal(result.status, 1, result.output);
-  assert.match(result.output, /git add/);
+  assert.match(result.output, /staged-marker/);
   assert.match(result.output, /two words\.mjs/);
   assert.equal(p.git('show', `:${file}`), rejected.trim());
   assert.equal(p.read(file), fixed);
@@ -40,18 +41,25 @@ test('a correction after git add must be staged before the commit can pass', (t)
   assert.equal(after.status, 0, after.output);
 });
 
-test('a staged deletion cannot silently use a recreated file', (t) => {
+test('a staged deletion is committed and leaves the recreated file in the folder', (t) => {
   const p = example(t);
   p.git('rm', '--', file);
-  p.write(file, fixed);
-  assert.equal(p.hook().status, 1);
+  p.write(file, rejected);
+  const result = p.hook();
+  assert.equal(result.status, 0, result.output);
+  assert.equal(p.git('ls-files', '--', file), '');
+  assert.equal(p.read(file), rejected);
 });
 
 test('a rename followed by another edit cannot pass on the new disk contents', (t) => {
   const p = example(t);
   p.git('mv', file, 'new.mjs');
+  p.write('new.mjs', rejected);
+  p.git('add', '--', 'new.mjs');
   p.write('new.mjs', fixed);
-  assert.equal(p.hook().status, 1);
+  const result = p.hook();
+  assert.equal(result.status, 1, result.output);
+  assert.match(result.output, /staged-marker/);
 });
 
 test('an unstaged settings edit cannot turn off the commit check', (t) => {
@@ -59,7 +67,9 @@ test('an unstaged settings edit cannot turn off the commit check', (t) => {
   p.write(file, rejected);
   p.git('add', '--', file);
   p.write(settings, choice([]));
-  assert.equal(p.hook().status, 1);
+  const result = p.hook();
+  assert.equal(result.status, 1, result.output);
+  assert.match(result.output, /staged-marker/);
 });
 
 test('the hook compares the alternate index supplied by Git', (t) => {
@@ -90,7 +100,9 @@ test('a file hidden by assume-unchanged cannot conceal a stale staged version', 
   p.git('add', '--', file);
   p.git('update-index', '--assume-unchanged', '--', file);
   p.write(file, fixed);
-  assert.equal(p.hook().status, 1);
+  const result = p.hook();
+  assert.equal(result.status, 1, result.output);
+  assert.match(result.output, /staged-marker/);
 });
 
 test('opting out of commit checks keeps partial commits available', (t) => {
@@ -104,28 +116,27 @@ test('opting out of commit checks keeps partial commits available', (t) => {
   assert.equal(result.status, 0, result.output);
 });
 
-test('the final comparison rejects a different staged blob with the same path and status', async (t) => {
+test('the final comparison rejects a different staged blob with the same path and status', {
+  skip: ONLY_POSIX,
+}, (t) => {
   const p = example(t);
-  const { Repository } = await import('../checks/git.mjs');
-  const { commitInput } = await import('../checks/hooks/commit-input.mjs');
   p.write(file, fixed);
   p.git('add', '--', file);
-  const input = commitInput(new Repository(p.folder));
-  p.write(file, rejected);
-  p.git('add', '--', file);
-  assert.throws(input.verify, /changed during/);
+  p.write('.git/later.mjs', rejected);
+  const result = p.hook(duringSecretSearch(p, `cp .git/later.mjs '${file}' && git add -- '${file}'`));
+  assert.equal(result.status, 1, result.output);
+  assert.match(result.output, /changed/i);
 });
 
-test('changing index visibility during validation cannot hide an edit', async (t) => {
+test('changing index visibility during validation cannot hide an edit', (t) => {
   const p = example(t);
-  const { Repository } = await import('../checks/git.mjs');
-  const { commitInput } = await import('../checks/hooks/commit-input.mjs');
-  p.write(file, fixed);
-  p.git('add', '--', file);
-  const input = commitInput(new Repository(p.folder));
-  p.git('update-index', '--skip-worktree', '--', file);
   p.write(file, rejected);
-  assert.throws(input.verify, /skip-worktree/);
+  p.git('add', '--', file);
+  p.git('update-index', '--skip-worktree', '--', file);
+  p.write(file, fixed);
+  const result = p.hook();
+  assert.equal(result.status, 1, result.output);
+  assert.match(result.output, /staged-marker/);
 });
 
 test('an alternate index still scans new files that the default index ignores', (t) => {
@@ -151,8 +162,11 @@ test('protecting main alone ignores hidden tool configuration but still protects
   p.git('add', '--', file);
   const allowed = p.hook();
   assert.equal(allowed.status, 0, allowed.output);
+  p.git('branch', '--force', 'main', 'topic');
+  p.git('switch', 'main');
   p.git('update-index', '--skip-worktree', settings);
+  p.write(settings, choice([]));
   const blocked = p.hook();
   assert.equal(blocked.status, 1, blocked.output);
-  assert.match(blocked.output, /settings\.json/);
+  assert.match(blocked.output, /blocked/);
 });

@@ -12,7 +12,8 @@ const HELP = `Usage: node checks/check.mjs [options]
 
 Runs every check on the last commit. Saves a receipt when everything is green.
 
-  --fast                  Only lint, types and secrets, also on uncommitted files. No receipt.
+  --fast                  Only lint, types and secrets, on the working files. New files too. No receipt.
+                          The commit hook checks exactly what is staged instead.
   --verify [commit]       Only say if the commit has a green receipt.
   --decision <text>       Save a choice you made and why. The user sees it on the log page.
   --no-new-test <reason>  The change needs no new test. The reason is shown in the log.

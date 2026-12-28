@@ -7,8 +7,13 @@ function settingsInFolder(folder) {
   return existsSync(path) ? readFileSync(path, 'utf8') : null;
 }
 
+function settingsNow(repository) {
+  const staged = repository.tree ? repository.read(repository.tree, SETTINGS_FILE) : null;
+  return staged ?? settingsInFolder(repository.folder);
+}
+
 export const settingsFor = (repository, mode) =>
-  readSettings(mode === 'full' ? repository.read('HEAD', SETTINGS_FILE) : settingsInFolder(repository.folder));
+  readSettings(mode === 'full' ? repository.read('HEAD', SETTINGS_FILE) : settingsNow(repository));
 
 export function settingsAt(repository, revision) {
   const text = repository.read(revision, SETTINGS_FILE);

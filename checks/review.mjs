@@ -1,6 +1,7 @@
 import { parseArgs } from 'node:util';
 import { Repository } from './git.mjs';
-import { isReviewed, saveReview, stagedTree } from './hooks/reviews.mjs';
+import { isReviewed, saveReview } from './hooks/reviews.mjs';
+import { stagedTree } from './staged-tree.mjs';
 
 const HELP = `Usage: node checks/review.mjs [--approve "<what was looked at, and what is left>"]
 
@@ -24,7 +25,7 @@ function main() {
     console.log(HELP);
     return 0;
   }
-  const repository = new Repository(process.cwd());
+  const repository = new Repository(process.cwd(), process.env.GIT_INDEX_FILE);
   const tree = stagedTree(repository);
   if (values.approve === undefined) {
     const isDone = isReviewed(repository, tree);

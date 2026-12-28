@@ -19,6 +19,8 @@ const EVERY_LINE_OF_EVERY_COMMIT = [
 const lines = (text) => text.split('\0').filter(Boolean);
 
 export class Repository {
+  tree = null;
+
   constructor(folder, index = undefined) {
     this.index = index;
     this.folder = folder;
@@ -108,7 +110,9 @@ export class Repository {
   }
 
   filesNow() {
-    return lines(this.git('ls-files', '--cached', '--others', '--exclude-standard', '-z'));
+    return this.tree
+      ? this.filesIn(this.tree)
+      : lines(this.git('ls-files', '--cached', '--others', '--exclude-standard', '-z'));
   }
 
   filesIn(revision) {
@@ -164,8 +168,9 @@ export class Repository {
 
   changesSince(base, { includeUncommitted }) {
     const start = base ?? this.git('hash-object', '-t', 'tree', '--stdin');
+    const readsFolder = includeUncommitted && !this.tree;
     const parts = lines(
-      this.git('diff', '--name-status', '--find-renames', '-z', start, ...(includeUncommitted ? [] : ['HEAD'])),
+      this.git('diff', '--name-status', '--find-renames', '-z', start, ...(readsFolder ? [] : [this.tree ?? 'HEAD'])),
     );
     const changes = [];
     while (parts.length > 0) {
@@ -178,7 +183,7 @@ export class Repository {
         onlyMoved: status === 'R' && similarity.join('') === '100',
       });
     }
-    const untracked = includeUncommitted ? lines(this.git('ls-files', '--others', '--exclude-standard', '-z')) : [];
+    const untracked = readsFolder ? lines(this.git('ls-files', '--others', '--exclude-standard', '-z')) : [];
     return [...changes, ...untracked.map((file) => ({ status: 'A', from: file, file, onlyMoved: false }))];
   }
 }

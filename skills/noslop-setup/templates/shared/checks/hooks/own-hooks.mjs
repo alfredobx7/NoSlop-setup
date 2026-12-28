@@ -25,11 +25,13 @@ function readHook(hook, index) {
 
 export function readOwnHooks(repository) {
   const path = join(repository.folder, FILE);
-  if (!existsSync(path)) {
+  const inFolder = !repository.tree && existsSync(path) ? readFileSync(path, 'utf8') : null;
+  const text = repository.tree ? repository.read(repository.tree, FILE) : inFolder;
+  if (text === null) {
     return [];
   }
   try {
-    return JSON.parse(readFileSync(path, 'utf8')).map(readHook);
+    return JSON.parse(text).map(readHook);
   } catch (error) {
     throw error instanceof Stop ? error : new Stop(`${FILE} could not be read: ${error.message}`);
   }

@@ -54,13 +54,13 @@ export async function checkCode({ repository, settings, folder, base, changes, m
   const codeTools = settings.tools.filter((name) => name !== SECRETS && !waits(name));
   const secretSearch = settings.tools.includes(SECRETS)
     ? isFast
-      ? secretsInFiles(repository, changes)
+      ? secretsInFiles(folder, changes)
       : secretsInHistory(repository, base, 'HEAD')
     : null;
   const found = await runTools(codeTools, folder, (work) => withCopyOf(repository, 'HEAD', settings.alsoCopy, work));
   const results = isFast ? onlyFilesInGit(repository, found) : found;
   const secrets = await secretSearch;
-  const newSecrets = secrets && isFast ? withoutOldSecrets(repository, base, changes, secrets) : secrets;
+  const newSecrets = secrets && isFast ? withoutOldSecrets(repository, folder, base, changes, secrets) : secrets;
   const old = await oldFindings(
     repository,
     folder,
