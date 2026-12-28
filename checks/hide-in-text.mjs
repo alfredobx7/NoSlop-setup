@@ -28,7 +28,10 @@ function differentTexts(value) {
 
 function readSecretSettings(repository) {
   const inFolder = join(repository.folder, SECRET_SETTINGS);
-  return repository.read('HEAD', SECRET_SETTINGS) ?? (existsSync(inFolder) ? readFileSync(inFolder, 'utf8') : null);
+  return (
+    repository.read(repository.tree ?? 'HEAD', SECRET_SETTINGS) ??
+    (existsSync(inFolder) ? readFileSync(inFolder, 'utf8') : null)
+  );
 }
 
 function findSecrets(texts, settings) {

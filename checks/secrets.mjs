@@ -7,6 +7,7 @@ import { runTool } from './tools.mjs';
 export const SECRETS = 'gitleaks';
 export const SECRET_SETTINGS = 'gitleaks.toml';
 const IGNORED = '.gitleaksignore';
+const NO_SETTINGS = `${SECRET_SETTINGS} is not in the commit, so no secrets can be found. Add it again.`;
 export const HIDDEN = '(hidden, this line has a secret)';
 
 const inFolder = (folder, file) => (existsSync(join(folder, file)) ? readFileSync(join(folder, file), 'utf8') : null);
@@ -18,10 +19,7 @@ export function secretsInHistory(repository, base, revision) {
   const hiddenList = !sameText(inFolder(repository.folder, IGNORED), repository.read(revision, IGNORED))
     ? `${IGNORED} in the folder is not the same as in the commit, so it could hide a secret. Commit it or remove it.`
     : null;
-  const problem =
-    settings === null
-      ? `${SECRET_SETTINGS} is not in the commit, so no secrets can be found. Add it again.`
-      : hiddenList;
+  const problem = settings === null ? NO_SETTINGS : hiddenList;
   return withFolder((folder) => {
     writeWhole(join(folder, SECRET_SETTINGS), settings ?? '');
     return runTool(SECRETS, repository.folder, {
@@ -33,17 +31,19 @@ export function secretsInHistory(repository, base, revision) {
   });
 }
 
-export const secretsInFiles = (repository, changes) =>
+export const secretsInFiles = (project, changes) =>
   withFolder((folder) => {
-    copyFiles(repository.folder, folder, [
+    copyFiles(project, folder, [
       SECRET_SETTINGS,
+      IGNORED,
       ...changes.filter(({ status }) => status !== 'D').map(({ file }) => file),
     ]);
-    return runTool(SECRETS, folder, { settings: SECRET_SETTINGS });
+    const problem = existsSync(join(folder, SECRET_SETTINGS)) ? null : NO_SETTINGS;
+    return runTool(SECRETS, folder, { settings: SECRET_SETTINGS, problem });
   });
 
-export function withoutOldSecrets(repository, base, changes, result) {
-  const linesNow = (file) => inFolder(repository.folder, file)?.split(/\r?\n/) ?? [];
+export function withoutOldSecrets(repository, folder, base, changes, result) {
+  const linesNow = (file) => inFolder(folder, file)?.split(/\r?\n/) ?? [];
   const linesBefore = (file) => {
     const { from = file } = changes.find((change) => change.file === file) ?? {};
     return new Set((base ? repository.read(base, from) : null)?.split(/\r?\n/) ?? []);

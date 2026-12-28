@@ -2,7 +2,7 @@
 
 The checks run the tools that the user chose in [choices.md](choices.md), the build and the tests. A push needs a green result for that exact commit.
 
-With `check-commit` enabled, compare `git diff --cached` with `git diff` before committing. A staged file with further edits stops the commit, including after `git add -p`. Stage only the intended correction with `git add -- <path>` or set the remaining edits aside. Never stage everything to clear a warning. A manual `node checks/check.mjs --fast` checks the working files and grants no push receipt. The commit hook checks for differences again before reporting success.
+With `check-commit` enabled, a commit is judged by exactly what is in it. The code, `checks/settings.json`, `checks/own-hooks.json` and the rules of every tool are read from the index, in a temporary copy. The working folder is never changed. A commit is not stopped only because the folder differs from it, so `git add -p` works. When a file with rules in the folder is not used, a note names it and says how to add it. The commit stops when `checks/settings.json` or a chosen `gitleaks.toml` is missing from it, so add the rule files together with the first commit. The copy links to the installed packages. Two things still come from the folder: the programs that git runs, in `checks/` and the folder with your own hooks, and code that an installed package points to, such as a Python editable install. The push check runs the same programs, so review changes to them. A manual `node checks/check.mjs --fast` checks the working files, also new ones, and grants no push receipt.
 
 ## Add them
 
@@ -31,7 +31,7 @@ With `check-commit` enabled, compare `git diff --cached` with `git diff` before 
 5. Adjust what the project needs:
    - `types` in `tsconfig.json`, such as `["node"]`, only when that package is installed.
    - `javascript.globals` in `biome.json` for plain scripts that share functions.
-   - `alsoCopy` in `checks/settings.json` for files outside git that the tests need. Never name a file with real secrets.
+   - `alsoCopy` in `checks/settings.json` for files outside git that the checks or tests need, such as generated code. The commit check and the push check bring them along. Never name a file with real secrets.
    - Import boundaries, when the project has separate processes or layers (rule 6).
 
 ## Pull requests

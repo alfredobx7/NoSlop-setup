@@ -9,6 +9,7 @@ import { outputOf, problemAs, skipped } from './results.mjs';
 import { filesIn, testsIn } from './run-details.mjs';
 import { withCommands } from './sandbox/commands.mjs';
 import { toolTitle } from './tools.mjs';
+import { unusedRules } from './unused-rules.mjs';
 
 const LAST_LINES = 40;
 const MOST_FAILURES = 15;
@@ -62,13 +63,11 @@ const planned = (name, command, state) => ({
   state,
 });
 
-async function runFull(context, changes, noNewTest, onProgress) {
-  const { repository, settings } = context;
+function runFull(context, changes, noNewTest, onProgress) {
+  const { repository, settings, folder } = context;
   const files = repository.filesIn('HEAD');
-  return withCopyOf(repository, 'HEAD', settings.alsoCopy, (folder) =>
-    withCommands(settings, { folder, files, mainFolder: repository.mainFolder }, (commands) =>
-      runInOrder({ ...context, folder, commands }, changes, noNewTest, onProgress),
-    ),
+  return withCommands(settings, { folder, files, mainFolder: repository.mainFolder }, (commands) =>
+    runInOrder({ ...context, commands }, changes, noNewTest, onProgress),
   );
 }
 
@@ -114,12 +113,18 @@ export async function runChecks(repository, settings, { mode, noNewTest, onProgr
   const { base, note } = repository.findBase(settings.base, 'HEAD', { includeUncommitted });
   const changes = repository.changesSince(base, { includeUncommitted });
   const context = { repository, settings, base, mode };
-  const checks = includeUncommitted
-    ? await checkCode({ ...context, folder: repository.folder, changes })
-    : await runFull(context, changes, noNewTest, onProgress);
+  const checkIn = (folder) =>
+    mode === 'full'
+      ? runFull({ ...context, folder }, changes, noNewTest, onProgress)
+      : checkCode({ ...context, folder, changes });
+  const revision = mode === 'full' ? 'HEAD' : repository.tree;
+  const checks = revision
+    ? await withCopyOf(repository, revision, settings.alsoCopy, checkIn)
+    : await checkIn(repository.folder);
   const warning = warningForGitHooks(repository);
   const lookAt = [
     ...(warning ? [warning] : []),
+    ...(repository.tree ? unusedRules(repository, settings) : []),
     ...(includeUncommitted && settings.ownChecks.length > 0
       ? [
           `Not run here, only in the check before a push: ${settings.ownChecks.map(({ name }) => name).join(', ')}${settings.tools.length === 0 ? '. Nothing else is chosen, so this check looked at nothing' : ''}`,
@@ -132,17 +137,14 @@ export async function runChecks(repository, settings, { mode, noNewTest, onProgr
       : []),
     ...(base ? thingsToLookAt(repository, settings, base, changes) : []),
   ];
-  const details = {
-    files: filesIn(settings, changes),
-    tests: includeUncommitted
-      ? null
-      : testsIn(repository, settings, changes, 'HEAD', checks.find(({ proofs }) => proofs)?.proofs),
-  };
   return {
     checks,
     lookAt,
     base,
-    ...details,
+    files: filesIn(settings, changes),
+    tests: includeUncommitted
+      ? null
+      : testsIn(repository, settings, changes, 'HEAD', checks.find(({ proofs }) => proofs)?.proofs),
     comparedWith: base ? `${settings.base} (${base.slice(0, 7)})` : 'nothing, this is the first code',
   };
 }

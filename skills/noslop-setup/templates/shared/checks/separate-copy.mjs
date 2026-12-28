@@ -23,7 +23,8 @@ import {
 const LINKS_TO_FILES_NEED_ADMIN = process.platform === 'win32';
 const CAN_BE_STARTED = 0o111;
 
-const copyFile = (from, to) => copyFileSync(from, to, constants.COPYFILE_FICLONE);
+export const copyFile = (from, to) => copyFileSync(from, to, constants.COPYFILE_FICLONE);
+export const linkToFolder = (folder, to) => symlinkSync(folder, to, 'junction');
 
 export function separateCopy(project, copy, { filesInGit = null, outside = join(copy, '.noslop-outside') } = {}) {
   const projectRoot = realpathSync.native(project);
@@ -82,7 +83,7 @@ export function separateCopy(project, copy, { filesInGit = null, outside = join(
       return;
     }
     if (statSync(target).isDirectory()) {
-      symlinkSync(bringAlong(target), to, 'junction');
+      linkToFolder(bringAlong(target), to);
     } else {
       linkToFile(target, to);
     }

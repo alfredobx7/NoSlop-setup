@@ -43,7 +43,7 @@ export function thingsToLookAt(repository, settings, base, changes) {
   const isPackageWithNewScripts = ({ status, from, file }) =>
     /(^|\/)package\.json$/.test(file) &&
     status === 'M' &&
-    scriptsIn(repository.read(base, from)) !== scriptsIn(repository.read('HEAD', file));
+    scriptsIn(repository.read(base, from)) !== scriptsIn(repository.read(repository.tree ?? 'HEAD', file));
   const localAttributes = repository.hasLocalAttributes()
     ? ['.git/info/attributes: rules outside the commit can change what the checks see']
     : [];

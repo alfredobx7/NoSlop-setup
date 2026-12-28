@@ -31,6 +31,10 @@ export function createProject(test, files = {}) {
   const gitWith = (variables, ...args) =>
     execFileSync('git', args, { cwd: folder, encoding: 'utf8', env: { ...env, ...variables }, stdio: 'pipe' }).trim();
   const git = (...args) => gitWith({}, ...args);
+  const tryGit = (args, input = '') => {
+    const { status, stdout, stderr } = spawnSync('git', args, { cwd: folder, encoding: 'utf8', env, input });
+    return { status, output: `${stdout}${stderr}` };
+  };
   const write = (file, text) => {
     mkdirSync(dirname(join(folder, file)), { recursive: true });
     writeFileSync(join(folder, file), text);
@@ -77,6 +81,7 @@ export function createProject(test, files = {}) {
     folder,
     git,
     gitWith,
+    tryGit,
     read,
     write,
     commit,

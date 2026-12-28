@@ -1,7 +1,7 @@
 import { mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { readJson, writeWhileOthersRead, writeWhole } from './files.mjs';
-import { kindOf } from './log-page/shared/html.mjs';
+import { alsoRead, kindOf } from './log-page/shared/html.mjs';
 import { renderPage } from './log-page/page.mjs';
 import { NOT_WRITABLE, whyNotWritable } from './places.mjs';
 
@@ -32,7 +32,7 @@ export function runText(run) {
   const decisions = run.decisions.length > 0 ? ['', 'Decisions:', ...run.decisions.map((item) => `  - ${item}`)] : [];
   return [
     `${run.result.toUpperCase()}  ${run.title}`,
-    `  commit ${run.commit?.slice(0, 7) ?? 'none'}${run.mode === 'fast' ? ' and uncommitted files' : ''}, branch ${run.branch}, compared with ${run.comparedWith}, ${kindOf(run.mode).toLowerCase()}, attempt ${run.attempt}, ${run.started}, ${Math.round(run.seconds)} s`,
+    `  commit ${run.commit?.slice(0, 7) ?? 'none'}${alsoRead(run)}, branch ${run.branch}, compared with ${run.comparedWith}, ${kindOf(run.mode).toLowerCase()}, attempt ${run.attempt}, ${run.started}, ${Math.round(run.seconds)} s`,
     '',
     ...run.checks.map(checkText),
     ...look,

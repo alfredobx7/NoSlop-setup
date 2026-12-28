@@ -1,7 +1,8 @@
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, sep } from 'node:path';
+import { dirname, join } from 'node:path';
 import { installedPackages } from './installed-packages.mjs';
+import { linkPackages } from './linked-packages.mjs';
 import { separateCopy } from './separate-copy.mjs';
 
 function removeFolder(folder) {
@@ -25,9 +26,13 @@ export function bringAlong(repository, revision, copy, alsoCopy) {
   const packageFiles = repository.filesIn(revision).filter((file) => /(^|\/)package\.json$/.test(file));
   const packages = installedPackages(repository.folder, copy, packageFiles);
   const outside = join(dirname(copy), 'outside');
-  [...alsoCopy.filter((file) => existsSync(join(repository.folder, file))), ...packages].forEach(
-    separateCopy(repository.folder, copy, { filesInGit: repository.filesNow(), outside }),
-  );
+  const bring = separateCopy(repository.folder, copy, { filesInGit: repository.filesNow(), outside });
+  alsoCopy.filter((file) => existsSync(join(repository.folder, file))).forEach(bring);
+  if (repository.tree) {
+    linkPackages(repository, copy, packages);
+  } else {
+    packages.forEach(bring);
+  }
   return packages;
 }
 
@@ -36,8 +41,13 @@ export const withCopyOf = (repository, revision, alsoCopy, work) =>
     const copy = join(folder, 'project');
     mkdirSync(copy);
     const index = { GIT_INDEX_FILE: join(folder, 'index') };
-    repository.gitWith(index, 'read-tree', revision);
-    repository.gitWith(index, 'checkout-index', '--all', `--prefix=${copy.replaceAll(sep, '/')}/`);
+    const inCopy = [`--git-dir=${repository.git('rev-parse', '--absolute-git-dir')}`, `--work-tree=${copy}`];
+    const writeFiles = () => repository.gitWith(index, ...inCopy, 'checkout-index', '--all', '--force', '--index');
+    repository.gitWith(index, 'read-tree', '--no-sparse-checkout', revision);
+    writeFiles();
     bringAlong(repository, revision, copy, alsoCopy);
+    if (repository.tree && alsoCopy.length > 0) {
+      writeFiles();
+    }
     return work(copy);
   });
