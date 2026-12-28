@@ -10,8 +10,10 @@ const PYTHON = 'docker.io/library/python:3.13-slim';
 const OPTIONS = ['image', 'setup', 'install'];
 const COREPACK = '(command -v corepack || npm install --global corepack) && corepack enable';
 
+const PNPM = { image: NODE, setup: COREPACK, install: 'pnpm install --frozen-lockfile' };
+
 const USUAL = [
-  { file: 'pnpm-lock.yaml', image: NODE, setup: COREPACK, install: 'pnpm install --frozen-lockfile' },
+  { file: 'pnpm-lock.yaml', ...PNPM },
   { file: 'yarn.lock', image: NODE, setup: COREPACK, install: 'yarn install --immutable' },
   { file: 'package-lock.json', image: NODE, install: 'npm ci' },
   {
@@ -21,6 +23,9 @@ const USUAL = [
   },
   { file: 'requirements.txt', image: PYTHON, install: 'python -m pip install --user -r requirements.txt' },
   { file: 'pyproject.toml', image: PYTHON },
+  { file: 'bun.lock', image: NODE },
+  { file: 'bun.lockb', image: NODE },
+  { file: 'package.json', ...PNPM },
   { file: '.', image: NODE },
 ];
 
