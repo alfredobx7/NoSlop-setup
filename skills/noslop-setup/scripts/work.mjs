@@ -1,10 +1,10 @@
-import { connectTask } from './flow/task-remote.mjs';
 import { parseArgs } from 'node:util';
 import { readOptions } from '../templates/shared/checks/agents/options.mjs';
 import { withoutControlCharacters } from '../templates/shared/checks/agents/stop.mjs';
 import { Repository } from '../templates/shared/checks/git.mjs';
 import { hostRoot, requireVerifiedMode } from './flow/agent-mode.mjs';
-import { runtime, trustedBase, restrictedHost, launchRegistered } from './flow/protected.mjs';
+import { continueTask, taskToResume } from './flow/continue-task.mjs';
+import { runtime, trustedBase, restrictedHost } from './flow/protected.mjs';
 import { readSetup } from './flow/record.mjs';
 import { nextStep } from './flow/steps.mjs';
 
@@ -46,14 +46,14 @@ async function start() {
   const base = await trustedBase(repository, consent);
   const root = hostRoot();
   const previous = resume ? api.readTask(root, repository.folder, resume) : null;
-  if (previous && previous.mode !== consent.agentMode) throw new Error('Execution mode changed. Start a new task.');
-  const project = previous ? previous.task.project : api.prepareSource(root, repository.folder, base);
-  const host = restrictedHost(api, { project, base, agent });
-  const task = previous ? previous.task : await api.createTask(host);
+  const startTask = () => {
+    const project = api.prepareSource(root, repository.folder, base);
+    return api.createTask(restrictedHost(api, { project, base, agent }));
+  };
+  const task = previous ? taskToResume(previous, { agent, mode: consent.agentMode }) : await startTask();
   if (!previous) api.registerTask(root, repository.folder, task, consent.agentMode);
   console.log(`Private task: ${task.name}. Continue with --resume ${task.name}.`);
-  const output = await launchRegistered(api, repository, host, task, work);
-  connectTask(repository, task);
+  const output = await continueTask(api, repository, { task, work });
   console.log(withoutControlCharacters(output));
 }
 

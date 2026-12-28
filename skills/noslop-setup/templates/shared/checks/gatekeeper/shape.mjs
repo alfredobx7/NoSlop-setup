@@ -10,7 +10,7 @@ function demandOneCommitOnMain({ repository, commit, mainCommit }) {
   const parents = repository.git('rev-list', '--parents', '--max-count=1', commit);
   if (parents !== `${commit} ${mainCommit}`) {
     throw new Stop(
-      `The branch is stopped: it is not exactly one commit on the newest main (${mainCommit}), so something else would be judged than what is merged. Fetch main, rebase, and squash to one commit.`,
+      `The branch is stopped: it is not exactly one commit on the newest main (${mainCommit}), so something else would be judged than what is merged. Fetch main, rebase, and squash to one commit. For a private task, run git fetch origin in the project and resume the task with work.mjs, which brings the newest main into it.`,
     );
   }
 }

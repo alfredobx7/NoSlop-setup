@@ -150,3 +150,20 @@ test('protected lock refuses GitHub access before waking the sandbox', (t) => {
   assertRefused(lock(), /registered private task/, 2);
   assert.equal(scene.sbxCalls(), 'policy\n');
 });
+
+test('a task that started before main moved can still be locked', (t) => {
+  const { scene, lock } = registeredScene(t);
+  scene.commit('origin', { 'other.mjs': 'export const other = 1;\n' });
+  scene.git('project', ['fetch', '--quiet', 'origin']);
+  const { status, output } = lock();
+  assert.equal(status, 0, output);
+});
+
+test('a task whose start is not part of main is refused before its sandbox wakes', (t) => {
+  const { scene, lock } = registeredScene(t);
+  const tree = scene.git('project', ['rev-parse', 'origin/main^{tree}']);
+  const other = scene.git('project', ['commit-tree', tree, '-m', 'Another history']);
+  scene.git('project', ['update-ref', 'refs/remotes/origin/main', other]);
+  assertRefused(lock(), /registered private task/, 2);
+  assert.doesNotMatch(scene.sbxCalls(), /exec/);
+});

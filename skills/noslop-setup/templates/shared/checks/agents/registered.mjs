@@ -57,10 +57,9 @@ export async function verifyRegistered(repository, name) {
   const { installedSandbox } = await load('sandbox');
   await proveNetwork(installedSandbox, name);
   const { verifyTask } = await load('task');
-  await verifyTask(
-    { agent: task.agent, project: task.project, base: local ?? repository.commitOf('origin/main') },
-    task,
-  );
+  if (repository.tryGit('merge-base', '--is-ancestor', task.base, local ?? 'origin/main') === null)
+    throw new Stop('The task started from a commit that is not part of the main branch.');
+  await verifyTask({ agent: task.agent, project: task.project, base: task.base }, task);
   for (const repo of [repository, new Repository(task.project)]) {
     if (repo.git('remote', 'get-url', '--all', `sandbox-${name}`) !== `/sandbox/${name}`)
       throw new Stop('Invalid task transport.');
