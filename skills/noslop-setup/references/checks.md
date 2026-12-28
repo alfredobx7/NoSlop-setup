@@ -29,7 +29,7 @@ With `check-commit` enabled, a commit is judged by exactly what is in it. The co
 3. If the user wants screenshots, the screenshot works and the project has pages, set `"screenshots": true` in `checks/settings.json`. If it fails, leave it off and tell the user the reason.
 4. [Keep our folders out of the user's tools](choices.md#keep-our-folders-out-of-the-users-tools): the test runner, and every lint tool or formatter that is not ours.
 5. Adjust what the project needs:
-   - `types` in `tsconfig.json`, such as `["node"]`, only when that package is installed.
+   - `types` in `tsconfig.json`, such as `["node"]`, only when that package is installed. When Node.js runs the TypeScript files itself, imports end in `.ts`, and `allowImportingTsExtensions` with `noEmit` is needed too.
    - `javascript.globals` in `biome.json` for plain scripts that share functions.
    - `alsoCopy` in `checks/settings.json` for files outside git that the checks or tests need, such as generated code. The commit check and the push check bring them along. Never name a file with real secrets.
    - Import boundaries, when the project has separate processes or layers (rule 6).

@@ -11,9 +11,21 @@ import { saveSetup } from './record.mjs';
 const canonical = realpathSync.native;
 const marker = (folder) => `${folder}.draft.json`;
 
+function keepIdentity(source, repository) {
+  for (const name of ['user.name', 'user.email']) {
+    const value = source.tryGit('config', '--get', name);
+    if (value) repository.git('config', '--local', name, value);
+  }
+}
+
 export function createDraft(source) {
   const base = source.commitOf('refs/heads/main');
-  if (!base || source.commitOf('HEAD') !== base || !source.isClean()) {
+  if (!base) {
+    throw new Error(
+      'A private setup compares with main, and this project has no branch named main. Commit first in a new project. If the main branch has another name, use the setup in the project itself with flow.mjs start.',
+    );
+  }
+  if (source.commitOf('HEAD') !== base || !source.isClean()) {
     throw new Error('Start from a clean checkout of committed local main. Your files were not moved.');
   }
   mkdirSync(hostRoot(), { recursive: true, mode: 0o700 });
@@ -24,6 +36,7 @@ export function createDraft(source) {
   const draft = { folder, source: canonical(source.folder), base };
   writeFileSync(marker(folder), JSON.stringify(draft), { flag: 'wx', mode: 0o600 });
   const setup = { draft, path: findPath(repository.filesNow()), mainBranch: 'main', records: {} };
+  keepIdentity(source, repository);
   saveSetup(repository, setup);
   console.log(`Private setup: ${folder}`);
   return setup;
