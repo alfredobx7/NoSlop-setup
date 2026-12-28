@@ -1,0 +1,13 @@
+id: one-way-to-check-out
+language: JavaScript
+severity: error
+message: >-
+  Writing files with git checkout-index is banned here: on Windows, git then changes the line endings, and the checks read something else than what is committed. Use withCopyOf() from checks/code-copy.mjs, which writes the lines as they are committed.
+files:
+  - "checks/**"
+  - "skills/noslop-setup/templates/shared/checks/**"
+ignores:
+  - "**/code-copy.mjs"
+rule:
+  kind: string_fragment
+  regex: '^checkout-index$'

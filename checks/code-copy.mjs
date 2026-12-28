@@ -36,12 +36,18 @@ export function bringAlong(repository, revision, copy, alsoCopy) {
   return packages;
 }
 
+const LINES_AS_COMMITTED = ['-c', 'core.autocrlf=false', '-c', 'core.eol=lf'];
+
 export const withCopyOf = (repository, revision, alsoCopy, work) =>
   withFolder((folder) => {
     const copy = join(folder, 'project');
     mkdirSync(copy);
     const index = { GIT_INDEX_FILE: join(folder, 'index') };
-    const inCopy = [`--git-dir=${repository.git('rev-parse', '--absolute-git-dir')}`, `--work-tree=${copy}`];
+    const inCopy = [
+      ...LINES_AS_COMMITTED,
+      `--git-dir=${repository.git('rev-parse', '--absolute-git-dir')}`,
+      `--work-tree=${copy}`,
+    ];
     const writeFiles = () => repository.gitWith(index, ...inCopy, 'checkout-index', '--all', '--force', '--index');
     repository.gitWith(index, 'read-tree', '--no-sparse-checkout', revision);
     writeFiles();
