@@ -17,7 +17,10 @@ const HOOKS = {
 const [name, ...args] = process.argv.slice(2);
 
 try {
-  const repository = new Repository(process.cwd());
+  const repository = new Repository(
+    process.cwd(),
+    ['pre-commit', 'pre-merge-commit'].includes(name) ? process.env.GIT_INDEX_FILE : undefined,
+  );
   saveStart(repository, name);
   const input = HAS_INPUT.includes(name) ? readFileSync(0, 'utf8') : null;
   runOwnHook(repository, name, args, input);

@@ -10,18 +10,11 @@ import { isChosen } from './chosen.mjs';
 import { checkOwnHooks } from './own-hooks.mjs';
 import { isProtected } from './protected-branches.mjs';
 import { isReviewed, stagedTree } from './reviews.mjs';
+import { commitInput } from './commit-input.mjs';
 import { Stop } from './stop.mjs';
 
 const SCISSORS = /^.* -{8,} >8 -{8,}$/m;
 const IDENTITY = /^(.*?) ?<([^>]*)> \d+ [+-]\d{4}$/;
-
-function filesInCommit(repository) {
-  const index = process.env.GIT_INDEX_FILE;
-  return repository
-    .gitWith(index ? { GIT_INDEX_FILE: index } : {}, 'diff', '--cached', '--name-only', '--diff-filter=d', '-z')
-    .split('\0')
-    .filter(Boolean);
-}
 
 function checkReview(repository) {
   if (isChosen(repository, 'review') && isAgentSession() && !isReviewed(repository, stagedTree(repository))) {
@@ -38,8 +31,10 @@ export async function beforeCommit(repository, { isMerge = false } = {}) {
       `Commits on ${branch} are blocked, because ${branch} only changes through pull requests. Make a branch and commit there: git switch -c <name>`,
     );
   }
-  checkOwnHooks(repository, 'files', filesInCommit(repository));
-  if (isChosen(repository, 'check-commit') && (await checkAndLog(repository, 'fast')) !== 0) {
+  const enabled = isChosen(repository, 'check-commit');
+  const input = commitInput(repository, enabled);
+  checkOwnHooks(repository, 'files', input.files);
+  if (enabled && (await checkAndLog(repository, 'fast', undefined, input.verify)) !== 0) {
     throw new Stop(
       'The commit is stopped, because a check failed. Fix what is listed above and commit again. Do not use --no-verify.',
     );

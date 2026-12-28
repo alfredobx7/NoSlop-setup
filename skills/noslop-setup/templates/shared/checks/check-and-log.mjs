@@ -84,7 +84,7 @@ function whyNotNow(repository, mode) {
     : 'Commit or remove your changes first. A push check is for one exact commit.';
 }
 
-async function checkNow(repository, mode, reason) {
+async function checkNow(repository, mode, reason, verifyInput) {
   const problem = whyNotNow(repository, mode);
   if (problem) {
     console.error(problem);
@@ -98,6 +98,7 @@ async function checkNow(repository, mode, reason) {
     const cleaned = await cleanStart(repository, settings, start, reason);
     shown = cleaned.start;
     const { base, run } = await runAll(repository, settings, shown, log, cleaned.noNewTest);
+    if (run.result === 'green') verifyInput?.();
     if (run.result === 'green' && mode === 'full') {
       saveGreen(repository, run);
     }
@@ -120,8 +121,8 @@ async function checkNow(repository, mode, reason) {
   }
 }
 
-export async function checkAndLog(repository, mode, reason) {
-  const start = () => checkNow(repository, mode, reason);
+export async function checkAndLog(repository, mode, reason, verifyInput = undefined) {
+  const start = () => checkNow(repository, mode, reason, verifyInput);
   const mustWait = mode === 'full' && whyNotNow(repository, mode) === null;
   return mustWait ? inTurn(basename(repository.mainFolder), start) : start();
 }
