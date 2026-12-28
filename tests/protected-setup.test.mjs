@@ -109,7 +109,9 @@ test('a Gatekeeper setup refuses a reviewer that cannot be verified on this host
 
 test('resuming a task retries an interrupted install before handing over the task', async () => {
   const { launchRegistered } = await import('../skills/noslop-setup/scripts/flow/protected.mjs');
-  const repository = { tryGit: () => JSON.stringify({ sandbox: { install: 'pnpm install --frozen-lockfile' } }) };
+  const repository = {
+    tryGit: () => JSON.stringify({ sandbox: { image: 'node:22-slim', install: 'pnpm install --frozen-lockfile' } }),
+  };
   const attempts = [];
   const api = {
     runTask: async (host, task, work, install) => {
@@ -124,5 +126,9 @@ test('resuming a task retries an interrupted install before handing over the tas
     launchRegistered(api, repository, { base: 'current' }, { name: 'registered' }, { task: 'Continue' });
   await assert.rejects(launch, /Install failed/);
   assert.equal(await launch(), 'Continue');
-  assert.deepEqual(attempts, Array(2).fill(['sh', '-ec', 'pnpm install --frozen-lockfile']));
+  assert.equal(attempts.length, 2);
+  for (const command of attempts) {
+    assert.ok(command.includes('node:22-slim'));
+    assert.ok(command.includes('pnpm install --frozen-lockfile'));
+  }
 });

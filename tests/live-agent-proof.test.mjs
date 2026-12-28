@@ -71,6 +71,17 @@ test('the trial uses the verified launcher and requires the exact private file',
   await protectedFlow.proveWriter(api, host, task);
 });
 
+test('the trial gets its programs and packages in the same way as a real task', async (t) => {
+  const project = createProject(t);
+  const given = [];
+  const api = { runTask: async (_host, _task, _work, install) => given.push(...install) };
+  const settings = JSON.stringify({ sandbox: { image: 'node:22-slim', install: 'npm ci' } });
+  const host = { base: 'main', project: project.folder, execute: async () => ({ exitCode: 0, stdout: '' }) };
+  const trial = protectedFlow.asRealTask(api, { folder: project.folder, tryGit: () => settings });
+  await assert.rejects(protectedFlow.proveWriter(trial, host, { agent: 'claude', name: 'box', folder: '/work' }));
+  assert.ok(given.includes('npm ci') && given.includes('node:22-slim'));
+});
+
 test('a reviewer must return the actual challenge in read-only mode', async () => {
   const reviewer = { name: 'review', agent: 'claude' };
   await assert.rejects(

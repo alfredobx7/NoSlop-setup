@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { binding, hostRoot } from './agent-mode.mjs';
+import { projectTools } from './project-tools.mjs';
 
 export async function runtime() {
   const load = (file) => import(new URL(`../../templates/shared/checks/agents/${file}.mjs`, import.meta.url).href);
@@ -72,7 +73,7 @@ export async function proveAgentMode(repository, setup, live, agentTest, pause =
     try {
       const task = await trial({ execute, project, agent, base }, created);
       if (pause) await waitForLogin(task.name, process.stdin, process.stdout);
-      await proveWriter(api, restrictedHost(api, { project, agent, base }), task);
+      await proveWriter(asRealTask(api, repository), restrictedHost(api, { project, agent, base }), task);
     } finally {
       if (box) await stopTrial(execute, box);
     }
@@ -99,10 +100,14 @@ export function restrictedHost(api, options) {
 
 export function launchRegistered(api, repository, host, task, work) {
   const settings = repository.tryGit('show', `${host.base}:checks/settings.json`);
-  const command = settings && JSON.parse(settings).sandbox?.install;
-  const install = command ? ['sh', '-ec', command] : [];
+  const install = settings ? projectTools(JSON.parse(settings), host.project) : [];
   return api.runTask(host, task, work, install);
 }
+
+export const asRealTask = (api, repository) => ({
+  ...api,
+  runTask: (host, task, work) => launchRegistered(api, repository, host, task, work),
+});
 
 const trialWork = (agent, task) => ({
   task,
