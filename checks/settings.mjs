@@ -74,7 +74,7 @@ export function readSettings(text) {
   } catch (error) {
     throw new SettingsError(`${SETTINGS_FILE} could not be read: ${error.message}`);
   }
-  const unknown = (given?.tools ?? []).filter((name) => !TOOL_NAMES.includes(name));
+  const unknown = [given?.tools ?? []].flat().filter((name) => !TOOL_NAMES.includes(name));
   if (
     !Array.isArray(given?.tools) ||
     (given.tools.length === 0 && !(given.ownChecks?.length > 0)) ||
