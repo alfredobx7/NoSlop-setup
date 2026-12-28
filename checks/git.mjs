@@ -19,7 +19,8 @@ const EVERY_LINE_OF_EVERY_COMMIT = [
 const lines = (text) => text.split('\0').filter(Boolean);
 
 export class Repository {
-  constructor(folder) {
+  constructor(folder, index = undefined) {
+    this.index = index;
     this.folder = folder;
     this.folder = this.git('rev-parse', '--show-toplevel');
     this.commonFolder = resolve(this.folder, this.git('rev-parse', '--git-common-dir'));
@@ -27,7 +28,7 @@ export class Repository {
   }
 
   git(...args) {
-    return this.gitWith({}, ...args);
+    return this.gitWith(this.index ? { GIT_INDEX_FILE: this.index } : {}, ...args);
   }
 
   gitWith(variables, ...args) {

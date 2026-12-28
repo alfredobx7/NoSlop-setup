@@ -2,6 +2,8 @@
 
 The checks run the tools that the user chose in [choices.md](choices.md), the build and the tests. A push needs a green result for that exact commit.
 
+With `check-commit` enabled, compare `git diff --cached` with `git diff` before committing. A staged file with further edits stops the commit, including after `git add -p`. Stage only the intended correction with `git add -- <path>` or set the remaining edits aside. Never stage everything to clear a warning. A manual `node checks/check.mjs --fast` checks the working files and grants no push receipt. The commit hook checks for differences again before reporting success.
+
 ## Add them
 
 1. Add the files, with the project's own commands:
