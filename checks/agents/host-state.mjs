@@ -2,9 +2,13 @@ import '../installed-programs.mjs';
 import { execFileSync } from 'node:child_process';
 import { lstatSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
+import { readJson } from '../files.mjs';
 import { cleanEnvironment } from '../process.mjs';
+import { SETTINGS_FILE } from '../settings.mjs';
 import { Stop } from './stop.mjs';
 
+const PRIVATE_BRANCH = 'source';
+const DEFAULT_BASE = 'origin/main';
 const canonical = realpathSync.native;
 const REVISION = /^[a-f0-9]{40}$/;
 const TASK = /^noslop-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
@@ -22,6 +26,11 @@ function privateRoot(root, project) {
   return state;
 }
 
+function comparedBranch(source) {
+  const { base = DEFAULT_BASE } = readJson(join(source, SETTINGS_FILE)) ?? {};
+  return base.replace(/^origin\//, '');
+}
+
 export function prepareSource(root, project, base) {
   if (typeof base !== 'string' || !REVISION.test(base)) throw new Stop('Invalid base revision.');
   const source = mkdtempSync(join(privateRoot(root, project), 'source-'));
@@ -37,7 +46,7 @@ export function prepareSource(root, project, base) {
       stdio: 'pipe',
       windowsHide: true,
     });
-  git('init', '--template=', '-b', 'source');
+  git('init', '--template=', '-b', PRIVATE_BRANCH);
   git(
     'fetch',
     '--depth=1',
@@ -48,7 +57,11 @@ export function prepareSource(root, project, base) {
     canonical(project),
     base,
   );
-  git('checkout', '--no-recurse-submodules', '-B', 'source', base);
+  git('checkout', '--no-recurse-submodules', '-B', PRIVATE_BRANCH, base);
+  const compared = comparedBranch(source);
+  if (compared !== PRIVATE_BRANCH) {
+    git('branch', '--', compared, base);
+  }
   return source;
 }
 
