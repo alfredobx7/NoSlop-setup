@@ -5,6 +5,7 @@ import { Repository } from '../git.mjs';
 import { hasReceipt } from '../receipt.mjs';
 import { filesInPatch, goesAroundHooks, pullRequestAction, readsSkill, savesReview } from './agent-commands.mjs';
 import { isAgentHookOn } from './chosen.mjs';
+import { isGuardedInGit } from './git-folder.mjs';
 import { warningForGitHooks } from './git-hooks-on.mjs';
 import { adviceToRead, findSkill, isSkillFile, Session } from './pstack.mjs';
 import { needsTestFirst } from './tests-first.mjs';
@@ -95,6 +96,11 @@ function beforeEdit(context) {
 }
 
 function beforeFile({ project, session, input }, file) {
+  if (isGuardedInGit(file) && isAgentHookOn(project, 'no-bypass')) {
+    return deny(
+      `This edit is stopped, because ${file} decides what the git hooks stop. Turn the hooks on with node checks/hooks/turn-on.mjs, and get a green check with node checks/check.mjs. If a hook is wrong, ask the user.`,
+    );
+  }
   const target = repositoryAt(dirname(file));
   if (!target) {
     return null;

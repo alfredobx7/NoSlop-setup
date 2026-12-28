@@ -18,9 +18,11 @@ The checks in a project are copies. Updating NoSlop itself does not change them.
 
 ## Remove
 
-Do it in this order, because the hooks stop every commit when `checks/` is gone:
+Do it in this order, because the hooks stop every commit when `checks/` is gone.
+
+In the modes `sandbox` and `gatekeeper` a guard stops the agent from changing anything in the project, so it cannot remove the guard either. The user first deletes the entry with the text `Direct host tools are blocked by NoSlop` in `.claude/settings.json` and `.codex/hooks.json`, and the file `noslop/setup.json` in git's folder (`git rev-parse --git-common-dir`), and then starts a new session. Save the work of unfinished tasks before that.
 
 1. Delete `pre-commit`, `pre-merge-commit`, `commit-msg` and `pre-push` in git's hooks folder (`git rev-parse --git-common-dir`, then `hooks/`), but only files that contain `NoSlop`. With Husky, delete the `git-hook.mjs` lines in `.husky/` instead. Everyone else with a clone must do the same before they pull the removal. If the project has its own hooks in a folder, turn them on again: `git config core.hooksPath <folder>`.
-2. Run `node checks/dashboard.mjs --stop`. Delete the entries with `checks/hooks/` in `.claude/settings.json` and `.codex/hooks.json`, and the NoSlop block in `AGENTS.md`.
+2. Run `node checks/dashboard.mjs --stop`. Delete the entries with `checks/hooks/` or `Direct host tools are blocked by NoSlop` in `.claude/settings.json` and `.codex/hooks.json`, and the NoSlop block in `AGENTS.md`.
 3. Delete `.github/workflows/pull-request.yml`, if it runs `checks/`. If its checks are required on GitHub, the user removes them from the ruleset first, or nothing can be merged.
 4. Delete `checks/` and the settings files that were added, after the user has seen the list. Also remove the `check` script and the tools that were added to `package.json`.

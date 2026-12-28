@@ -30,13 +30,30 @@ test('a hook in a shape that the agent does not read is not shown as working', a
   const project = createWithFiles(t, {
     'checks/settings.json': minimalSettings({ hooks: ['no-bypass'] }),
     '.claude/settings.json': {
-      hooks: { PreToolUse: [{ matcher: 'Bash', ...command('node checks/hooks/claude-hook.mjs') }] },
+      hooks: { PreToolUse: [{ matcher: 'Bash|Edit', ...command('node checks/hooks/claude-hook.mjs') }] },
     },
   });
   const { inGroup, find } = await openEnvironment(t, project);
   assert.equal(inGroup('Claude Code')[0].state, 'warned');
   assert.equal(find('NoSlop hooks', 'no-bypass').state, 'failed');
 });
+
+for (const [matcher, state] of [
+  ['Bash', 'failed'],
+  ['Bash|Edit', 'passed'],
+]) {
+  test(`no-bypass with the matcher ${matcher} is ${state}, because it stops commands and edits`, async (t) => {
+    const project = createWithFiles(t, {
+      'checks/settings.json': minimalSettings({ hooks: ['no-bypass'] }),
+      'checks/hooks/claude-hook.mjs': '\n',
+      '.claude/settings.json': {
+        hooks: { PreToolUse: [{ matcher, hooks: [command('node checks/hooks/claude-hook.mjs')] }] },
+      },
+    });
+    const { find } = await openEnvironment(t, project);
+    assert.equal(find('NoSlop hooks', 'no-bypass').state, state);
+  });
+}
 
 test('a missing script is found with every way to write its path', async (t) => {
   const commands = [

@@ -1,12 +1,11 @@
+import { hidesFromHooks, programOf, splitStart } from './command-start.mjs';
+import { isGuardedInGit, writesInGit } from './git-folder.mjs';
 import { commandsIn } from './shell-commands.mjs';
 
-const ASSIGNMENT = /^(?:\$env:)?\w+=/i;
-const STARTERS = ['sudo', 'env', 'command', 'exec', 'time', 'nohup', 'then', 'do', 'else', '!'];
 const SHELLS = /^(?:bash|sh|zsh|cmd|powershell|pwsh)$/;
 const RUNS_TEXT = /^(?:-\w*c|-command|\/c)$/i;
-const CHANGES_FILES =
-  /^(?:rm|del|erase|mv|move|ren|chmod|unlink|truncate|remove-item|move-item|rename-item|clear-content)$/;
-const HOOK_FILE = /\.git[\\/]+hooks(?:[\\/]|$)/i;
+const REMOTE_REF = /^refs\/remotes\//;
+const ALIAS = /^alias\.[^=\s]+(?:[=\s]|$)/i;
 const HOOKS_PATH = /^core\.hookspath$/i;
 const SETS_HOOKS_PATH = /^core\.hookspath=/i;
 const NO_VERIFY = /^--no-veri(?:f|fy)?$/;
@@ -18,13 +17,6 @@ const SHORT_WITH_VALUE = 'mFCct';
 const SHORT_WITH_ATTACHED_VALUE = 'uS';
 const PULL_REQUEST =
   /\bgh(?:\.exe)?(?:\s+-\S+(?:\s+[^-\s]\S*)?)*\s+pr(?:\s+-\S+(?:\s+[^-\s]\S*)?)*\s+(create|new|edit|merge)\b/;
-
-const programOf = (word) =>
-  word
-    .split(/[\\/]/)
-    .at(-1)
-    .replace(/\.exe$/i, '')
-    .toLowerCase();
 
 function skipsWithLetter(option, isCommit) {
   const letters = [...option.slice(1)];
@@ -65,29 +57,38 @@ function changesHooksPath(args) {
   return HOOKS_PATH.test(names[0] ?? '') && names.length > 1;
 }
 
+function aliasGoesAround(words) {
+  const text = words.join(' ').replace(ALIAS, '').trim();
+  return goesAroundHooks(text.startsWith('!') ? text.slice(1) : `git ${text}`);
+}
+
 function gitGoesAround(args) {
   const rest = [...args];
   while (rest[0]?.startsWith('-')) {
     const option = rest.shift();
     const value = GIT_OPTIONS_WITH_VALUE.includes(option) ? rest.shift() : option.replace(/^-c|^--config-env=/, '');
-    if (SETS_HOOKS_PATH.test(value ?? '')) {
+    if (SETS_HOOKS_PATH.test(value ?? '') || (ALIAS.test(value ?? '') && aliasGoesAround([value]))) {
       return true;
     }
   }
   const [action, ...options] = rest;
   if (action === 'config') {
-    return changesHooksPath(options);
+    const alias = options.findIndex((word) => ALIAS.test(word));
+    return changesHooksPath(options) || (alias !== -1 && aliasGoesAround(options.slice(alias)));
+  }
+  if (action === 'update-ref') {
+    return options.some((word) => REMOTE_REF.test(word) || word === '--stdin');
   }
   return RUN_HOOKS.includes(action) && skipsHooks(options, action === 'commit');
 }
 
-function isBypass(words) {
-  const start = words.findIndex((word) => !ASSIGNMENT.test(word) && !STARTERS.includes(word));
-  const before = start === -1 ? words : words.slice(0, start);
-  if (before.some((word) => /^(?:\$env:)?HUSKY=0$/i.test(word)) || words.join(' ') === 'export HUSKY=0') {
+function isBypass({ words, targets }) {
+  const start = splitStart(words);
+  const { rest } = start;
+  if (hidesFromHooks(start) || targets.some(isGuardedInGit)) {
     return true;
   }
-  const [first, ...args] = start === -1 ? [''] : words.slice(start);
+  const [first = '', ...args] = rest;
   const program = programOf(first);
   if (program === 'git') {
     return gitGoesAround(args);
@@ -96,7 +97,7 @@ function isBypass(words) {
     const place = args.findIndex((word) => RUNS_TEXT.test(word));
     return place !== -1 && goesAroundHooks(args.slice(place + 1).join(' '));
   }
-  return CHANGES_FILES.test(program) && args.some((word) => HOOK_FILE.test(word));
+  return writesInGit(program, args);
 }
 
 export function goesAroundHooks(command) {
@@ -105,7 +106,7 @@ export function goesAroundHooks(command) {
 
 export const savesReview = (command) =>
   commandsIn(command).some(
-    (words) =>
+    ({ words }) =>
       words.some((word) => /^--approve(=|$)/.test(word)) && words.some((word) => /(^|[\\/])review\.mjs$/.test(word)),
   );
 

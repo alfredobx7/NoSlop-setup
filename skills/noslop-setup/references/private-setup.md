@@ -14,6 +14,8 @@ Use the trusted operator's terminal. Explain that this creates a separate local 
 | `local-main` | Prepare the local branch `setup/noslop` in the original project. Wait for the user to fast-forward local main to the exact reviewed commit. Only the user merges. |
 | `share`      | Prepare the same branch for the user's later review and publication. Leave main untouched. Run checks in the original project before any later push.              |
 
+With `local-main` and `share`, the hook files are part of the commit. In the modes `sandbox` and `gatekeeper` they stop the agents of everyone who trusts the hooks of the project, also those who have not set up a sandbox. Say this before the user chooses, and recommend `private` when others work in the project.
+
 No choice pushes, opens a pull request or merges. Never replace an existing branch. Run `done report --text "<summary>"` in the private folder and verify `status`. Activation binds this folder, commit and choices. For a changed configuration or a new main, make a fresh draft from the original project.
 
 Work only in the printed private folder. Its protections do not cover the original checkout or other clients. With Gatekeeper use `judge.mjs <task> --local`. Never push a private branch or its setup history. To share just the approved work, export only the approved commit as a patch and review and retest it on a separate project branch. A patch applied to another base needs a new review. The private environment stays local even if the user shares the settings.

@@ -19,7 +19,10 @@ const MOMENTS = {
   dashboard: [{ event: 'SessionStart', script: DASHBOARD }],
   pstack: [{ event: 'PreToolUse', tool: EDIT }, { event: 'PostToolUse' }],
   'tests-first': [{ event: 'PreToolUse', tool: EDIT }],
-  'no-bypass': [{ event: 'PreToolUse', tool: COMMAND }],
+  'no-bypass': [
+    { event: 'PreToolUse', tool: COMMAND },
+    { event: 'PreToolUse', tool: EDIT },
+  ],
   'pull-requests': [{ event: 'PreToolUse', tool: COMMAND }],
   'finish-green': [{ event: 'SessionStart' }, { event: 'Stop' }],
 };
