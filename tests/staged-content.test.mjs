@@ -123,7 +123,7 @@ test('the final comparison rejects a different staged blob with the same path an
   p.write(file, fixed);
   p.git('add', '--', file);
   p.write('.git/later.mjs', rejected);
-  const result = p.hook(duringSecretSearch(p, `cp .git/later.mjs '${file}' && git add -- '${file}'`));
+  const result = p.hook(duringSecretSearch(t, p, `cp .git/later.mjs '${file}' && git add -- '${file}'`));
   assert.equal(result.status, 1, result.output);
   assert.match(result.output, /changed/i);
 });

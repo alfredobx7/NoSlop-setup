@@ -5,6 +5,7 @@ import { withCopyOf } from './code-copy.mjs';
 import { copyFiles, readJson, writeWhole } from './files.mjs';
 import { withoutCode } from './findings.mjs';
 import { runTools } from './run-tools.mjs';
+import { withCommands } from './sandbox/commands.mjs';
 
 const TOOL_SETTINGS = [
   'biome.json',
@@ -45,7 +46,7 @@ function settingsFingerprint(folder) {
   return hash.digest('hex');
 }
 
-export async function oldFindings(repository, folder, base, tools, alsoCopy) {
+export async function oldFindings({ repository, settings: chosen, folder, files, base }, tools) {
   if (!base) {
     return new Map();
   }
@@ -65,18 +66,26 @@ export async function oldFindings(repository, folder, base, tools, alsoCopy) {
   const missing = tools.filter((tool) => !found.has(tool));
   if (missing.length > 0) {
     const withOldCode = (work) =>
-      withCopyOf(repository, base, alsoCopy, (copy) => {
+      withCopyOf(repository, base, chosen.alsoCopy, (copy) => {
         copyFiles(folder, copy, TOOL_SETTINGS);
         return work(copy);
       });
-    await withOldCode(async (copy) => {
-      for (const [tool, { findings, problem }] of await runTools(missing, copy, withOldCode)) {
-        if (!problem) {
-          found.set(tool, withoutCode(findings));
-          writeWhole(cacheFile(tool), JSON.stringify(found.get(tool)));
-        }
+    const { mainFolder } = repository;
+    const old = {
+      files: repository.filesIn(base),
+      packagesFrom: { folder, files },
+      mainFolder,
+      inOwnCopy: withOldCode,
+    };
+    const results = await withOldCode((copy) =>
+      withCommands(chosen, { folder: copy, ...old }, (place) => runTools(missing, copy, place)),
+    );
+    for (const [tool, { findings, problem }] of results) {
+      if (!problem) {
+        found.set(tool, withoutCode(findings));
+        writeWhole(cacheFile(tool), JSON.stringify(found.get(tool)));
       }
-    });
+    }
   }
   return found;
 }

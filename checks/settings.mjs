@@ -51,9 +51,10 @@ export class SettingsError extends Error {}
 
 const isOneLine = (value) => typeof value === 'string' && value.trim() !== '' && !/[\r\n]/.test(value);
 
-const isSandbox = ({ program, image, setup, install }) =>
+const isSandbox = ({ program, image, setup, install, toolsOnComputer = false }) =>
   SANDBOX_PROGRAMS.includes(program) &&
   isOneLine(image) &&
+  typeof toolsOnComputer === 'boolean' &&
   [setup, install].every((command) => command === undefined || isOneLine(command));
 
 function patternFrom(name, text) {
@@ -120,7 +121,7 @@ export function readSettings(text) {
   }
   if (settings.sandbox !== null && !isSandbox(settings.sandbox)) {
     throw new SettingsError(
-      `"sandbox" in ${SETTINGS_FILE} needs "program", which is ${SANDBOX_PROGRAMS.join(' or ')}, and "image", such as node:22-slim. "setup" and "install" are commands, or left out.`,
+      `"sandbox" in ${SETTINGS_FILE} needs "program", which is ${SANDBOX_PROGRAMS.join(' or ')}, and "image", such as node:22-slim. "setup" and "install" are commands, or left out. "toolsOnComputer" is true or false.`,
     );
   }
   if (!Array.isArray(settings.hooks) || !settings.hooks.every((name) => HOOK_NAMES.includes(name))) {

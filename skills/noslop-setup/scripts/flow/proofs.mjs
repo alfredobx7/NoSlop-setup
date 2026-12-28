@@ -19,7 +19,9 @@ import { tryEveryTool } from './trial.mjs';
 
 const MOST_SHOWN = 5;
 const SANDBOX = `${CHECKS}/sandbox/commands.mjs`;
-const RUN_COMMANDS = ['run-checks.mjs', 'own-checks.mjs', 'proof.mjs'].map((file) => `${CHECKS}/${file}`);
+const RUN_COMMANDS = ['run-checks.mjs', 'old-findings.mjs', 'own-checks.mjs', 'proof.mjs'].map(
+  (file) => `${CHECKS}/${file}`,
+);
 const USES_SANDBOX = /^import \{[^}]*\bwithCommands\b[^}]*\} from (['"])\.\/sandbox\/commands\.mjs\1/m;
 
 const readIn = (repository, file) => {

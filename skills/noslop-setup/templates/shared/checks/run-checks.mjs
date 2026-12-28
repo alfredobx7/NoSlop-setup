@@ -63,14 +63,6 @@ const planned = (name, command, state) => ({
   state,
 });
 
-function runFull(context, changes, noNewTest, onProgress) {
-  const { repository, settings, folder } = context;
-  const files = repository.filesIn('HEAD');
-  return withCommands(settings, { folder, files, mainFolder: repository.mainFolder }, (commands) =>
-    runInOrder({ ...context, commands }, changes, noNewTest, onProgress),
-  );
-}
-
 const hasFailed = (checks) => checks.some(({ state }) => state === 'failed');
 
 async function finishProof(checks, onProgress) {
@@ -98,7 +90,7 @@ async function runInOrder(context, changes, noNewTest, onProgress) {
   ];
   const waiting = slow.map(([name, command]) => planned(name, command, 'waiting'));
   onProgress([...settings.tools.map((name) => planned(toolTitle(name), toolTitle(name), 'running')), ...waiting]);
-  const checks = await checkCode({ ...context, changes });
+  const checks = await checkCode(context);
   for (const [index, [name, command, start]] of slow.entries()) {
     onProgress([...checks, planned(name, command, 'running'), ...waiting.slice(index + 1)]);
     checks.push(
@@ -112,12 +104,18 @@ export async function runChecks(repository, settings, { mode, noNewTest, onProgr
   const includeUncommitted = mode === 'fast';
   const { base, note } = repository.findBase(settings.base, 'HEAD', { includeUncommitted });
   const changes = repository.changesSince(base, { includeUncommitted });
-  const context = { repository, settings, base, mode };
-  const checkIn = (folder) =>
-    mode === 'full'
-      ? runFull({ ...context, folder }, changes, noNewTest, onProgress)
-      : checkCode({ ...context, folder, changes });
   const revision = mode === 'full' ? 'HEAD' : repository.tree;
+  const project = {
+    files: revision ? repository.filesIn(revision) : repository.filesNow(),
+    mainFolder: repository.mainFolder,
+    inOwnCopy: (work) => withCopyOf(repository, 'HEAD', settings.alsoCopy, work),
+    ...(revision ? {} : { alsoCopy: settings.alsoCopy }),
+  };
+  const checkIn = (folder) =>
+    withCommands(settings, { ...project, folder }, (commands) => {
+      const context = { repository, settings, base, mode, folder, files: project.files, changes, commands };
+      return mode === 'full' ? runInOrder(context, changes, noNewTest, onProgress) : checkCode(context);
+    });
   const checks = revision
     ? await withCopyOf(repository, revision, settings.alsoCopy, checkIn)
     : await checkIn(repository.folder);

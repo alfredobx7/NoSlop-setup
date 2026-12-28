@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createProject } from './temporary-project.mjs';
@@ -105,10 +106,14 @@ export function assertCommitted(result) {
 
 export const ONLY_POSIX = process.platform === 'win32' && 'the stand-in for gitleaks is a shell script';
 
-export function duringSecretSearch(project, command) {
+export function duringSecretSearch(t, project, command) {
   const real = execFileSync('sh', ['-c', 'command -v gitleaks'], { encoding: 'utf8' }).trim();
-  const folder = join(project.folder, '.git', 'during');
-  project.write('.git/during/gitleaks', `#!/bin/sh\n(cd '${project.folder}' && ${command}) >&2\nexec '${real}' "$@"\n`);
+  const folder = mkdtempSync(join(tmpdir(), 'noslop-during-'));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  writeFileSync(
+    join(folder, 'gitleaks'),
+    `#!/bin/sh\n(cd '${project.folder}' && ${command}) >&2\nexec '${real}' "$@"\n`,
+  );
   chmodSync(join(folder, 'gitleaks'), 0o755);
   return { PATH: `${folder}${delimiter}${process.env.PATH}` };
 }

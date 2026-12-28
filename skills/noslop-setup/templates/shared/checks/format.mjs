@@ -1,12 +1,11 @@
 import { FORMAT_TOOLS } from './format-tools.mjs';
 import { Repository } from './git.mjs';
-import { run } from './process.mjs';
 import { outputOf } from './results.mjs';
+import { onThisComputer } from './sandbox/computer.mjs';
 import { settingsFor } from './settings-for.mjs';
 
-async function formatWith({ title, write }, folder) {
-  const [program, args] = write(folder);
-  const result = await run(program, args, { folder });
+async function formatWith({ title, write }, computer) {
+  const result = await computer.runTool(...write);
   console.log(`${title}: ${result.startError?.message ?? outputOf(result).trim()}`);
   return result.exitCode === 0;
 }
@@ -17,8 +16,9 @@ try {
   if (names.length === 0) {
     console.log('No formatter of ours is chosen in checks/settings.json. Use the one that the project has.');
   }
+  const computer = onThisComputer({ folder: repository.folder, files: repository.filesNow() });
   for (const name of names) {
-    if (!(await formatWith(FORMAT_TOOLS[name], repository.folder))) {
+    if (!(await formatWith(FORMAT_TOOLS[name], computer))) {
       process.exitCode = 1;
     }
   }

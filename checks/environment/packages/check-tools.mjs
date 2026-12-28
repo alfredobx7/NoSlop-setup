@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { PRIVATE_FOLDER, SUFFIX } from '../../tool-places.mjs';
+import { SUFFIX } from '../../installed-programs.mjs';
+import { PRIVATE_FOLDER } from '../../tool-places.mjs';
 import { asObject } from '../text-files.mjs';
 import { foldersUp, installedIn } from './node-packages.mjs';
 import { packagesInFolder, plainName, versionInEnvironment } from './python-installed.mjs';

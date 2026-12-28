@@ -5,7 +5,7 @@ const SETTINGS = {
   base: ['Compared with', 'The branch that a change is compared with'],
   tests: ['Tests', 'The command that runs every test'],
   build: ['Build', 'The command that builds the project'],
-  sandbox: ['Sandbox', 'The closed container that the tests, the build and the own checks run in'],
+  sandbox: ['Sandbox', 'The closed container that lint, types, the build, the own checks and the tests run in'],
   mostMinutes: ['Longest time', 'How many minutes one command may run'],
   mostCodeLines: ['Largest pull request', 'How many lines of code a pull request may change'],
   screenshots: ['Screenshots', 'A pull request that changes the look must have them'],
@@ -25,7 +25,7 @@ const textOf = (key, value) => {
     return value.all;
   }
   if (key === 'sandbox' && value) {
-    return `${value.program}, ${value.image}`;
+    return `${value.program}, ${value.image}${value.toolsOnComputer ? ', with lint, formatting and types on the computer' : ''}`;
   }
   if (typeof value === 'boolean') {
     return value ? 'Yes' : 'No';

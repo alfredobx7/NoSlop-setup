@@ -1,0 +1,17 @@
+id: one-way-to-start-tools
+language: JavaScript
+severity: error
+message: >-
+  Starting a lint, format or type tool without a place is banned: the tool comes from the project, and would start on the computer although the user chose a container. Open the place with withCommands() from checks/sandbox/commands.mjs, and give it on: runTool(name, folder, { place }).
+files:
+  - "checks/**"
+  - "skills/noslop-setup/**"
+ignores:
+  - "**/sandbox/computer.mjs"
+rule:
+  any:
+    - pattern: runTool($NAME, $FOLDER)
+    - kind: import_specifier
+      regex: '^findTool\b'
+    - kind: export_specifier
+      regex: '^findTool\b'
