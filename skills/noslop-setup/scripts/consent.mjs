@@ -1,6 +1,4 @@
-import { verifyDraft } from './flow/draft.mjs';
-import { nextStep } from './flow/steps.mjs';
-import { requireVerifiedMode } from './flow/agent-mode.mjs';
+import { requireChangeable } from './flow/draft.mjs';
 import { Repository } from '../templates/shared/checks/git.mjs';
 import { readSetup } from './flow/record.mjs';
 
@@ -22,7 +20,6 @@ export function readConsent(project) {
   if (consent?.state !== 'done' || !consent.hooks || !consent.agents) {
     throw new Error(NO_CONSENT);
   }
-  if (setup.draft && nextStep(setup) === 'checks') verifyDraft(repository, setup);
-  else requireVerifiedMode(consent, repository);
+  requireChangeable(repository, setup);
   return { hooks: consent.hooks, agents: consent.agents, sandbox: consent.sandbox, agentMode: consent.agentMode };
 }

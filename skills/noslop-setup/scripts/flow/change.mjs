@@ -15,11 +15,16 @@ const stop = (message) => {
   throw new Error(message);
 };
 
+const hasNewCommitSinceGreen = (repository, { draft, records }) =>
+  Boolean(draft && records.green && !records.report) && records.green.commit !== repository.commitOf('HEAD');
+
 export function readStarted(repository) {
   const setup = readSetup(repository) ?? stop('The setup has not started. Run: node flow.mjs start');
   return isFromOlderVersion(setup)
     ? stop('This setup is from an older version, which had no list of hooks. Go through it again: node flow.mjs start')
-    : setup;
+    : hasNewCommitSinceGreen(repository, setup)
+      ? reopen(setup, 'green')
+      : setup;
 }
 
 function readOrForget(repository) {
