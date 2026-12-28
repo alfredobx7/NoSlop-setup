@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Repository } from '../checks/git.mjs';
+import { createProject } from './temporary-project.mjs';
+
+const scripts = fileURLToPath(new URL('../skills/noslop-setup/scripts/', import.meta.url));
+
+export function draft(t, hosted = false) {
+  const home = mkdtempSync(join(tmpdir(), 'noslop-home-'));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const project = createProject(t);
+  project.commit('Initial commit');
+  if (hosted) project.git('remote', 'add', 'origin', 'https://example.invalid/project');
+  const run = (folder, script, ...args) => {
+    const { status, stdout, stderr } = spawnSync(process.execPath, [join(scripts, script), ...args], {
+      cwd: folder,
+      encoding: 'utf8',
+      env: { ...process.env, HOME: home, USERPROFILE: home },
+    });
+    return { status, text: stdout + stderr };
+  };
+  const result = run(project.folder, 'flow.mjs', 'draft');
+  assert.equal(result.status, 0, result.text);
+  const folder = result.text.match(/^Private setup: (.+)$/m)?.[1];
+  assert.ok(folder, result.text);
+  const repo = new Repository(folder);
+  const flow = (...args) => run(folder, 'flow.mjs', ...args);
+  const done = (...args) => {
+    const answer = flow('done', ...args);
+    assert.equal(answer.status, 0, answer.text);
+    return answer.text;
+  };
+  const file = join(repo.commonFolder, 'noslop', 'setup.json');
+  const read = () => JSON.parse(readFileSync(file, 'utf8'));
+  const save = (setup) => writeFileSync(file, JSON.stringify(setup));
+  return { repo, folder, home, project, run, flow, done, read, save };
+}

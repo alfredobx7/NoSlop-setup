@@ -1,3 +1,4 @@
+import { activationProblem } from './placement.mjs';
 import { problemWithMode } from './agent-mode.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -139,6 +140,10 @@ const again = (repository, setup, name) =>
   name === 'trial' ? trialIsOld(repository, setup) : prove(repository, setup, name);
 
 export function firstBroken(repository, setup, { isFinished }) {
+  if (isFinished && setup.draft && setup.records.placement) {
+    const problem = activationProblem(repository);
+    if (problem) return { name: 'placement', problem };
+  }
   const needed = stepsFor(setup);
   const names = (isFinished ? STAYS_TRUE : [...STAYS_TRUE, 'green', 'trial']).filter(
     (name) => needed.includes(name) && setup.records[name]?.state === 'done',

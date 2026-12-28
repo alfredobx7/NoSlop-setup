@@ -1,3 +1,5 @@
+import { verifyDraft } from './flow/draft.mjs';
+import { nextStep } from './flow/steps.mjs';
 import { requireVerifiedMode } from './flow/agent-mode.mjs';
 import { Repository } from '../templates/shared/checks/git.mjs';
 import { readSetup } from './flow/record.mjs';
@@ -15,10 +17,12 @@ export function readConsentOr(whenMissing, project) {
 
 export function readConsent(project) {
   const repository = new Repository(project);
-  const consent = readSetup(repository)?.records.consent;
+  const setup = readSetup(repository);
+  const consent = setup?.records.consent;
   if (consent?.state !== 'done' || !consent.hooks || !consent.agents) {
     throw new Error(NO_CONSENT);
   }
-  requireVerifiedMode(consent, repository);
+  if (setup.draft && nextStep(setup) === 'checks') verifyDraft(repository, setup);
+  else requireVerifiedMode(consent, repository);
   return { hooks: consent.hooks, agents: consent.agents, sandbox: consent.sandbox, agentMode: consent.agentMode };
 }

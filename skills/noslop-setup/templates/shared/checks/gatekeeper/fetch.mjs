@@ -1,6 +1,7 @@
 import { verifyRegistered } from '../agents/registered.mjs';
 import { sbx } from '../agents/sandbox.mjs';
 import { dockerSandboxes } from '../environment/sandbox/running/kinds/docker-sandboxes.mjs';
+import { activeBase } from '../agents/activation.mjs';
 import { readBaseSettings } from './base-settings.mjs';
 import { readGit } from './git-data.mjs';
 import { readLock } from './lock-file.mjs';
@@ -62,6 +63,13 @@ export async function fetchFromSandbox(facts, { sandbox, branch }, name) {
 
 export function fetchBase(facts) {
   const { repository } = facts;
+  const pinned = activeBase(repository, true);
+  if (pinned) {
+    const base = readBaseSettings(repository, pinned);
+    if (facts.isToBePublished || !base.reviewer || base.baseBranch !== 'main')
+      throw new NotJudged('Private setup requires a reviewer and only allows local handoff.');
+    return { ...base, mainCommit: pinned };
+  }
   const { baseBranch } = readBaseSettings(repository, fetchFromOrigin(facts, 'HEAD'));
   const mainCommit = fetchFromOrigin(facts, `refs/heads/${baseBranch}`);
   const base = readBaseSettings(repository, mainCommit);

@@ -20,7 +20,7 @@ Read [the protected launcher](references/protected-launcher.md) before consent. 
 
 The program `scripts/flow.mjs` keeps the order. It is the only thing that decides if the setup is done.
 
-1. Run `node <this skill's folder>/scripts/flow.mjs start` in the project. If it says that git is missing, explain why git is needed, and run `git init -b main` after a yes.
+1. For a new installation, use [private setup](references/private-setup.md) and run `node <this skill's folder>/scripts/flow.mjs draft` after consent to copy. Work in the printed folder. Use `node <this skill's folder>/scripts/flow.mjs start` for the established in-place workflow only. If it says that git is missing, explain why git is needed, and run `git init -b main` after a yes.
 2. It shows one step at a time. Do only that step, with the guide in the table below. Then run the command it shows.
 3. Repeat until it says **The environment is ready**.
 
@@ -41,6 +41,7 @@ The program `scripts/flow.mjs` keeps the order. It is the only thing that decide
 | `stack`, `choices`              | What the user wants                                                                                                                                      | [choices.md](references/choices.md)                                                                   |
 | `consent`                       | One list of everything, with every hook and its risk, and one yes. `--hooks`, `--agents`, `--sandbox` and `--agent-mode` hold what the user said yes to. | [choices.md](references/choices.md#how-to-ask)                                                        |
 | `branch`, `checks`, `git-hooks` | A branch, the checks, and the git hooks that the user chose. A push to `main` is tried when the user wants it stopped.                                   | [checks.md](references/checks.md)                                                                     |
+| `reviewer`, `placement`         | Configure the reviewer after installation. Ask where to keep the setup only after verification. Never publish or merge automatically.                    | [private-setup.md](references/private-setup.md)                                                       |
 | `agent-sandbox`                 | Explain separate and shared sign-in before consent. Verify a private write per agent and a reviewer response for Gatekeeper.                             | [protected-launcher.md](references/protected-launcher.md)                                             |
 | `sandbox`                       | After `checks`, before `git-hooks`: the tests run in the sandbox that the user chose, and it is closed. Left out when the user chose none.               | [choices.md](references/choices.md#sandbox)                                                           |
 | `agent-hooks`                   | The hooks that the user chose for Claude Code and Codex                                                                                                  | [choices.md](references/choices.md#hooks)                                                             |

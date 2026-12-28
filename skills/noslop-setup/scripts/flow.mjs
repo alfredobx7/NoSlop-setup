@@ -1,3 +1,4 @@
+import { createDraft } from './flow/draft.mjs';
 import { parseArgs } from 'node:util';
 import { Repository } from '../templates/shared/checks/git.mjs';
 import { changeHooks } from './flow/change-hooks.mjs';
@@ -14,6 +15,9 @@ const HELP = `Usage: node flow.mjs <command>
 
 Keeps the setup in order. A step that can be proven is proven here, and cannot be claimed.
 
+  draft                              Start in a private local copy of main, without publishing.
+  done reviewer --reviewer <sandbox> --answer <words>
+  done placement --keep <private|local-main|share> --answer <words>
   start [--again] [--main <branch>]  Choose the path from what the project holds. --again starts over.
                                      --main names the main branch when it cannot be found.
   status                             Show every step and what is next. Exit code 0 only when all is done and holds.
@@ -77,6 +81,8 @@ async function main() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: {
+      reviewer: { type: 'string' },
+      keep: { type: 'string' },
       again: { type: 'boolean' },
       main: { type: 'string' },
       text: { type: 'string' },
@@ -107,7 +113,7 @@ async function main() {
   if (values['agent-mode'] !== undefined && (command !== 'done' || name !== 'consent')) {
     throw new Error('Use --agent-mode only with done consent.');
   }
-  if (values.help || !['start', 'status', 'done', 'decline', 'hooks', 'sandbox'].includes(command)) {
+  if (values.help || !['draft', 'start', 'status', 'done', 'decline', 'hooks', 'sandbox'].includes(command)) {
     console.log(HELP);
     return values.help ? 0 : 1;
   }
@@ -116,6 +122,10 @@ async function main() {
     return 0;
   }
   const repository = openRepository();
+  if (command === 'draft') {
+    console.log(describe(createDraft(repository)));
+    return 0;
+  }
   if (command === 'hooks') {
     return showChange(changeHooks(repository, values));
   }

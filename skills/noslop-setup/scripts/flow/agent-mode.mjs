@@ -19,10 +19,11 @@ export function agentModeChoice(mode, agents, sandbox) {
 
 export const hostRoot = () => join(homedir(), '.noslop', 'private-tasks');
 
-export function binding(repository, consent) {
+export function binding(repository, consent, commit = null) {
   return {
     project: realpathSync.native(repository.folder),
     agentTrial: 2,
+    ...(commit ? { commit } : {}),
     mode: consent.agentMode,
     agents: consent.agents,
     sandbox: consent.sandbox,
@@ -37,7 +38,8 @@ export function problemWithMode(repository, setup) {
   try {
     const file = join(hostRoot(), `verified-${proof.id}.json`);
     const receipt = JSON.parse(readFileSync(file, 'utf8'));
-    if (!isDeepStrictEqual(receipt, binding(repository, consent))) return missing;
+    if (!isDeepStrictEqual(receipt, binding(repository, consent, setup.draft ? repository.commitOf('HEAD') : null)))
+      return missing;
     return null;
   } catch {
     return missing;
