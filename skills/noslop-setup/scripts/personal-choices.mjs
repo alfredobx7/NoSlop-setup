@@ -104,10 +104,12 @@ export function agentHookFiles(repository, consent) {
 
 export function showSharedHooksToGit(repository) {
   const path = join(repository.commonFolder, 'info', 'exclude');
-  if (!existsSync(path)) return;
+  if (!existsSync(path)) return false;
   const text = readFileSync(path, 'utf8');
   const shown = text.replace(/^\/\.codex\/hooks\.json\r?\n?/gm, '');
-  if (shown !== text) writeWhole(path, shown);
+  if (shown === text) return false;
+  writeWhole(path, shown);
+  return true;
 }
 
 function hideFromGit(repository) {

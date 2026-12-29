@@ -52,9 +52,9 @@ export async function proveAgentMode(repository, setup, live, agentTest, pause =
   if (!live) throw new Error('Agent isolation is not verified. Use done agent-sandbox --live.');
   const { consent } = setup.records;
   const local = setup.draft ? approvedCommit(repository, setup) : null;
+  const tried = agentTest ? verifiedBinding(repository, consent, local) : null;
   const base = await verifyBase(repository, consent, local, setup.records.reviewer?.sandbox);
   if (!agentTest) throw new Error('Confirm model usage with --live --agent-test before verifying agents.');
-  const tried = verifiedBinding(repository, consent, local);
   if (consent.agentMode === 'gatekeeper') {
     const settings = JSON.parse(repository.git('show', `${base}:checks/settings.json`));
     const config = joinPersonal(settings, personalChoices(repository));

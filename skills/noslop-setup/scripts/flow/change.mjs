@@ -138,7 +138,8 @@ function finish(repository, setup, name, values) {
       'agentMode' in mode ? mode.agentMode : undefined,
       Boolean(setup.draft),
     );
-    if (!isPersonal(kept)) showSharedHooksToGit(repository);
+    if (!isPersonal(kept) && showSharedHooksToGit(repository))
+      console.log('Git sees .codex/hooks.json again, because the project holds the choices. Tell the user.');
     const own = isPersonal(kept) ? saveConsent(repository, { ...choice, sandbox }, values.reviewer) : {};
     return { state: 'done', words, ...choice, sandbox, ...mode, ...kept, ...own };
   }
@@ -163,7 +164,9 @@ export async function record(repository, command, name, values) {
   const result = command === 'done' ? await finish(repository, setup, name, values) : decline(setup, name, values);
   const changed = { ...setup, records: { ...setup.records, [name]: result } };
   if (name === 'report' && setup.draft && changed.records.placement) activate(repository, changed);
-  if (name === 'consent') carryToCopy(changed);
   saveSetup(repository, changed);
+  const isAnswered = name === 'consent' || (name === 'choices' && result.state === 'declined');
+  const note = isAnswered ? carryToCopy(changed) : null;
+  if (note) console.log(note);
   return changed;
 }

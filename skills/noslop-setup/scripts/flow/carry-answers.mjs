@@ -1,4 +1,5 @@
 import { existsSync, realpathSync } from 'node:fs';
+import { isDeepStrictEqual } from 'node:util';
 import { Repository } from '../../templates/shared/checks/git.mjs';
 import { readSetup, saveSetup } from './record.mjs';
 import { stepsFor } from './steps.mjs';
@@ -16,11 +17,33 @@ export function withAnswersOf(from, to) {
   return { ...to, records: Object.fromEntries(wanted.map((name) => [name, withoutPlace(name, from.records[name])])) };
 }
 
-export function carryToCopy(setup) {
-  if (!setup.copy || !existsSync(setup.copy)) return;
+const CHOSEN = ['hooks', 'agents', 'sandbox', 'agentMode'];
+const chosenIn = ({ records: { consent } }) => CHOSEN.map((name) => consent?.[name]);
+
+function hasOnlyCarriedAnswers({ carried, records }) {
+  const names = Object.keys(records);
+  return names.length === 0 || (carried === true && names.every((name) => ANSWERS.includes(name)));
+}
+
+function saveInCopy(setup) {
   const copy = new Repository(setup.copy);
   const waiting = readSetup(copy);
-  if (waiting?.draft && Object.keys(waiting.records).length === 0) saveSetup(copy, withAnswersOf(setup, waiting));
+  if (hasOnlyCarriedAnswers(waiting)) {
+    saveSetup(copy, { ...withAnswersOf(setup, waiting), carried: true });
+    return null;
+  }
+  return isDeepStrictEqual(chosenIn(waiting), chosenIn(setup))
+    ? null
+    : `The copy keeps its own choices, because it has gone further: ${setup.copy}. Tell the user. For the new choices there too, make a new copy with where --use both --again.`;
+}
+
+export function carryToCopy(setup) {
+  if (!setup.copy || !existsSync(setup.copy)) return null;
+  try {
+    return saveInCopy(setup);
+  } catch (error) {
+    return `The answers could not be saved in the copy ${setup.copy}: ${error.message}`;
+  }
 }
 
 export function answersOfCopy(source, folder, verify) {
