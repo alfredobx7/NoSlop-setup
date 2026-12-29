@@ -2,23 +2,25 @@ const HEREDOC = /<<-?\s*(['"]?)(\w+)\1([^\n]*)\n[\s\S]*?\n[ \t]*\2(?=\s|$)/g;
 const HERE_STRING = /@(['"])\r?\n[\s\S]*?\n\1@/g;
 const CONTINUED_LINE = /[\\`]\r?\n/g;
 const PART =
-  /(?<comment>(?<![^\s;|&])#(?=\s)[^\n]*)|(?<separator>&&|\|\||[;|&\n(){}]|\$\()|(?<space>[^\S\n]+)|"(?<path>[A-Za-z]:\\[^"\n]*)"|"(?<double>(?:\\"|`"|[^"])*)"|'(?<single>[^']*)'|(?<plain>\$(?!\()|[^\s;|&(){}"'$]+|["'])/g;
+  /(?<comment>(?<![^\s;|&])#(?=\s)[^\n]*)|(?<redirect>(?:(?<![^\s;|&(){}])\d+|&)?>>?(?:\||&(?=[\d-]))?)|(?<separator>&&|\|\||[;|&\n(){}]|\$\()|(?<space>[^\S\n]+)|"(?<path>[A-Za-z]:\\[^"\n]*)"|"(?<double>(?:\\"|`"|[^"])*)"|'(?<single>[^']*)'|(?<plain>\$(?!\()|[^\s;|&(){}"'$>]+|["'])/g;
 
 const withoutTexts = (text) => text.replace(HEREDOC, '$3').replace(HERE_STRING, "''").replace(CONTINUED_LINE, ' ');
 
 export function commandsIn(text) {
-  const commands = [[]];
+  const commands = [{ words: [], targets: [] }];
+  let list = 'words';
   let isInWord = false;
   for (const { groups } of withoutTexts(text).matchAll(PART)) {
-    const { comment, separator, space, path, double, single, plain } = groups;
-    if (separator !== undefined) {
-      commands.push([]);
-    } else if (space === undefined && comment === undefined) {
-      const words = commands.at(-1);
-      const piece = path ?? double ?? single ?? plain;
-      words.push(isInWord ? words.pop() + piece : piece);
+    const { redirect, separator, path, double, single, plain } = groups;
+    const piece = path ?? double ?? single ?? plain;
+    if (separator !== undefined) commands.push({ words: [], targets: [] });
+    if (piece !== undefined) {
+      const current = commands.at(-1)[list];
+      current.push(isInWord ? current.pop() + piece : piece);
     }
-    isInWord = [separator, space, comment].every((part) => part === undefined);
+    if (redirect !== undefined) list = 'targets';
+    else if (separator !== undefined || (piece === undefined && isInWord)) list = 'words';
+    isInWord = piece !== undefined;
   }
-  return commands.filter((words) => words.length > 0);
+  return commands.filter(({ words, targets }) => words.length + targets.length > 0);
 }
