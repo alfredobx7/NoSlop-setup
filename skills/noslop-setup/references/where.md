@@ -29,7 +29,7 @@ Follow [private setup](private-setup.md) in the folder that is printed. The copy
 ## In both
 
 1. `where --use both` makes the copy first and then starts in the project. If the copy cannot be made, nothing is started.
-2. Answer the questions in the project. After `consent` the same answers are in the copy. The project's own tests are run once more there, in the step `tests-today`.
+2. Answer the questions in the project. After `consent` the same answers are in the copy. In a project that already has code, its tests are run once more there, in the step `tests-today`.
 3. Finish the copy before the setup in the project is merged, because a copy belongs to one commit of main. Each place needs a reviewer of its own, because a reviewer reads one folder.
 4. `flow.mjs status` in the project says ready only when both are.
 

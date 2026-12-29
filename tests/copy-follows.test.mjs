@@ -1,37 +1,8 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
-import { createProject } from './temporary-project.mjs';
-
-const SCRIPT = fileURLToPath(new URL('../skills/noslop-setup/scripts/flow.mjs', import.meta.url));
-const WORDS = ['--answer', 'My own words'];
-const FILE = '.git/noslop/setup.json';
-const setupIn = (folder) => JSON.parse(readFileSync(join(folder, FILE), 'utf8'));
-
-function bothPlaces(t, files = {}) {
-  const home = mkdtempSync(join(tmpdir(), 'noslop-home-'));
-  t.after(() => rmSync(home, { recursive: true, force: true }));
-  const project = createProject(t, files);
-  project.commit('Initial commit');
-  const flowIn = (cwd, ...args) => {
-    const env = { ...process.env, HOME: home, USERPROFILE: home };
-    const { status, stdout, stderr } = spawnSync(process.execPath, [SCRIPT, ...args], { cwd, encoding: 'utf8', env });
-    return { status, output: `${stdout}${stderr}` };
-  };
-  const flow = (...args) => flowIn(project.folder, ...args);
-  const copy = flow('where', '--use', 'both', ...WORDS).output.match(/^Private setup: (.+)$/m)[1];
-  const answer = (...steps) => {
-    assert.equal(flow('done', 'retell', '--text', 'A page').status, 0);
-    for (const step of steps) assert.equal(flow('done', step, ...WORDS).status, 0);
-  };
-  const consent = (hooks) =>
-    flow('done', 'consent', '--hooks', hooks, '--agents', 'claude', '--sandbox', 'none', ...WORDS);
-  return { folder: project.folder, copy, flow, flowIn, answer, consent };
-}
+import { bothPlaces, FILE, setupIn, WORDS } from './both-places.mjs';
 
 test('new answers in the project reach a copy that has not gone further', (t) => {
   const { copy, flow, answer, consent } = bothPlaces(t);
@@ -73,4 +44,16 @@ test('a damaged copy does not lose the answers in the project', (t) => {
   assert.equal(status, 0, output);
   assert.match(output, /answers could not be saved in the copy/);
   assert.deepEqual(setupIn(folder).records.consent.hooks, ['review']);
+});
+
+test('a hook that was turned off in the copy is never turned on again in silence', (t) => {
+  const { copy, flow, flowIn, answer, consent } = bothPlaces(t);
+  answer('confirm', 'stack', 'choices');
+  assert.equal(consent('all').status, 0);
+  const off = flowIn(copy, 'hooks', '--off', 'dashboard', ...WORDS);
+  assert.equal(off.status, 0, off.output);
+  assert.equal(flow('start', '--again').status, 0);
+  answer('confirm', 'stack', 'choices');
+  assert.match(consent('all').output, /copy keeps its own choices/);
+  assert.equal(setupIn(copy).records.consent.hooks.includes('dashboard'), false);
 });

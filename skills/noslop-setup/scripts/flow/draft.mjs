@@ -51,7 +51,7 @@ export function createDraft(source, from = null) {
   const draft = { folder, source: canonical(source.folder), base };
   writeFileSync(marker(folder), JSON.stringify(draft), { flag: 'wx', mode: 0o600 });
   const fresh = { draft, path: findPath(repository.filesNow()), mainBranch: 'main', records: {} };
-  const setup = earlier ? { ...withAnswersOf(earlier, fresh), where: earlier.where } : fresh;
+  const setup = earlier ? { ...withAnswersOf(earlier, fresh), where: earlier.where, carried: earlier.carried } : fresh;
   keepIdentity(source, repository);
   saveSetup(repository, setup);
   if (from !== null) followNewCopy(source, from, folder);
