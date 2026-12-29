@@ -6,6 +6,7 @@ import { findPath } from './find-path.mjs';
 import { firstBroken, prove } from './proofs.mjs';
 import { hookList, readChoice } from './hook-choice.mjs';
 import { findMainBranch } from './protected-main.mjs';
+import { isPersonal, readPlace, saveConsent, writePersonalHooks } from '../personal-choices.mjs';
 import { readSandbox } from '../sandbox-choice.mjs';
 import { isFromOlderVersion, readSetup, saveSetup } from './record.mjs';
 import { lastLines, runCommand } from './run-command.mjs';
@@ -98,6 +99,8 @@ function readChoiceOrExplain(values) {
 function finish(repository, setup, name, values) {
   if (name === 'agent-sandbox')
     return proveAgentMode(repository, setup, values.live, values['agent-test'], values['wait-for-login']);
+  if (name === 'agent-hooks' && isPersonal(setup.records.consent))
+    writePersonalHooks(repository, setup.records.consent);
   const { asks } = stepNamed(name);
   if (asks === 'proof') {
     return checkProof(repository, setup, name, values);
@@ -119,7 +122,9 @@ function finish(repository, setup, name, values) {
     const choice = readChoiceOrExplain(values);
     const sandbox = readSandbox(values.sandbox);
     const mode = agentModeChoice(values['agent-mode'], choice.agents, sandbox);
-    return { state: 'done', words, ...choice, sandbox, ...mode };
+    const kept = readPlace(values, 'agentMode' in mode ? mode.agentMode : undefined, Boolean(setup.draft));
+    const own = isPersonal(kept) ? saveConsent(repository, { ...choice, sandbox }, values.reviewer) : {};
+    return { state: 'done', words, ...choice, sandbox, ...mode, ...kept, ...own };
   }
   return { state: 'done', words };
 }

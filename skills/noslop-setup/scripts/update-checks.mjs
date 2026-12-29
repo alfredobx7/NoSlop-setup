@@ -1,12 +1,16 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { dashboardNote, hookFiles } from './agent-hooks.mjs';
+import { Repository } from '../templates/shared/checks/git.mjs';
+import { readSettings } from '../templates/shared/checks/settings.mjs';
+import { dashboardNote } from './agent-hooks.mjs';
 import { toolsFor } from './chosen-tools.mjs';
 import { readConsent } from './consent.mjs';
+import { readSetup } from './flow/record.mjs';
 import { parse, write } from './merge.mjs';
+import { agentHookFiles, isPersonal } from './personal-choices.mjs';
 import { KINDS } from './programs.mjs';
-import { newestVersions, readTemplate, rulesFile } from './project-files.mjs';
+import { newestVersions, rulesFile } from './project-files.mjs';
 import { checkPlaces, readToExtend, writeInside } from './stay-inside.mjs';
 import { CHECKS, filesInChecks, olderChecks } from './update/check-files.mjs';
 import { describeList, hasYours } from './update/describe-list.mjs';
@@ -44,10 +48,23 @@ function planUpdate(project) {
   const chosenTools = JSON.parse(read(SETTINGS)).tools ?? toolsFor(KINDS);
   const settings = {
     file: SETTINGS,
-    text: write({ ...parse(read(SETTINGS), SETTINGS), hooks: consent.hooks }, read(SETTINGS)),
+    text: write(
+      { ...parse(read(SETTINGS), SETTINGS), ...(isPersonal(consent) ? {} : { hooks: consent.hooks }) },
+      read(SETTINGS),
+    ),
   };
-  const hooks = hookFiles(consent, readTemplate, read).map(({ file, change }) => ({ file, text: change(read(file)) }));
-  const rules = rulesFile({ project, tools: chosenTools, ...consent });
+  const repository = new Repository(project);
+  const writesHooks = !isPersonal(consent) || Boolean(readSetup(repository).records['agent-hooks']);
+  const hooks = (writesHooks ? agentHookFiles(repository, consent) : []).map(({ file, change }) => ({
+    file,
+    text: change(read(file)),
+  }));
+  const rules = rulesFile({
+    project,
+    tools: chosenTools,
+    ...consent,
+    ...(isPersonal(consent) ? { hooks: readSettings(read(SETTINGS)).hooks } : {}),
+  });
   const extended = [
     { file: rules.file, text: rules.change(read(rules.file)) },
     settings,

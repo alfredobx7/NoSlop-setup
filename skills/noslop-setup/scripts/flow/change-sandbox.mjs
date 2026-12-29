@@ -4,6 +4,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { readSettings, SETTINGS_FILE } from '../../templates/shared/checks/settings.mjs';
+import { personalChoices } from '../../templates/shared/checks/personal-settings.mjs';
+import { isPersonal, savePersonalSandbox } from '../personal-choices.mjs';
 import { parse, write } from '../merge.mjs';
 import { readSandbox, sandboxSettings } from '../sandbox-choice.mjs';
 import { writeInside } from '../stay-inside.mjs';
@@ -35,6 +37,13 @@ export function changeSandbox(repository, { use, answer, image, setup, install }
   const path = join(repository.folder, SETTINGS_FILE);
   if (!existsSync(path)) {
     throw new Error('There are no checks yet. The user chooses the sandbox in the step "consent".');
+  }
+  if (isPersonal(consent)) {
+    const given = { image, setup, install };
+    const { sandbox: chosen } = personalChoices(repository);
+    const isSame = isDeepStrictEqual(savePersonalSandbox(repository, sandbox, given, chosen), chosen ?? null);
+    recordChange(repository, { sandbox, words, isSame });
+    return sandbox;
   }
   const before = readFileSync(path, 'utf8');
   const old = parse(before, SETTINGS_FILE);

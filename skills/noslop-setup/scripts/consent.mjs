@@ -21,5 +21,11 @@ export function readConsent(project) {
     throw new Error(NO_CONSENT);
   }
   requireChangeable(repository, setup);
-  return { hooks: consent.hooks, agents: consent.agents, sandbox: consent.sandbox, agentMode: consent.agentMode };
+  return {
+    hooks: consent.hooks,
+    agents: consent.agents,
+    sandbox: consent.sandbox,
+    agentMode: consent.agentMode,
+    choices: consent.choices,
+  };
 }

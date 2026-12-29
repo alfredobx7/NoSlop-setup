@@ -5,6 +5,7 @@ import { reviewerIn } from '../../templates/shared/checks/gatekeeper/reviewer-se
 import { Repository } from '../../templates/shared/checks/git.mjs';
 import { writeWhole } from '../../templates/shared/checks/files.mjs';
 import { nameFiles, unsavedFiles } from '../../templates/shared/checks/unsaved-files.mjs';
+import { isPersonal } from '../personal-choices.mjs';
 import { hostRoot, requireVerifiedMode } from './agent-mode.mjs';
 import { findPath } from './find-path.mjs';
 import { saveSetup } from './record.mjs';
@@ -72,6 +73,7 @@ export function requireChangeable(repository, setup) {
       `This private setup was approved as a whole, so nothing in it can change. To choose something else, run flow.mjs draft in ${setup.draft.source}, and go through the steps there. This one keeps working until then.`,
     );
   }
+  if (isPersonal(setup?.records.consent) && !setup.records['agent-sandbox']) return;
   if (setup?.draft && !setup.records['agent-sandbox']) {
     verifyDraft(repository, setup);
   } else {

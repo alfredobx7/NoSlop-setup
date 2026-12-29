@@ -1,11 +1,15 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import { Repository } from '../templates/shared/checks/git.mjs';
+import { personalChoices } from '../templates/shared/checks/personal-settings.mjs';
+import { readSetup } from './flow/record.mjs';
 import { GIT, HOOK_NAMES, hooksIn } from '../templates/shared/checks/hooks/catalog.mjs';
 import { KINDS } from './programs.mjs';
 import { chooseTools, usesRuff } from './chosen-tools.mjs';
 import { AGENT_NAMES, dashboardNote } from './agent-hooks.mjs';
 import { readConsent, readConsentOr } from './consent.mjs';
+import { forTheProject, isPersonal, savePersonalSandbox } from './personal-choices.mjs';
 import { hasPrivateTools, needsOwnRuff, planFiles, settingsElsewhere, writeFiles } from './project-files.mjs';
 import { CHECKS, filesInChecks, olderChecks } from './update/check-files.mjs';
 import { addToList } from './update/installed-files.mjs';
@@ -111,6 +115,18 @@ function nextSteps(options) {
     .concat(`\n\nRun them in ${project}.`);
 }
 
+function keepSandboxHere({ project, sandbox, ...options }) {
+  const repository = new Repository(project);
+  const { records } = readSetup(repository);
+  const isNew = !records.checks && !records.consent.ownSandbox;
+  const given = {
+    image: options['sandbox-image'],
+    setup: options['sandbox-setup'],
+    install: options['sandbox-install'],
+  };
+  savePersonalSandbox(repository, sandbox, given, isNew ? undefined : personalChoices(repository).sandbox);
+}
+
 function shortList(files) {
   const inChecks = files.filter((file) => file.startsWith('checks/'));
   return [
@@ -123,7 +139,7 @@ function shortList(files) {
 
 try {
   const options = readOptions();
-  const { added, extended, kept } = writeFiles(options.project, planFiles(options), options.list);
+  const { added, extended, kept } = writeFiles(options.project, planFiles(forTheProject(options)), options.list);
   console.log(
     `${options.list ? 'Would add' : 'Added'} ${added.length} files${options.list ? `:\n${shortList(added)}` : ''}\n${options.list ? 'Would add lines to' : 'Added lines to'}: ${extended.join(', ') || 'nothing'}`,
   );
@@ -140,6 +156,7 @@ try {
     );
   }
   if (!options.list) {
+    if (isPersonal(options)) keepSandboxHere(options);
     const isThere = (file) => existsSync(resolve(options.project, file));
     addToList({
       project: options.project,

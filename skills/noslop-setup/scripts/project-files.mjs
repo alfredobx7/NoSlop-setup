@@ -103,7 +103,10 @@ export const rulesFile = (options) => ({
   change: (text) =>
     addRules(
       text,
-      rulesFor(readTemplate('rules', 'AGENTS.md'), { bansComments: bansComments(options), hooks: options.hooks }),
+      rulesFor(readTemplate('rules', 'AGENTS.md'), {
+        bansComments: bansComments(options),
+        hooks: options.ruleHooks ?? options.hooks,
+      }),
     ),
 });
 
@@ -158,7 +161,7 @@ export function planFiles(options) {
           { file: GITHUB_TEXT, change: () => readTemplate('github', GITHUB_TEXT), isWhole: true },
         ]
       : []),
-    ...hookFiles(options, readTemplate, read),
+    ...(options.choices === 'personal' ? [] : hookFiles(options, readTemplate, read)),
     ...(options.agents.includes('claude') && !isSameFile(options.project, 'CLAUDE.md', 'AGENTS.md')
       ? [{ file: 'CLAUDE.md', change: (text) => addLines(text, ['@AGENTS.md']) }]
       : []),

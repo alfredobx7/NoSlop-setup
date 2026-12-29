@@ -2,6 +2,7 @@ import { readFileSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
+import { reviewerOnThisComputer } from '../../templates/shared/checks/agents/registered.mjs';
 import { readSetup } from './record.mjs';
 export function agentModeChoice(mode, agents, sandbox) {
   if (mode === undefined) return {};
@@ -30,6 +31,11 @@ export function binding(repository, consent, commit = null) {
   };
 }
 
+export const verifiedBinding = (repository, consent, commit) => ({
+  ...binding(repository, consent, commit),
+  ...reviewerOnThisComputer(repository),
+});
+
 export function problemWithMode(repository, setup) {
   const consent = setup.records.consent;
   const proof = setup.records['agent-sandbox'];
@@ -38,8 +44,8 @@ export function problemWithMode(repository, setup) {
   try {
     const file = join(hostRoot(), `verified-${proof.id}.json`);
     const receipt = JSON.parse(readFileSync(file, 'utf8'));
-    if (!isDeepStrictEqual(receipt, binding(repository, consent, setup.draft ? repository.commitOf('HEAD') : null)))
-      return missing;
+    const expected = verifiedBinding(repository, consent, setup.draft ? repository.commitOf('HEAD') : null);
+    if (!isDeepStrictEqual(receipt, expected)) return missing;
     return null;
   } catch {
     return missing;
