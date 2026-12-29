@@ -1,0 +1,35 @@
+id: one-way-to-ask-for-unsaved-files
+language: JavaScript
+severity: error
+message: >-
+  Asking git status is banned here: the downloaded skill is itself an untracked folder in the project, so git status calls it unsaved work and the skill stops its own setup. Use unsavedFiles() from checks/unsaved-files.mjs for the work of the user, or isClean() from checks/git.mjs before a check of one exact commit.
+files:
+  - "checks/**"
+  - "installer/**"
+  - "skills/noslop-setup/**"
+ignores:
+  - "**/unsaved-files.mjs"
+rule:
+  all:
+    - any:
+        - kind: string
+        - kind: template_string
+    - regex: '^.status.$'
+    - any:
+        - nthChild: 1
+          inside:
+            kind: array
+        - inside:
+            kind: array
+            inside:
+              kind: arguments
+              has:
+                kind: string
+                regex: '^.git.$'
+        - inside:
+            kind: arguments
+            inside:
+              kind: call_expression
+              has:
+                field: function
+                regex: '[gG]it(With|WithInput|Bytes)?$'

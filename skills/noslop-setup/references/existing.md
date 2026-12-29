@@ -6,7 +6,7 @@ The project's own files, rules and hooks stay. Old errors stop nothing. Only new
 
 1. Run `node <this skill's folder>/scripts/look-at-project.mjs`. It changes nothing. It lists what the project has, area by area, and what it did not find.
 2. Read the README and the instructions for agents. Find the commands for tests, lint and build that people really use.
-3. If there are uncommitted files, stop and ask the user to commit or save them first.
+3. If the script names uncommitted files, stop and ask the user to commit or save them first. It leaves out the folder of this skill. Never ask the user to commit or move that one.
 4. Run each command for lint, types, build and tests once, if it only reads. A tool that is listed may still not work. If the packages are not installed, ask before you install them. Errors in `.claude/` or another agent folder come from NoSlop, not from the project. Count them apart.
 5. Check that the tests pass today. If they do not, tell the user before anything is added, because a red test stops every push.
 

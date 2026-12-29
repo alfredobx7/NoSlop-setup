@@ -4,7 +4,7 @@ The checks in a project are copies. Updating NoSlop itself does not change them.
 
 ## Update
 
-1. The user runs `npx github:alfredobx7/NoSlop-setup` in the project, so this skill is the newest version. It asks before it overwrites or removes anything. Never choose `--keep` or `--replace` for the user. If there are uncommitted files, they are committed first.
+1. The user runs `npx github:alfredobx7/NoSlop-setup` in the project, so this skill is the newest version. It asks before it overwrites or removes anything. Never choose `--keep` or `--replace` for the user. If `look-at-project.mjs` names uncommitted files, they are committed first. The folder of this skill does not count.
 2. Make a branch, such as `update-checks`.
 3. Run `node <this skill's folder>/scripts/update-checks.mjs`. It stops until the step `consent` is done. That step also asks about the [sandbox](choices.md#sandbox), which is new. It only shows a list: new files, files to update, files to remove, and files that the user changed. Show the whole list to the user, and ask which they want: keep their files and update everything else (recommended), replace their files too, or stop.
 4. Run it again with the answer: `--keep` or `--replace`. Both keep `settings.json`, `own-hooks.json` and the project's own rules, and write the hooks that the user said yes to. Then run `git diff`. With `--keep`, our new version of a file that the user kept is in `.checks/updates`: compare them, and tell the user what is new in ours. With `--replace`, the user's own versions are there.

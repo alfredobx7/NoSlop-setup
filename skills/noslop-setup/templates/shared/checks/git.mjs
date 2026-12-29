@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { cleanEnvironment } from './process.mjs';
 import { SettingsError } from './settings.mjs';
+import { filesNotInCommit } from './unsaved-files.mjs';
 
 const MAX_OUTPUT = 256 * 1024 * 1024;
 const EVERY_LINE_OF_EVERY_COMMIT = [
@@ -106,7 +107,7 @@ export class Repository {
   }
 
   isClean() {
-    return this.git('status', '--porcelain', '--untracked-files=all') === '';
+    return filesNotInCommit(this).length === 0;
   }
 
   filesNow() {

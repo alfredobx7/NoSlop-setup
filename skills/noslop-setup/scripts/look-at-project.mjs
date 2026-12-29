@@ -5,6 +5,7 @@ import { join, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import { Repository } from '../templates/shared/checks/git.mjs';
 import { areGitHooksOn, OUR_HOOK } from '../templates/shared/checks/hooks/git-hooks-on.mjs';
+import { nameFiles, unsavedFiles } from '../templates/shared/checks/unsaved-files.mjs';
 import { describeEnvironment } from './environment.mjs';
 
 const AGENT_FOLDERS = /^\.(claude|agents|cursor|grok|opencode)\//;
@@ -113,6 +114,13 @@ function settingsInside(files) {
   return tools.length > 0 ? [`Settings inside pyproject.toml: ${tools.join(', ')}`, ''] : [];
 }
 
+function describeUnsaved() {
+  const files = unsavedFiles(new Repository(project));
+  return files.length === 0
+    ? '0 uncommitted files'
+    : `${files.length} uncommitted ${files.length === 1 ? 'file' : 'files'}: ${nameFiles(files)}. Ask the user to commit or save them first.`;
+}
+
 if (!git('rev-parse', '--show-toplevel')) {
   console.error(`${project} is not a git repository.`);
   process.exitCode = 1;
@@ -122,10 +130,9 @@ if (!git('rev-parse', '--show-toplevel')) {
     .filter((file) => file && !AGENT_FOLDERS.test(file));
   const matching = (pattern) => files.filter((file) => pattern.test(file));
   const gitHooks = activeHooks();
-  const waiting = git('status', '--porcelain').split('\n').filter(Boolean).length;
   console.log(
     [
-      `Branch ${git('branch', '--show-current') || '(none)'}, ${waiting} uncommitted files${waiting > 0 ? '. Ask the user to commit or save them first.' : ''}`,
+      `Branch ${git('branch', '--show-current') || '(none)'}, ${describeUnsaved()}`,
       '',
       'Code:',
       ...Object.entries(CODE).map(([name, pattern]) => `  ${name}: ${matching(pattern).length} files`),
