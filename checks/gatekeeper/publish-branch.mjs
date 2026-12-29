@@ -4,6 +4,7 @@ import { OUR_PRE_PUSH } from '../hooks/only-our-hooks.mjs';
 import { isProtected } from '../hooks/protected-branches.mjs';
 import { SETTINGS_FILE } from '../settings.mjs';
 import { readGit } from './git-data.mjs';
+import { PERSONAL_FILE } from '../personal-settings.mjs';
 import { NotJudged } from './stop.mjs';
 
 const NO_COMMIT = '0'.repeat(40);
@@ -13,7 +14,7 @@ const refOf = ({ lock }) => `refs/heads/${lock.branch}`;
 export function demandReviewerToPublish({ reviewer }) {
   if (!reviewer) {
     throw new NotJudged(
-      `Nothing was fetched from the sandbox: --publish needs a "reviewer" in "gatekeeper" in ${SETTINGS_FILE} on the main branch of origin. A person adds it there, or you leave out --publish.`,
+      `Nothing was fetched from the sandbox: --publish needs a "reviewer" in "gatekeeper" in ${SETTINGS_FILE} on the main branch of origin, or in ${PERSONAL_FILE} in the git folder. A person adds it, or you leave out --publish.`,
     );
   }
 }

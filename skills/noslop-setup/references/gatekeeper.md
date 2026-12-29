@@ -14,6 +14,19 @@ Offer it together with the sandbox for agents. We recommend both. Never turn it 
 
 For [private setup](private-setup.md) use the printed folder and the [verified launcher](protected-launcher.md). Skip the in-place setup below. The private workflow requires no origin, push or pull request. Use the locking and review steps with `--local` only.
 
+## Choices that stay on this computer
+
+In a public project the reviewer and the sandbox are often personal. Put them in `noslop/settings.json` in the git folder (`git rev-parse --git-common-dir`). Git never sends that file.
+
+```json
+{
+  "sandbox": { "program": "docker", "image": "node:22-slim", "install": "npm ci" },
+  "gatekeeper": { "reviewer": { "sandbox": "<name of the reviewer>" } }
+}
+```
+
+It may have `sandbox`, `hooks` and, in `gatekeeper`, only `reviewer`. The choices are added to `checks/settings.json`. Hooks and the sandbox of the project always stay. Your reviewer replaces the reviewer of the project as a whole, also its `model` and `limit`. A green check counts only with the choices it was made with.
+
 ## What is needed for in-place setup
 
 - The [sandbox for the tests](choices.md#sandbox), with Docker or Podman. Without it, nothing is judged.

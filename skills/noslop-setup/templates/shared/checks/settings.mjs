@@ -51,7 +51,7 @@ export class SettingsError extends Error {}
 
 const isOneLine = (value) => typeof value === 'string' && value.trim() !== '' && !/[\r\n]/.test(value);
 
-const isSandbox = ({ program, image, setup, install, toolsOnComputer = false }) =>
+export const isSandbox = ({ program, image, setup, install, toolsOnComputer = false }) =>
   SANDBOX_PROGRAMS.includes(program) &&
   isOneLine(image) &&
   typeof toolsOnComputer === 'boolean' &&

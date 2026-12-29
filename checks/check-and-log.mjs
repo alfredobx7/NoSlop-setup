@@ -5,6 +5,7 @@ import { missingPstack } from './hooks/pstack.mjs';
 import { localBranches } from './log-page/branch-list.mjs';
 import { Log, runText } from './log.mjs';
 import { inTurn } from './one-at-a-time.mjs';
+import { personalFingerprint } from './personal-settings.mjs';
 import { finishTests } from './run-details.mjs';
 import { saveReceipt } from './receipt.mjs';
 import { stopped } from './results.mjs';
@@ -68,12 +69,13 @@ async function runAll(repository, settings, start, log, noNewTest) {
   return { base, run: withTime({ ...start, ...cleaned, tests: finishTests(cleaned.tests), result }) };
 }
 
-function saveGreen(repository, { commit, started, checks, lookAt }) {
+function saveGreen(repository, { commit, started, checks, lookAt }, personal) {
   saveReceipt(repository, repository.treeOf(commit), {
     commit,
     started,
     checks: checks.map(({ name, state, summary }) => ({ name, state, summary })),
     lookAt,
+    personal,
   });
 }
 
@@ -96,12 +98,13 @@ async function checkNow(repository, mode, reason) {
   const start = describeStart(repository, mode, log);
   let shown = { ...start, title: 'The last commit', decisions: [] };
   try {
+    const personal = personalFingerprint(repository);
     const settings = settingsFor(repository, mode);
     const cleaned = await cleanStart(repository, settings, start, reason);
     shown = cleaned.start;
     const { base, run } = await runAll(repository, settings, shown, log, cleaned.noNewTest);
     if (run.result === 'green' && mode === 'full') {
-      saveGreen(repository, run);
+      saveGreen(repository, run, personal);
     }
     log.save(
       run,
