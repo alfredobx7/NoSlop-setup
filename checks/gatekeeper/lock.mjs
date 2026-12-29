@@ -22,7 +22,8 @@ await runCommand(async () => {
   const facts = { repository, task };
   const tree = readTree(repository, await fetchFromSandbox(facts, address, 'tests'));
   const tests = paths.map((path) => lockPath(repository, tree, path));
-  demandGuardedFilesOfMain(readTree(repository, fetchBase(facts).mainCommit), tree, paths);
+  const base = { ...facts, ...fetchBase(facts) };
+  demandGuardedFilesOfMain(base, readTree(repository, base.mainCommit), tree, paths);
   saveLock(repository, task, { ...address, tests });
   const locked = tests.flatMap(({ files }) => files.map(({ path }) => path));
   const message = `The tests of "${task}" are locked: ${nameFirst(locked)}. When the code is ready, run node checks/gatekeeper/judge.mjs ${task}`;
