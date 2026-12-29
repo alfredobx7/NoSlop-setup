@@ -1,22 +1,24 @@
 import { findSandbox } from '../agents/sandbox.mjs';
 import { runAgent, whyItFailed } from '../agents/start.mjs';
 import { outputOf } from '../results.mjs';
+import { PERSONAL_PLACE } from '../personal-settings.mjs';
 import { SETTINGS_FILE } from '../settings.mjs';
 import { withReviewFolder } from './review-folder.mjs';
 import { NotJudged, Stop } from './stop.mjs';
 import { newVerdict } from './verdict.mjs';
 
+const PLACES = `${SETTINGS_FILE} or ${PERSONAL_PLACE}`;
 const LIMIT_FOR_CLAUDE = 2;
 
 function demandReviewer({ task, commit, lock, reviewer }) {
   if (!reviewer) {
     throw new NotJudged(
-      `The task "${task}" is not approved: its checks are green. No reviewer has looked at it yet, because "gatekeeper" in ${SETTINGS_FILE} names no "reviewer". Review the commit ${commit} yourself before you merge it.`,
+      `The task "${task}" is not approved: its checks are green. No reviewer has looked at it yet, because "gatekeeper" names no "reviewer" in ${PLACES}. Review the commit ${commit} yourself before you merge it.`,
     );
   }
   if (reviewer.sandbox.toLowerCase() === lock.sandbox.toLowerCase()) {
     throw new NotJudged(
-      `No reviewer was asked: the code was made in the sandbox "${lock.sandbox}", and nobody reviews their own work. A person names another sandbox for the "reviewer" in ${SETTINGS_FILE}.`,
+      `No reviewer was asked: the code was made in the sandbox "${lock.sandbox}", and nobody reviews their own work. A person names another sandbox for the "reviewer" in ${PLACES}.`,
     );
   }
 }
@@ -24,7 +26,7 @@ function demandReviewer({ task, commit, lock, reviewer }) {
 function limitFor({ agent, name }, { limit }) {
   if (agent === 'codex' && limit !== undefined) {
     throw new NotJudged(
-      `No reviewer was asked: codex in the sandbox "${name}" cannot use "limit". A person removes "limit" of the "reviewer" in ${SETTINGS_FILE}, and "minutes" stops it in time.`,
+      `No reviewer was asked: codex in the sandbox "${name}" cannot use "limit". A person removes "limit" of the "reviewer" in ${PLACES}, and "minutes" stops it in time.`,
     );
   }
   return agent === 'claude' ? String(limit ?? LIMIT_FOR_CLAUDE) : undefined;

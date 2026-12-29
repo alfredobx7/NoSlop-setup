@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { reviewerIn } from './gatekeeper/reviewer-settings.mjs';
 import { isSandbox, readSettings, SettingsError } from './settings.mjs';
 
 export const PERSONAL_FILE = 'noslop/settings.json';
-const PLACE = `${PERSONAL_FILE} in the git folder of this computer`;
+export const PERSONAL_PLACE = `${PERSONAL_FILE} in the git folder of this computer`;
 const KEYS = ['sandbox', 'hooks', 'gatekeeper'];
 const KEYS_OF_GATEKEEPER = ['reviewer'];
 
@@ -17,6 +18,14 @@ function personalText(repository) {
   return existsSync(path) ? readFileSync(path, 'utf8') : null;
 }
 
+function demandRightReviewer(choices) {
+  try {
+    reviewerIn(choices);
+  } catch (error) {
+    throw new PersonalSettingsError(`${PERSONAL_PLACE} is not right: ${error.message}.`);
+  }
+}
+
 export function personalChoices(repository) {
   const text = personalText(repository);
   if (text === null) return {};
@@ -24,20 +33,21 @@ export function personalChoices(repository) {
   try {
     choices = JSON.parse(text);
   } catch (error) {
-    throw new PersonalSettingsError(`${PLACE} could not be read: ${error.message}`);
+    throw new PersonalSettingsError(`${PERSONAL_PLACE} could not be read: ${error.message}`);
   }
   const isRight =
     isObject(choices) &&
     Object.keys(choices).every((key) => KEYS.includes(key)) &&
-    Array.isArray(choices.hooks ?? []) &&
+    (choices.hooks === undefined || Array.isArray(choices.hooks)) &&
     [choices.sandbox, choices.gatekeeper].every((value) => value === undefined || isObject(value)) &&
     Object.keys(choices.gatekeeper ?? {}).every((key) => KEYS_OF_GATEKEEPER.includes(key)) &&
     (choices.sandbox === undefined || isSandbox(choices.sandbox));
   if (!isRight) {
     throw new PersonalSettingsError(
-      `${PLACE} may only have ${KEYS.join(', ')}. "sandbox" needs "program" and "image", and "gatekeeper" may only have ${KEYS_OF_GATEKEEPER.join(', ')}. The rest belongs to the project.`,
+      `${PERSONAL_PLACE} may only have ${KEYS.join(', ')}. "sandbox" needs "program" and "image", and "gatekeeper" may only have ${KEYS_OF_GATEKEEPER.join(', ')}. The rest belongs to the project.`,
     );
   }
+  demandRightReviewer(choices);
   return choices;
 }
 
@@ -59,7 +69,7 @@ export function settingsWithPersonal(repository, text) {
   try {
     return readSettings(JSON.stringify(joined));
   } catch (error) {
-    throw new PersonalSettingsError(`${PLACE} does not fit the project: ${error.message}`);
+    throw new PersonalSettingsError(`${PERSONAL_PLACE} does not fit the project: ${error.message}`);
   }
 }
 
