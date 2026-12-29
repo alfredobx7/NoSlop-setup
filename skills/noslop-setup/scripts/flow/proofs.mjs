@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { hasReceipt } from '../../templates/shared/checks/receipt.mjs';
-import { settingsWithPersonal } from '../../templates/shared/checks/personal-settings.mjs';
+import { PERSONAL_PLACE, settingsWithPersonal } from '../../templates/shared/checks/personal-settings.mjs';
 import { SETTINGS_FILE } from '../../templates/shared/checks/settings.mjs';
 import { AGENT, GIT, hooksIn } from '../../templates/shared/checks/hooks/catalog.mjs';
 import { areGitHooksOn } from '../../templates/shared/checks/hooks/git-hooks-on.mjs';
@@ -57,10 +57,10 @@ function proveChecks(repository, setup) {
     const { tools, hooks, sandbox } = settingsWithPersonal(repository, readIn(repository, SETTINGS_FILE));
     const agreed = chosenHooks(setup);
     if (hooks.length !== agreed.length || !agreed.every((name) => hooks.includes(name))) {
-      return `"hooks" in ${SETTINGS_FILE} is not what the user said yes to: ${agreed.join(', ') || 'none'}. Run add-checks.mjs or update-checks.mjs again.`;
+      return `"hooks" in ${SETTINGS_FILE}, together with ${PERSONAL_PLACE}, is not what the user said yes to: ${agreed.join(', ') || 'none'}. Run add-checks.mjs or update-checks.mjs again.`;
     }
     if ((sandbox?.program ?? NO_SANDBOX) !== chosenSandbox(setup)) {
-      return `"sandbox" in ${SETTINGS_FILE} is not what the user chose: ${chosenSandbox(setup)}. Run flow.mjs sandbox --use <choice> with the answer of the user.`;
+      return `"sandbox" in ${SETTINGS_FILE} or ${PERSONAL_PLACE} is not what the user chose: ${chosenSandbox(setup)}. Run flow.mjs sandbox --use <choice> with the answer of the user.`;
     }
     const around = chosenSandbox(setup) === NO_SANDBOX ? null : goesAroundSandbox(repository);
     if (around) {

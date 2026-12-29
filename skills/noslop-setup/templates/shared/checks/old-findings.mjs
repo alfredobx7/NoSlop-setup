@@ -57,7 +57,7 @@ export async function oldFindings({ repository, settings: chosen, folder, files,
       'noslop',
       'old-findings',
       `${createHash('sha256')
-        .update(`${tool}\n${repository.treeOf(base)}\n${settings}`)
+        .update(`${tool}\n${repository.treeOf(base)}\n${settings}\n${JSON.stringify(chosen.sandbox)}`)
         .digest('hex')}.json`,
     );
   const found = new Map(
