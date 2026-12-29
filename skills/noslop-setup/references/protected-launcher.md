@@ -56,6 +56,12 @@ The builder uses the project's committed files. Local changes, untracked secrets
 
 Use the test-first and review procedure in [the Gatekeeper guide](gatekeeper.md). With a locked task, `node checks/gatekeeper/judge.mjs <task> --local` requests a local branch after approval. Private environments refuse `--publish`. For in-place setups use it only with authorization. Only the user merges. A plain judgement leaves the branch inside the sandbox.
 
+### When the time runs out, or main moves
+
+Keep the task name. The commits of an agent that was stopped can still be fetched and judged, and `--resume` goes on.
+
+A task keeps the commit that it started from. When main has moved, run `git fetch origin` in the project and resume the task. The launcher brings the newest main into the sandbox and asks the agent to rebase.
+
 ## Update or remove
 
 Preserve existing choices on update. Before changing modes, check for unfinished tasks and keep their registrations and private clones until the operator has recovered the work. On removal, follow [the removal guide](update.md). Delete only confirmed disposable task directories and matching registrations after the user's approval.
