@@ -18,7 +18,7 @@ export function createDraft(source) {
   }
   mkdirSync(hostRoot(), { recursive: true, mode: 0o700 });
   const repository = new Repository(prepareSource(hostRoot(), source.folder, base));
-  repository.git('branch', '-m', 'main');
+  repository.git('branch', '-M', 'main');
   repository.git('switch', '-c', 'setup/noslop');
   const folder = canonical(repository.folder);
   const draft = { folder, source: canonical(source.folder), base };
