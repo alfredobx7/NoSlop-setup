@@ -5,12 +5,12 @@ import { settingsFor } from '../settings-for.mjs';
 import { GIT, hooksIn } from './catalog.mjs';
 
 const HOOK_FILE = 'pre-push';
-const OURS = /NoSlop|git-hook\.mjs/;
+export const OUR_HOOK = /NoSlop|git-hook\.mjs/;
 
 export function areGitHooksOn(repository) {
   const folder = repository.git('rev-parse', '--path-format=absolute', '--git-path', 'hooks');
   return [join(folder, HOOK_FILE), join(dirname(folder), HOOK_FILE)].some(
-    (path) => existsSync(path) && OURS.test(readFileSync(path, 'utf8')),
+    (path) => existsSync(path) && OUR_HOOK.test(readFileSync(path, 'utf8')),
   );
 }
 

@@ -1,0 +1,25 @@
+id: one-way-to-find-tools
+language: JavaScript
+severity: error
+message: >-
+  Importing findTools() is banned here: it does not know what the user chose in checks/settings.json, so tools that are on are called missing. Use readAreas() from checks/environment/tools/tool-areas.mjs, and give it the settings.
+files:
+  - "checks/**"
+  - "skills/noslop-setup/**"
+ignores:
+  - "**/tool-areas.mjs"
+rule:
+  any:
+    - kind: import_specifier
+      regex: '^findTools\b'
+    - kind: export_specifier
+      regex: '^findTools\b'
+    - kind: import_statement
+      regex: 'find-tools\.mjs'
+      has:
+        kind: namespace_import
+        stopBy: end
+    - kind: export_statement
+      regex: '^export\s*\*[^;]*find-tools\.mjs'
+    - kind: call_expression
+      regex: '^import\([^)]*find-tools\.mjs'
