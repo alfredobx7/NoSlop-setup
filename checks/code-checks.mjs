@@ -1,4 +1,3 @@
-import { withCopyOf } from './code-copy.mjs';
 import { compareFindings } from './findings.mjs';
 import { oldFindings } from './old-findings.mjs';
 import { outputOf, plural, problemAs, skipped } from './results.mjs';
@@ -48,7 +47,8 @@ function onlyFilesInGit(repository, results) {
   );
 }
 
-export async function checkCode({ repository, settings, folder, base, changes, mode }) {
+export async function checkCode(context) {
+  const { repository, settings, folder, base, changes, mode, commands } = context;
   const isFast = mode === 'fast';
   const waits = (name) => isFast && name === 'typescript' && isSplitProject(folder);
   const codeTools = settings.tools.filter((name) => name !== SECRETS && !waits(name));
@@ -57,16 +57,13 @@ export async function checkCode({ repository, settings, folder, base, changes, m
       ? secretsInFiles(folder, changes)
       : secretsInHistory(repository, base, 'HEAD')
     : null;
-  const found = await runTools(codeTools, folder, (work) => withCopyOf(repository, 'HEAD', settings.alsoCopy, work));
+  const found = await runTools(codeTools, folder, commands);
   const results = isFast ? onlyFilesInGit(repository, found) : found;
   const secrets = await secretSearch;
   const newSecrets = secrets && isFast ? withoutOldSecrets(repository, folder, base, changes, secrets) : secrets;
   const old = await oldFindings(
-    repository,
-    folder,
-    base,
+    context,
     codeTools.filter((name) => results.get(name).findings.length > 0),
-    settings.alsoCopy,
   );
   const renames = new Map(changes.filter(({ status }) => status === 'R').map(({ from, file }) => [from, file]));
   const hide = hideSecrets(repository, folder, secrets?.findings ?? []);

@@ -54,7 +54,7 @@ test('a change of the index during the check stops the commit', { skip: ONLY_POS
   const p = snapshotProject(t);
   p.stage('src/value.js', CLEAN.replace('1', '2'));
   p.write('.git/later.js', SECRET);
-  const variables = duringSecretSearch(p, 'cp .git/later.js src/value.js && git add src/value.js');
+  const variables = duringSecretSearch(t, p, 'cp .git/later.js src/value.js && git add src/value.js');
   const result = p.hook(variables);
   assert.equal(result.status, 1, result.output);
   assert.match(result.output, /changed/i);

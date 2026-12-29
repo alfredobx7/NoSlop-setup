@@ -1,9 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
-import { FORMAT_TOOLS } from './format-tools.mjs';
+import { BIOME, FORMAT_TOOLS } from './format-tools.mjs';
+import { programOutside, SUFFIX } from './installed-programs.mjs';
 import { run } from './process.mjs';
-import { nodeTool, packageFolder, pythonTool, SUFFIX } from './tool-places.mjs';
-import { checkArguments, readFindings } from './typescript.mjs';
+import { onThisComputer } from './sandbox/computer.mjs';
+import { checkArguments, isSplitProject, readFindings } from './typescript.mjs';
 
 function parseJson(text) {
   const start = text.search(/[[{]/);
@@ -17,8 +18,7 @@ const TOOLS = {
   ...FORMAT_TOOLS,
   biome: {
     title: 'Biome',
-    command: (project) =>
-      nodeTool(project, '@biomejs/biome', ['bin', 'biome'], 'lint', '--reporter=json', '--max-diagnostics=none', '.'),
+    needs: () => [BIOME, ['lint', '--reporter=json', '--max-diagnostics=none', '.']],
     read: ({ stdout }) => {
       const { diagnostics } = parseJson(stdout);
       const broken = diagnostics.find(
@@ -41,8 +41,8 @@ const TOOLS = {
   },
   'ast-grep': {
     title: 'ast-grep',
-    command: (project) => [
-      join(packageFolder(project, '@ast-grep/cli'), `ast-grep${SUFFIX}`),
+    needs: () => [
+      { program: 'ast-grep', packageName: '@ast-grep/cli', script: [`ast-grep${SUFFIX}`], isNative: true },
       [
         'scan',
         '--json=compact',
@@ -62,13 +62,15 @@ const TOOLS = {
   },
   typescript: {
     title: 'TypeScript',
-    command: (project) =>
-      nodeTool(project, 'typescript', ['bin', 'tsc'], ...checkArguments(project), '--pretty', 'false'),
+    needs: (project) => [
+      { program: 'tsc', packageName: 'typescript', script: ['bin', 'tsc'], writesFiles: isSplitProject(project) },
+      [...checkArguments(project), '--pretty', 'false'],
+    ],
     read: (result, _options, runAgain) => readFindings(result, runAgain),
   },
   pyright: {
     title: 'Pyright',
-    command: (project) => nodeTool(project, 'pyright', ['index.js'], '--outputjson'),
+    needs: () => [{ program: 'pyright', packageName: 'pyright', script: ['index.js'] }, ['--outputjson']],
     read: ({ stdout }) =>
       parseJson(stdout).generalDiagnostics.map(({ file, range, rule, message, severity }) => ({
         file,
@@ -80,8 +82,8 @@ const TOOLS = {
   },
   ruff: {
     title: 'Ruff',
-    command: (project) => [
-      pythonTool(project, 'ruff'),
+    needs: () => [
+      { program: 'ruff' },
       ['check', '--ignore-noqa', '--no-respect-gitignore', '--no-cache', '--output-format', 'json', '.'],
     ],
     read: ({ stdout }) =>
@@ -95,8 +97,8 @@ const TOOLS = {
   },
   gitleaks: {
     title: 'gitleaks',
-    command: (_project, { scope = ['dir', '.'], settings = 'gitleaks.toml' }) => [
-      'gitleaks',
+    needs: (_project, { scope = ['dir', '.'], settings = 'gitleaks.toml' }) => [
+      { program: 'gitleaks', isNotOfTheProject: true },
       [
         ...scope,
         '--config',
@@ -132,8 +134,10 @@ const TOOLS = {
 
 export const toolTitle = (name) => TOOLS[name].title;
 
-const normalizeFile = (project, file) =>
-  file ? relative(project, resolve(project, file)).replaceAll('\\', '/') : '(project)';
+function normalizeFile(project, file, root) {
+  const inside = root && file?.startsWith(`${root}/`) ? file.slice(root.length + 1) : file;
+  return file ? relative(project, resolve(project, inside)).replaceAll('\\', '/') : '(project)';
+}
 
 function lineReader(project) {
   const files = new Map();
@@ -153,15 +157,19 @@ export async function runTool(name, project, options = {}) {
     if (options.problem) {
       throw new Error(options.problem);
     }
-    const [command, args] = tool.command(project, options);
-    result = await run(command, args, { folder: project });
+    const [needs, args] = tool.needs(project, options);
+    const place = options.place ?? onThisComputer({ folder: project, files: [] });
+    const start = (extra = []) =>
+      needs.isNotOfTheProject
+        ? run(programOutside(needs.program), args, { folder: project })
+        : place.runTool(needs, [...args, ...extra]);
+    result = await start();
     if (result.startError) {
       throw new Error(result.startError.code === 'ENOENT' ? 'it is not installed' : result.startError.message);
     }
     const codeOf = lineReader(project);
-    const runAgain = (extra) => run(command, [...args, ...extra], { folder: project });
-    const findings = (await tool.read(result, options, runAgain)).map((finding) => {
-      const file = normalizeFile(project, finding.file);
+    const findings = (await tool.read(result, options, start)).map((finding) => {
+      const file = normalizeFile(project, finding.file, result.root);
       return { ...finding, file, code: name === 'gitleaks' ? '' : codeOf(file, finding.line) };
     });
     return { ...result, findings, problem: null };

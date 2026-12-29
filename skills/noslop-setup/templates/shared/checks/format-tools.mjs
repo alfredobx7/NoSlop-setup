@@ -1,5 +1,3 @@
-import { nodeTool, pythonTool } from './tool-places.mjs';
-
 const ADVICE = 'This file is not formatted. Run node checks/format.mjs, and commit the result.';
 const NOT_FORMATTED = 'unformatted';
 
@@ -35,20 +33,21 @@ export function readRuff({ exitCode, stdout, stderr }) {
     .map(({ filename }) => unformatted(filename));
 }
 
-const biome = (project, ...args) => nodeTool(project, '@biomejs/biome', ['bin', 'biome'], 'format', ...args, '.');
-const ruff = (project, ...args) => [pythonTool(project, 'ruff'), ['format', '--no-cache', ...args, '.']];
+export const BIOME = { program: 'biome', packageName: '@biomejs/biome', script: ['bin', 'biome'] };
+const biome = (...args) => [BIOME, ['format', ...args, '.']];
+const ruff = (...args) => [{ program: 'ruff' }, ['format', '--no-cache', ...args, '.']];
 
 export const FORMAT_TOOLS = {
   'biome-format': {
     title: 'Biome format',
-    command: (project) => biome(project, '--reporter=json', '--max-diagnostics=none'),
+    needs: () => biome('--reporter=json', '--max-diagnostics=none'),
     read: readBiome,
-    write: (project) => biome(project, '--write'),
+    write: biome('--write'),
   },
   'ruff-format': {
     title: 'Ruff format',
-    command: (project) => ruff(project, '--check', '--output-format', 'json'),
+    needs: () => ruff('--check', '--output-format', 'json'),
     read: readRuff,
-    write: (project) => ruff(project),
+    write: ruff(),
   },
 };

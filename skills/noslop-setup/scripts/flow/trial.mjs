@@ -27,10 +27,12 @@ function readError(text) {
   return [name.trim(), { file: file.trim(), text: `${rest.join('|')}\n` }];
 }
 
-const toolTrial = (tool) => ({
+const toolTrial = (tool, settings, files) => ({
   name: tool,
   finds: async (copy, file) => {
-    const { findings, problem } = await runTool(tool, copy);
+    const { findings, problem } = await withCommands(settings, { folder: copy, files }, (place) =>
+      runTool(tool, copy, { place }),
+    );
     if (problem) {
       throw new Error(problem);
     }
@@ -94,7 +96,10 @@ export async function tryEveryTool(repository, given = []) {
   const { tools, ownChecks, alsoCopy } = settings;
   const files = repository.filesIn('HEAD');
   const errors = { ...ERRORS, ...Object.fromEntries(given.map(readError)) };
-  const trials = [...tools.map(toolTrial), ...ownChecks.map((check) => ownTrial(check, settings, files))];
+  const trials = [
+    ...tools.map((tool) => toolTrial(tool, settings, files)),
+    ...ownChecks.map((check) => ownTrial(check, settings, files)),
+  ];
   const withoutError = trials.filter(({ name }) => !errors[name]).map(({ name }) => name);
   if (withoutError.length > 0) {
     return `Give an error that each of these should stop: ${withoutError.join(', ')}. Write ${HOW_TO_GIVE_AN_ERROR}, once for each. It is tried in a copy, so nothing in the project changes.`;

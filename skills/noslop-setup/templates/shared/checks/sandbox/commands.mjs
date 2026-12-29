@@ -1,30 +1,15 @@
-import { statSync } from 'node:fs';
-import { join } from 'node:path';
 import { withFolder } from '../code-copy.mjs';
-import { run } from '../process.mjs';
+import { onThisComputer } from './computer.mjs';
 import { inContainer } from './container.mjs';
 
 const IS_CLOSED =
   'set -e; id -u; cat /proc/net/route; test "$(id -u)" = 1000; test "$(wc -l < /proc/net/route)" -le 1; test ! -e /var/run/docker.sock';
 
-const stampOf = (path) => {
-  const found = statSync(path, { throwIfNoEntry: false });
-  return found ? `${found.size} ${found.mtimeMs}` : 'missing';
-};
-
-function onThisComputer({ mostSeconds }, { folder }) {
-  return {
-    run: (command) => run(command, [], { folder, shell: true, mostSeconds }),
-    runProgram: ([program, ...args]) =>
-      run(program === 'node' ? process.execPath : program, args, { folder, mostSeconds }),
-    send: async () => {},
-    stamps: async (files) => files.map((file) => stampOf(join(folder, file))),
-    close: async () => {},
-  };
-}
-
 export async function withCommands(settings, project, work) {
-  const commands = settings.sandbox ? inContainer(settings, project) : onThisComputer(settings, project);
+  const computer = onThisComputer(project, settings.mostSeconds);
+  const chosen = settings.sandbox ? inContainer(settings, project) : computer;
+  const { runTool } = settings.sandbox?.toolsOnComputer ? computer : chosen;
+  const commands = { ...chosen, runTool };
   try {
     return await work(commands);
   } finally {

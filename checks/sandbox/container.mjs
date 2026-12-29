@@ -1,16 +1,17 @@
-import '../installed-programs.mjs';
+import { programOutside } from '../installed-programs.mjs';
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { cleanEnvironment, run } from '../process.mjs';
 import { SettingsError } from '../settings.mjs';
-import { checkProgram, imageFor, OUTSIDE_THE_PROJECT } from './image.mjs';
+import { checkProgram, imageFor, OUTSIDE_THE_PROJECT, PLACES_OF_TOOLS } from './image.mjs';
 import { withPackageManagerOf } from './package-manager.mjs';
 import { tarOf } from './tar.mjs';
 
 const INSTALLED = ['node_modules', '.venv', 'venv', '.tools'];
+const PROGRAMS_OF_TOOLS = /^((\.venv|venv|\.tools)|node_modules\/(\.bin|@biomejs|@ast-grep|typescript|pyright))(\/|$)/;
 const ISOLATION = [
   '--network=none',
   '--cap-drop=ALL',
@@ -21,12 +22,17 @@ const ISOLATION = [
 const PYTHON_PLACES = 'PYTHONPATH=/project:/project/src';
 const PROXIES = ['HTTP_PROXY', 'HTTPS_PROXY', 'FTP_PROXY', 'ALL_PROXY', 'NO_PROXY'];
 const NO_PROXY_ADDRESSES = PROXIES.flatMap((name) => [name, name.toLowerCase()]).map((name) => `--env=${name}=`);
+const IS_MISSING = 127;
+const IN_OWN_COPY = 'copy=$(mktemp -d) && cp -a /project/. "$copy" && cd "$copy" && ';
 const LIVE_UNTIL_THE_CHECK_ENDS = 'echo ready; exec cat';
 const SOME_FILES_ARE_MISSING = 123;
 const NEVER_STARTED = /^(OCI runtime exec failed|Error response from daemon|Error: (crun|runc|no container|can only))/;
 
-function filesToSend(folder, filesInGit) {
-  const found = new Set(filesInGit.filter((file) => existsSync(join(folder, file))));
+const quoted = (word) => `'${word.replaceAll("'", "'\\''")}'`;
+
+function filesToSend(folder, filesInGit, alsoCopy) {
+  const isSent = (file) => !PROGRAMS_OF_TOOLS.test(file) && existsSync(join(folder, file));
+  const found = new Set(filesInGit.filter(isSent));
   const walk = (inside) => {
     for (const entry of readdirSync(join(folder, inside), { withFileTypes: true })) {
       const file = `${inside}${entry.name}`;
@@ -40,7 +46,13 @@ function filesToSend(folder, filesInGit) {
       }
     }
   };
-  walk('');
+  for (const file of (alsoCopy ?? ['']).filter(isSent)) {
+    if (statSync(join(folder, file)).isDirectory()) {
+      walk(file === '' ? '' : `${file.replace(/\/$/, '')}/`);
+    } else {
+      found.add(file);
+    }
+  }
   return [...found];
 }
 
@@ -57,7 +69,7 @@ function startContainer(program, image, mainFolder) {
     ...NO_PROXY_ADDRESSES,
     `--env=${PYTHON_PLACES}`,
   ];
-  const child = spawn(program, [...options, image, 'sh', '-c', LIVE_UNTIL_THE_CHECK_ENDS], {
+  const child = spawn(programOutside(program), [...options, image, 'sh', '-c', LIVE_UNTIL_THE_CHECK_ENDS], {
     cwd: OUTSIDE_THE_PROJECT,
     env: cleanEnvironment(),
     windowsHide: true,
@@ -90,13 +102,13 @@ function withStartError(result) {
     : result;
 }
 
-export function inContainer({ sandbox, mostSeconds }, { folder, files, packagesFrom, mainFolder }) {
+export function inContainer({ sandbox, mostSeconds }, { folder, files, packagesFrom, mainFolder, alsoCopy }) {
   const { program } = sandbox;
   const change = packagesFrom ? withPackageManagerOf(packagesFrom) : undefined;
   let starting = null;
 
   const execIn = ({ name }, args, options = {}) =>
-    run(program, ['exec', ...(options.input ? ['--interactive'] : []), name, ...args], {
+    run(programOutside(program), ['exec', ...(options.input ? ['--interactive'] : []), name, ...args], {
       folder: OUTSIDE_THE_PROJECT,
       ...options,
     });
@@ -117,7 +129,10 @@ export function inContainer({ sandbox, mostSeconds }, { folder, files, packagesF
   const ready = async () => {
     if (starting === null) {
       const container = start();
-      starting = { container, sent: container.then((started) => sendTo(started, filesToSend(folder, files))) };
+      starting = {
+        container,
+        sent: container.then((started) => sendTo(started, filesToSend(folder, files, alsoCopy))),
+      };
     }
     await starting.sent;
     return starting.container;
@@ -126,6 +141,21 @@ export function inContainer({ sandbox, mostSeconds }, { folder, files, packagesF
   const exec = async (args) => {
     const result = await execIn(await ready(), args, { mostSeconds });
     return { ...withStartError(result), command: args.join(' ') };
+  };
+
+  const runTool = async ({ program: name, writesFiles }, args) => {
+    const command = [name, ...args].map(quoted).join(' ');
+    const result = await exec([
+      'sh',
+      '-c',
+      `${writesFiles ? IN_OWN_COPY : ''}export PATH=${PLACES_OF_TOOLS} && exec ${command}`,
+    ]);
+    if (result.exitCode === IS_MISSING) {
+      throw new Error(
+        `${name} is not in the sandbox. Add it with its exact version to checks/tools.json, or to the packages that "install" in checks/settings.json installs.`,
+      );
+    }
+    return { ...result, root: '/project', command: [name, ...args].join(' ') };
   };
 
   const stamps = async (names) => {
@@ -143,6 +173,7 @@ export function inContainer({ sandbox, mostSeconds }, { folder, files, packagesF
   return {
     run: (command) => exec(['sh', '-c', command]),
     runProgram: exec,
+    runTool,
     send: async (given) => (starting ? sendTo(await ready(), given) : undefined),
     stamps,
     close: async () => {
