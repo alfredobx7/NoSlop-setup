@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { accessSync, constants, existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { asTheUserHadIt } from '../installed-programs.mjs';
-import { settingsFor } from '../settings-for.mjs';
+import { projectSettingsNow } from '../settings-for.mjs';
 import { onlyOurHooksIn } from './only-our-hooks.mjs';
 import { Stop } from './stop.mjs';
 
@@ -11,7 +11,7 @@ const CLIENT_HOOK =
   /^(applypatch-msg|pre-applypatch|post-applypatch|pre-commit|pre-merge-commit|prepare-commit-msg|commit-msg|post-commit|pre-rebase|post-checkout|post-merge|pre-push|post-rewrite|pre-auto-gc)$/;
 
 const folderFor = (repository) => {
-  const { ownHooks } = settingsFor(repository, 'fast');
+  const { ownHooks } = projectSettingsNow(repository);
   return ownHooks ? join(repository.folder, ownHooks) : null;
 };
 

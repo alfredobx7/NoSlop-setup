@@ -1,6 +1,7 @@
-import { existsSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { readdirSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { readJson, writeWhole } from './files.mjs';
+import { personalFingerprint } from './personal-settings.mjs';
 
 const RECEIPTS_TO_KEEP = 100;
 
@@ -24,5 +25,6 @@ export const readReceipt = (repository, tree) => readJson(join(folderOf(reposito
 
 export function hasReceipt(repository, revision) {
   const tree = repository.treeOf(revision);
-  return tree !== null && existsSync(join(folderOf(repository), `${tree}.json`));
+  const receipt = tree !== null && readReceipt(repository, tree);
+  return Boolean(receipt) && (receipt.personal ?? null) === personalFingerprint(repository);
 }

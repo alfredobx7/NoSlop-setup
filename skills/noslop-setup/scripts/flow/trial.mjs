@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { withCopyOf } from '../../templates/shared/checks/code-copy.mjs';
 import { outputOf } from '../../templates/shared/checks/results.mjs';
-import { readSettings, SETTINGS_FILE } from '../../templates/shared/checks/settings.mjs';
+import { settingsFor } from '../../templates/shared/checks/settings-for.mjs';
 import { withCommands } from '../../templates/shared/checks/sandbox/commands.mjs';
 import { runTool } from '../../templates/shared/checks/tools.mjs';
 
@@ -92,7 +92,7 @@ async function missedIn(copy, trials, errors) {
 }
 
 export async function tryEveryTool(repository, given = []) {
-  const settings = readSettings(repository.read('HEAD', SETTINGS_FILE));
+  const settings = settingsFor(repository, 'full');
   const { tools, ownChecks, alsoCopy } = settings;
   const files = repository.filesIn('HEAD');
   const errors = { ...ERRORS, ...Object.fromEntries(given.map(readError)) };

@@ -5,7 +5,8 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { hasReceipt } from '../../templates/shared/checks/receipt.mjs';
-import { readSettings, SETTINGS_FILE } from '../../templates/shared/checks/settings.mjs';
+import { settingsWithPersonal } from '../../templates/shared/checks/personal-settings.mjs';
+import { SETTINGS_FILE } from '../../templates/shared/checks/settings.mjs';
 import { AGENT, GIT, hooksIn } from '../../templates/shared/checks/hooks/catalog.mjs';
 import { areGitHooksOn } from '../../templates/shared/checks/hooks/git-hooks-on.mjs';
 import { hookFiles } from '../agent-hooks.mjs';
@@ -53,7 +54,7 @@ function goesAroundSandbox(repository) {
 
 function proveChecks(repository, setup) {
   try {
-    const { tools, hooks, sandbox } = readSettings(readIn(repository, SETTINGS_FILE));
+    const { tools, hooks, sandbox } = settingsWithPersonal(repository, readIn(repository, SETTINGS_FILE));
     const agreed = chosenHooks(setup);
     if (hooks.length !== agreed.length || !agreed.every((name) => hooks.includes(name))) {
       return `"hooks" in ${SETTINGS_FILE} is not what the user said yes to: ${agreed.join(', ') || 'none'}. Run add-checks.mjs or update-checks.mjs again.`;
@@ -82,7 +83,7 @@ function proveChecks(repository, setup) {
 async function proveSandbox(repository) {
   try {
     const { problemWithIsolation } = await import(pathToFileURL(join(repository.folder, SANDBOX)).href);
-    const settings = readSettings(readIn(repository, SETTINGS_FILE));
+    const settings = settingsWithPersonal(repository, readIn(repository, SETTINGS_FILE));
     return await problemWithIsolation(settings, { folder: repository.folder, files: repository.filesNow() });
   } catch (error) {
     return error.message;

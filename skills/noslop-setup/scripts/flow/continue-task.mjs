@@ -1,5 +1,6 @@
 import { whyItFailed } from '../../templates/shared/checks/agents/start.mjs';
 import { Repository } from '../../templates/shared/checks/git.mjs';
+import { personalChoices } from '../../templates/shared/checks/personal-settings.mjs';
 import { launchRegistered, restrictedHost } from './protected.mjs';
 import { connectTask } from './task-remote.mjs';
 
@@ -32,7 +33,7 @@ async function bringNewest(host, repository, task, { compared, newest }) {
 
 export async function continueTask(api, repository, { task, work }) {
   const { project, base, agent } = task;
-  const host = restrictedHost(api, { project, base, agent });
+  const host = restrictedHost(api, { project, base, agent, personal: personalChoices(repository) });
   await api.verifyTask(host, task);
   connectTask(repository, task);
   const compared = comparedBranch(repository, base);

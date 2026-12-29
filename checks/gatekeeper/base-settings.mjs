@@ -1,4 +1,5 @@
-import { readSettings, SETTINGS_FILE } from '../settings.mjs';
+import { PersonalSettingsError, settingsWithPersonal } from '../personal-settings.mjs';
+import { SETTINGS_FILE } from '../settings.mjs';
 import { reviewerIn } from './reviewer-settings.mjs';
 import { NotJudged } from './stop.mjs';
 
@@ -24,9 +25,12 @@ function branchIn({ base }) {
 
 export function readBaseSettings(repository, commit) {
   try {
-    const settings = readSettings(repository.read(commit, SETTINGS_FILE));
+    const settings = settingsWithPersonal(repository, repository.read(commit, SETTINGS_FILE));
     return { settings, baseBranch: branchIn(settings), attempts: attemptsIn(settings), reviewer: reviewerIn(settings) };
   } catch (error) {
+    if (error instanceof PersonalSettingsError) {
+      throw new NotJudged(`Nothing was judged: ${error.message} A person corrects it on this computer.`);
+    }
     throw new NotJudged(
       `Nothing was judged: the gatekeeper cannot use ${SETTINGS_FILE} on the main branch of origin (${error.message}). A person corrects it there.`,
     );

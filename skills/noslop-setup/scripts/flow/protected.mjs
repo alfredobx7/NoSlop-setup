@@ -5,6 +5,7 @@ import { runAgent, whyItFailed } from '../../templates/shared/checks/agents/star
 import { findSandbox } from '../../templates/shared/checks/agents/sandbox.mjs';
 import { proveClosed } from '../../templates/shared/checks/agents/proof.mjs';
 import { reviewerIn } from '../../templates/shared/checks/gatekeeper/reviewer-settings.mjs';
+import { joinPersonal, personalChoices } from '../../templates/shared/checks/personal-settings.mjs';
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -25,13 +26,13 @@ async function verifyBase(repository, consent, local, selected = undefined) {
   if (consent.agentMode !== 'gatekeeper') return repository.commitOf('HEAD');
   const main = local ?? repository.commitOf('origin/main');
   const settings = main && repository.tryGit('show', `${main}:checks/settings.json`);
-  const config = settings && JSON.parse(settings);
+  const config = settings && joinPersonal(JSON.parse(settings), personalChoices(repository));
   if (local && (config?.base !== 'origin/main' || (selected && config.gatekeeper?.reviewer?.sandbox !== selected))) {
     throw new Error('The reviewer or base differs from the private setup.');
   }
   if (!config?.gatekeeper?.reviewer?.sandbox || config.sandbox?.program !== consent.sandbox) {
     throw new Error(
-      'Gatekeeper needs a separate reviewer and matching test isolation on origin/main. For a new installation, run flow.mjs draft on clean local main.',
+      'Gatekeeper needs a separate reviewer and matching test isolation, in the project or among the personal choices of this computer. For a new installation, run flow.mjs draft on clean local main.',
     );
   }
   try {
@@ -54,13 +55,15 @@ export async function proveAgentMode(repository, setup, live, agentTest, pause =
   const base = await verifyBase(repository, consent, local, setup.records.reviewer?.sandbox);
   if (!agentTest) throw new Error('Confirm model usage with --live --agent-test before verifying agents.');
   if (consent.agentMode === 'gatekeeper') {
-    const config = JSON.parse(repository.git('show', `${base}:checks/settings.json`));
+    const settings = JSON.parse(repository.git('show', `${base}:checks/settings.json`));
+    const config = joinPersonal(settings, personalChoices(repository));
     const reviewer = reviewerIn(config);
     await proveReader(await findSandbox(reviewer.sandbox), runAgent, reviewer.model);
   }
   const api = await runtime();
   const { prepareSource, execute } = api;
   const { trial } = await import(new URL('../agent-trial.mjs', import.meta.url).href);
+  const personal = personalChoices(repository);
   const root = hostRoot();
   mkdirSync(root, { recursive: true, mode: 0o700 });
   for (const agent of consent.agents) {
@@ -73,7 +76,7 @@ export async function proveAgentMode(repository, setup, live, agentTest, pause =
     try {
       const task = await trial({ execute, project, agent, base }, created);
       if (pause) await waitForLogin(task.name, process.stdin, process.stdout);
-      await proveWriter(asRealTask(api, repository), restrictedHost(api, { project, agent, base }), task);
+      await proveWriter(asRealTask(api, repository), restrictedHost(api, { project, agent, base, personal }), task);
     } finally {
       if (box) await stopTrial(execute, box);
     }
@@ -100,7 +103,7 @@ export function restrictedHost(api, options) {
 
 export function launchRegistered(api, repository, host, task, work) {
   const settings = repository.tryGit('show', `${host.base}:checks/settings.json`);
-  const install = settings ? projectTools(JSON.parse(settings), host.project) : [];
+  const install = settings ? projectTools(joinPersonal(JSON.parse(settings), host.personal ?? {}), host.project) : [];
   return api.runTask(host, task, work, install);
 }
 
