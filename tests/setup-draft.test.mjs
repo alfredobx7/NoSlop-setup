@@ -39,7 +39,7 @@ test('install checks privately before configuring Gatekeeper without origin or a
   assert.equal(flow('done', 'reviewer', '--answer', 'Configured').status, 1);
   assert.match(done('reviewer', '--reviewer', 'review-box', '--answer', 'Use review-box'), /Next: sandbox/);
   assert.equal(repo.git('remote'), '');
-  assert.equal(project.git('status', '--porcelain'), '');
+  assert.equal(project.git('status', '--porcelain'), '?? .agents/');
   assert.equal(project.git('branch', '--format=%(refname:short)'), 'main');
   assert.equal(flow('done', 'placement', '--keep', 'private', '--answer', 'Keep').status, 1);
   assert.equal(run(folder, 'work.mjs', '--agent', 'codex', '--task', 'unused').status, 1);

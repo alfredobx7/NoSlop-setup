@@ -11,6 +11,7 @@ import { stopped } from './results.mjs';
 import { runChecks } from './run-checks.mjs';
 import { SECRETS } from './secrets.mjs';
 import { settingsFor } from './settings-for.mjs';
+import { filesNotInCommit, nameFiles } from './unsaved-files.mjs';
 
 const NOT_SEARCHED = '(hidden, because the search for secrets could not run)';
 
@@ -82,7 +83,7 @@ function whyNotNow(repository, mode) {
   }
   return repository.isClean()
     ? missingPstack(repository)
-    : 'Commit or remove your changes first. A push check is for one exact commit.';
+    : `Commit or remove your changes first: ${nameFiles(filesNotInCommit(repository))}. A push check is for one exact commit.`;
 }
 
 async function checkNow(repository, mode, reason) {

@@ -3,6 +3,7 @@ import { Repository } from '../../templates/shared/checks/git.mjs';
 import { readReceipt } from '../../templates/shared/checks/receipt.mjs';
 import { activeBase } from '../../templates/shared/checks/agents/activation.mjs';
 import { verifyDraft } from './draft.mjs';
+import { nameFiles, unsavedFiles } from '../../templates/shared/checks/unsaved-files.mjs';
 
 const BRANCH = 'refs/heads/setup/noslop';
 
@@ -31,9 +32,10 @@ function sourceOf({ draft }, keep) {
   if (source.commitOf('refs/heads/main') !== draft.base) {
     throw new Error('The original project has a new commit on main. Start a fresh draft.');
   }
-  if (keep !== 'private' && !source.isClean()) {
+  const unsaved = keep === 'private' ? [] : unsavedFiles(source);
+  if (unsaved.length > 0) {
     throw new Error(
-      `The original project has files that are not committed: ${draft.source}. Ask the user to commit or move them, and try again.`,
+      `The original project has files that are not committed: ${nameFiles(unsaved)}, in ${draft.source}. Ask the user to commit or move them, and try again.`,
     );
   }
   return source;
