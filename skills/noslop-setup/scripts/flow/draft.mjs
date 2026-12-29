@@ -4,6 +4,7 @@ import { prepareSource } from '../../templates/shared/checks/agents/host-state.m
 import { reviewerIn } from '../../templates/shared/checks/gatekeeper/reviewer-settings.mjs';
 import { Repository } from '../../templates/shared/checks/git.mjs';
 import { writeWhole } from '../../templates/shared/checks/files.mjs';
+import { nameFiles, unsavedFiles } from '../../templates/shared/checks/unsaved-files.mjs';
 import { hostRoot, requireVerifiedMode } from './agent-mode.mjs';
 import { findPath } from './find-path.mjs';
 import { saveSetup } from './record.mjs';
@@ -25,8 +26,14 @@ export function createDraft(source) {
       'A private setup compares with main, and this project has no branch named main. Commit first in a new project. If the main branch has another name, use the setup in the project itself with flow.mjs start.',
     );
   }
-  if (source.commitOf('HEAD') !== base || !source.isClean()) {
-    throw new Error('Start from a clean checkout of committed local main. Your files were not moved.');
+  if (source.commitOf('HEAD') !== base) {
+    throw new Error('Start from local main: git switch main. Your files were not moved.');
+  }
+  const unsaved = unsavedFiles(source);
+  if (unsaved.length > 0) {
+    throw new Error(
+      `The private setup copies only committed files, and these are not committed: ${nameFiles(unsaved)}. Ask the user to commit or move them, and try again. Your files were not moved.`,
+    );
   }
   mkdirSync(hostRoot(), { recursive: true, mode: 0o700 });
   const repository = new Repository(prepareSource(hostRoot(), source.folder, base));

@@ -3,17 +3,18 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { Repository } from '../checks/git.mjs';
+import { CODEX, install } from './installed-skill.mjs';
 import { createProject } from './temporary-project.mjs';
-
-const scripts = fileURLToPath(new URL('../skills/noslop-setup/scripts/', import.meta.url));
 
 export function draft(t, hosted = false) {
   const home = mkdtempSync(join(tmpdir(), 'noslop-home-'));
   t.after(() => rmSync(home, { recursive: true, force: true }));
   const project = createProject(t);
   project.commit('Initial commit');
+  const download = install(project, '--agents', 'codex');
+  assert.equal(download.status, 0, download.output);
+  const scripts = join(project.folder, CODEX, 'scripts');
   if (hosted) project.git('remote', 'add', 'origin', 'https://example.invalid/project');
   const run = (folder, script, ...args) => {
     const { status, stdout, stderr } = spawnSync(process.execPath, [join(scripts, script), ...args], {
