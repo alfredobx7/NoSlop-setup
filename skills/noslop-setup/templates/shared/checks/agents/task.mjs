@@ -3,7 +3,7 @@ import { realpathSync } from 'node:fs';
 import { posix } from 'node:path';
 import { installedSandbox as sbx } from './sandbox.mjs';
 import { agentCommand, checkLimit, whyItFailed } from './start.mjs';
-import { Stop } from './stop.mjs';
+import { Stop, withoutControlCharacters } from './stop.mjs';
 
 const SOURCE = '/run/sandbox/source';
 const PROBE = [
@@ -19,10 +19,17 @@ const PROBE = [
   'rm -- "$probe"',
 ].join('\n');
 
+const MOST_SHOWN = 400;
+const lastPart = (text) => withoutControlCharacters(text).trim().slice(-MOST_SHOWN);
+const endOf = ({ stdout = '', stderr = '', startError, isTooSlow }) => {
+  const reason = isTooSlow ? 'It took too long.' : (startError?.message ?? startError ?? '');
+  return [lastPart(stdout), lastPart(stderr), reason].filter(Boolean).join('\n');
+};
+
 async function checked({ execute = sbx }, args, operation, mostSeconds = 60) {
   const result = await execute(args, { mostSeconds });
   if (result.exitCode !== 0 || result.startError || result.isTooSlow) {
-    throw new Stop(`Could not ${operation}. No local fallback is allowed.`);
+    throw new Stop(`Could not ${operation}. No local fallback is allowed.\n${endOf(result)}`.trim());
   }
   return result.stdout;
 }
@@ -96,7 +103,12 @@ export async function runTask(host, task, work, install = []) {
   await verifyTask(host, task);
   if (install.length) {
     work.signal?.throwIfAborted();
-    await checked(host, ['exec', '-w', folder, name, ...install], 'install project dependencies', 600);
+    await checked(
+      host,
+      ['exec', '-w', folder, name, ...install],
+      'install the programs and packages of the project',
+      600,
+    );
     await verifyTask(host, task);
   }
   work.signal?.throwIfAborted();
