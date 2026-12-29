@@ -10,11 +10,15 @@ export function approvedCommit(repository, setup) {
   verifyDraft(repository, setup);
   const commit = repository.commitOf('HEAD');
   const records = setup.records;
+  if (commit && repository.git('rev-list', '--parents', '-1', commit) !== `${commit} ${setup.draft.base}`) {
+    throw new Error(
+      'The setup has to be exactly one commit on top of the original main. Run git reset --soft main, commit again, and go on from the step green.',
+    );
+  }
   if (
     !commit ||
     records.green?.commit !== commit ||
     !repository.isClean() ||
-    repository.git('rev-list', '--parents', '-1', commit) !== `${commit} ${setup.draft.base}` ||
     readReceipt(repository, repository.treeOf(commit))?.commit !== commit
   ) {
     throw new Error('Check the exact clean setup commit on top of the original main first.');
@@ -22,10 +26,15 @@ export function approvedCommit(repository, setup) {
   return commit;
 }
 
-function sourceOf({ draft }) {
+function sourceOf({ draft }, keep) {
   const source = new Repository(draft.source);
-  if (source.commitOf('refs/heads/main') !== draft.base || !source.isClean()) {
-    throw new Error('The original project changed. Start a fresh draft.');
+  if (source.commitOf('refs/heads/main') !== draft.base) {
+    throw new Error('The original project has a new commit on main. Start a fresh draft.');
+  }
+  if (keep !== 'private' && !source.isClean()) {
+    throw new Error(
+      `The original project has files that are not committed: ${draft.source}. Ask the user to commit or move them, and try again.`,
+    );
   }
   return source;
 }
@@ -33,7 +42,7 @@ function sourceOf({ draft }) {
 export function place(repository, setup, keep) {
   if (!['private', 'local-main', 'share'].includes(keep)) throw new Error('Choose private, local-main or share.');
   const commit = approvedCommit(repository, setup);
-  const source = sourceOf(setup);
+  const source = sourceOf(setup, keep);
   if (keep !== 'private') {
     if (
       source.tryGit('show-ref', '--verify', '--quiet', BRANCH) !== null ||

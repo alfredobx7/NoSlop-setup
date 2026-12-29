@@ -1,46 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { draft } from './setup-draft-fixture.mjs';
-
-function ready(t, existingReviewer = false) {
-  const box = draft(t, true);
-  const { repo, save, read, folder, run } = box;
-  repo.git('config', 'user.name', 'Test Person');
-  repo.git('config', 'user.email', 'test@example.com');
-  const setup = read();
-  const consent = { state: 'done', hooks: [], agents: [], sandbox: 'none', agentMode: 'local' };
-  setup.records = { consent, branch: { state: 'done' } };
-  save(setup);
-  const result = run(
-    folder,
-    'add-checks.mjs',
-    '--for',
-    'web',
-    '--tools',
-    'gitleaks',
-    '--tests',
-    'node --test',
-    '--test-file',
-    'node --test',
-  );
-  assert.equal(result.status, 0, result.text);
-  if (existingReviewer) {
-    const file = join(folder, 'checks', 'settings.json');
-    const config = JSON.parse(readFileSync(file, 'utf8'));
-    config.gatekeeper = { reviewer: { sandbox: 'old-reviewer' } };
-    writeFileSync(file, JSON.stringify(config));
-  }
-  repo.git('add', '--all');
-  repo.git('commit', '-m', 'Install checks');
-  const commit = repo.commitOf('HEAD');
-  for (const name of ['retell', 'confirm', 'stack', 'choices', 'checks', 'green', 'trial'])
-    setup.records[name] = { state: 'done', commit };
-  save(setup);
-  const receipt = join(repo.commonFolder, 'noslop', 'receipts', `${repo.treeOf(commit)}.json`);
-  return { ...box, receipt, commit };
-}
+import { checkedAt, ready } from './setup-ready-fixture.mjs';
 
 for (const keep of ['private', 'share', 'local-main']) {
   test(`placement ${keep} keeps main and origin under user control`, (t) => {
@@ -98,4 +60,13 @@ test('the setup never replaces an existing branch when preparing to share', (t) 
   project.git('branch', 'setup/noslop');
   assert.equal(flow('done', 'placement', '--keep', 'share', '--answer', 'Share').status, 1);
   assert.equal(project.git('rev-parse', 'main'), project.git('rev-parse', 'setup/noslop'));
+});
+
+test('files that are not saved in the original project do not stop a setup that stays private', (t) => {
+  const box = ready(t);
+  checkedAt(box, box.commit);
+  box.project.write('notes.txt', 'Not saved yet');
+  const shared = box.flow('done', 'placement', '--keep', 'share', '--answer', 'Share it');
+  assert.match(shared.text, /not committed/);
+  assert.match(box.done('placement', '--keep', 'private', '--answer', 'Private'), /Next: report/);
 });

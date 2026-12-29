@@ -1,4 +1,5 @@
-import { agentModeChoice, requireVerifiedMode } from './agent-mode.mjs';
+import { agentModeChoice } from './agent-mode.mjs';
+import { requireChangeable } from './draft.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
@@ -25,9 +26,10 @@ export function changeSandbox(repository, { use, answer, image, setup, install }
   if (!words) {
     throw new Error('Give the exact answer of the user with --answer.');
   }
-  const consent = readSetup(repository)?.records.consent;
+  const saved = readSetup(repository);
+  const consent = saved?.records.consent;
   agentModeChoice(consent?.agentMode, consent?.agents, sandbox);
-  requireVerifiedMode(consent, repository);
+  requireChangeable(repository, saved);
   if (consent?.agentMode && consent.agentMode !== 'local' && sandbox !== consent.sandbox)
     throw new Error('Run setup again to verify different test isolation.');
   const path = join(repository.folder, SETTINGS_FILE);

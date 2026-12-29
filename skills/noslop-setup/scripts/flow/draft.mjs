@@ -1,10 +1,10 @@
-import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { prepareSource } from '../../templates/shared/checks/agents/host-state.mjs';
 import { reviewerIn } from '../../templates/shared/checks/gatekeeper/reviewer-settings.mjs';
 import { Repository } from '../../templates/shared/checks/git.mjs';
 import { writeWhole } from '../../templates/shared/checks/files.mjs';
-import { hostRoot } from './agent-mode.mjs';
+import { hostRoot, requireVerifiedMode } from './agent-mode.mjs';
 import { findPath } from './find-path.mjs';
 import { saveSetup } from './record.mjs';
 
@@ -43,6 +43,19 @@ export function verifyDraft(repository, setup) {
     repository.git('remote').split('\n').includes('origin')
   ) {
     throw new Error('Invalid private setup. Return to the original private setup folder.');
+  }
+}
+
+export function requireChangeable(repository, setup) {
+  if (setup?.draft && existsSync(`${setup.draft.folder}.active.json`)) {
+    throw new Error(
+      `This private setup was approved as a whole, so nothing in it can change. To choose something else, run flow.mjs draft in ${setup.draft.source}, and go through the steps there. This one keeps working until then.`,
+    );
+  }
+  if (setup?.draft && !setup.records['agent-sandbox']) {
+    verifyDraft(repository, setup);
+  } else {
+    requireVerifiedMode(setup?.records.consent, repository);
   }
 }
 

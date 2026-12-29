@@ -1,4 +1,5 @@
-import { agentModeChoice, requireVerifiedMode } from './agent-mode.mjs';
+import { agentModeChoice } from './agent-mode.mjs';
+import { requireChangeable } from './draft.mjs';
 import { HOOK_NAMES } from '../../templates/shared/checks/hooks/catalog.mjs';
 import { readSettings, SETTINGS_FILE } from '../../templates/shared/checks/settings.mjs';
 import { AGENT_NAMES, agentsWithOurHooks, hookFiles } from '../agent-hooks.mjs';
@@ -60,7 +61,7 @@ export function changeHooks(repository, values) {
     : (consent?.agents ?? agentsWithOurHooks(read));
   const choice = readChoice({ hooks: hooks.join(',') || 'none', agents: agents.join(',') || 'none' });
   agentModeChoice(consent?.agentMode, choice.agents, consent?.sandbox);
-  requireVerifiedMode(consent, repository);
+  requireChangeable(repository, setup);
   if (consent?.agentMode && consent.agentMode !== 'local' && agents.join(',') !== consent.agents.join(','))
     throw new Error('Run setup again to verify different agents.');
   if (text !== null) {
