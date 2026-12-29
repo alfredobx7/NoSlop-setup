@@ -9,7 +9,7 @@ import { joinPersonal, personalChoices } from '../../templates/shared/checks/per
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { hostRoot, verifiedBinding } from './agent-mode.mjs';
+import { hostRoot, receiptFor, verifiedBinding } from './agent-mode.mjs';
 import { projectTools } from './project-tools.mjs';
 
 export async function runtime() {
@@ -32,7 +32,7 @@ async function verifyBase(repository, consent, local, selected = undefined) {
   }
   if (!config?.gatekeeper?.reviewer?.sandbox || config.sandbox?.program !== consent.sandbox) {
     throw new Error(
-      'Gatekeeper needs a separate reviewer and matching test isolation, in the project or among the personal choices of this computer. For a new installation, run flow.mjs draft on clean local main.',
+      'Gatekeeper needs a separate reviewer and matching test isolation, in the project or among the personal choices of this computer. When main on GitHub has no checks yet, the user merges the setup first. Or run flow.mjs where, and choose copy.',
     );
   }
   try {
@@ -54,6 +54,7 @@ export async function proveAgentMode(repository, setup, live, agentTest, pause =
   const local = setup.draft ? approvedCommit(repository, setup) : null;
   const base = await verifyBase(repository, consent, local, setup.records.reviewer?.sandbox);
   if (!agentTest) throw new Error('Confirm model usage with --live --agent-test before verifying agents.');
+  const tried = verifiedBinding(repository, consent, local);
   if (consent.agentMode === 'gatekeeper') {
     const settings = JSON.parse(repository.git('show', `${base}:checks/settings.json`));
     const config = joinPersonal(settings, personalChoices(repository));
@@ -81,8 +82,8 @@ export async function proveAgentMode(repository, setup, live, agentTest, pause =
       if (box) await stopTrial(execute, box);
     }
   }
+  const receipt = receiptFor(tried, verifiedBinding(repository, consent, local));
   const id = randomUUID();
-  const receipt = JSON.stringify(verifiedBinding(repository, consent, local));
   writeFileSync(join(root, `verified-${id}.json`), receipt, { flag: 'wx', mode: 0o600 });
   return { state: 'done', commit: base, id };
 }

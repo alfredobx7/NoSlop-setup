@@ -19,7 +19,9 @@ export function readSetup(repository) {
   }
   const setup = readJson(file);
   if (!isWhole(setup)) {
-    throw new Error(`setup.json is damaged: ${file}. Tell the user, and start over with: node flow.mjs start --again`);
+    throw new Error(
+      `setup.json is damaged: ${file}. Tell the user, and start over with: node flow.mjs where --use <place> --again`,
+    );
   }
   return setup;
 }

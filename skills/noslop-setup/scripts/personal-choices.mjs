@@ -34,6 +34,29 @@ export function readPlace({ choices = PROJECT, reviewer }, agentMode, isDraft) {
   return choices === PERSONAL ? { choices } : {};
 }
 
+function demandClearPlace(repository, given) {
+  if (given === undefined && personalChoices(repository).hooks) {
+    throw new Error(
+      'This computer already has personal hooks for this project. Ask the user where the choices belong, and add --choices personal or --choices project.',
+    );
+  }
+}
+
+export function choicesFor(repository, { where, draft }, given) {
+  if (draft) return given;
+  if (!where) {
+    demandClearPlace(repository, given);
+    return given;
+  }
+  const decided = where.use === 'shared' ? PROJECT : PERSONAL;
+  if (given && given !== decided) {
+    throw new Error(
+      `The user chose the place ${where.use}, so --choices is ${decided}. To change the place, ask and run where --use <place> --again.`,
+    );
+  }
+  return decided;
+}
+
 export function projectHooks(repository) {
   const text = readToExtend(repository.folder, SETTINGS_FILE);
   return text === null ? [] : readSettings(text).hooks;
@@ -51,12 +74,16 @@ export function savePersonalSandbox(repository, sandbox, options, old = undefine
   return next;
 }
 
+function reviewerNamed(sandbox, old) {
+  return old?.sandbox === sandbox ? old : { sandbox };
+}
+
 export function saveConsent(repository, { hooks, sandbox }, reviewer) {
-  const { sandbox: own } = personalChoices(repository);
+  const { sandbox: own, gatekeeper } = personalChoices(repository);
   savePersonal(repository, {
     hooks,
     sandbox: sandboxSettings(repository.folder, sandbox, {}, own ?? null) ?? undefined,
-    ...(reviewer ? { gatekeeper: { reviewer: { sandbox: reviewer } } } : {}),
+    ...(reviewer ? { gatekeeper: { reviewer: reviewerNamed(reviewer, gatekeeper?.reviewer) } } : {}),
   });
   return own ? { ownSandbox: true } : {};
 }
@@ -73,6 +100,14 @@ export function agentHookFiles(repository, consent) {
     );
   }
   return files.filter(({ file }) => !isInGit(repository, file));
+}
+
+export function showSharedHooksToGit(repository) {
+  const path = join(repository.commonFolder, 'info', 'exclude');
+  if (!existsSync(path)) return;
+  const text = readFileSync(path, 'utf8');
+  const shown = text.replace(/^\/\.codex\/hooks\.json\r?\n?/gm, '');
+  if (shown !== text) writeWhole(path, shown);
 }
 
 function hideFromGit(repository) {

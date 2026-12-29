@@ -71,6 +71,9 @@ function endingOf(setup, broken) {
       NOT_READY,
     ];
   }
+  if (broken?.name === 'copy') {
+    return [broken.problem, '', NOT_READY];
+  }
   if (broken) {
     return [`${broken.name} no longer holds. ${broken.problem}`, '', NOT_READY];
   }
@@ -89,6 +92,8 @@ function endingOf(setup, broken) {
 export const describe = (setup, broken = null) =>
   [
     `This is ${PATHS[setup.path].title}.`,
+    ...(setup.where ? [`Place: ${setup.where.use}.`] : []),
+    ...(setup.copy ? [`The copy: ${setup.copy}`] : []),
     ...stepsFor(setup).map((name) => lineOf(name, setup.records[name])),
     '',
     ...endingOf(setup, broken),
