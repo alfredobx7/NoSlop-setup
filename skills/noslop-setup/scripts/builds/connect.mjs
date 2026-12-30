@@ -20,7 +20,7 @@ export const starterOf = (place) =>
 
 const SERVERS_WE_CANNOT_JOIN = [
   /^\s*\[?\s*["']?mcp_servers["']?\s*\.\s*["']?noslop["']?\s*[\].=]/m,
-  /^\s*\[\s*["']?mcp_servers["']?\s*\][^[]*^\s*["']?noslop["']?\s*[.=]/m,
+  /^\s*\[\s*["']?mcp_servers["']?\s*\](?:(?!^\s*\[[^\],]*\]\s*$)[\s\S])*?^\s*["']?noslop["']?\s*[.=]/m,
   /^\s*["']?mcp_servers["']?\s*=/m,
 ];
 
@@ -36,8 +36,13 @@ export function connectClaude(text, isOn, place) {
   return write({ ...rest, mcpServers: isOn ? { ...others, [NAME]: ours } : others }, text);
 }
 
+function joinAround(block, start, all) {
+  const isLast = start + block.length === all.length;
+  return isLast || start === 0 || all[start - 1] === '\n' ? '' : '\n';
+}
+
 export function connectCodex(text, isOn, place) {
-  const others = (text ?? '').replaceAll('\r\n', '\n').replace(BLOCK, '');
+  const others = (text ?? '').replaceAll('\r\n', '\n').replace(BLOCK, joinAround);
   const withReturns = (all) => (text?.includes('\r\n') ? all.replaceAll('\n', '\r\n') : all);
   if (!isOn) return withReturns(others);
   if (SERVERS_WE_CANNOT_JOIN.some((pattern) => pattern.test(others))) {
@@ -58,19 +63,23 @@ export function connectCodex(text, isOn, place) {
 }
 
 const withoutEmpty = (value) => Object.fromEntries(Object.entries(value).filter(([, item]) => item !== undefined));
-const orNothing = (list) => (list.length > 0 ? list : undefined);
+const listAfter = (list, before) => (list.length > 0 || before?.length === 0 ? list : undefined);
 
 export function allowTools(text, isOn) {
-  const { permissions, enabledMcpjsonServers = [], ...rest } = parse(text, 'The settings of Claude Code');
+  const { permissions, enabledMcpjsonServers, ...rest } = parse(text, 'The settings of Claude Code');
   const names = TOOLS.map((tool) => `mcp__${NAME}__${tool}`);
   const kept = (permissions?.allow ?? []).filter((name) => !names.includes(name));
-  const servers = enabledMcpjsonServers.filter((name) => name !== NAME);
-  const allowed = withoutEmpty({ ...permissions, allow: orNothing([...kept, ...(isOn ? names : [])]) });
+  const servers = (enabledMcpjsonServers ?? []).filter((name) => name !== NAME);
+  const allowed = withoutEmpty({
+    ...permissions,
+    allow: listAfter([...kept, ...(isOn ? names : [])], permissions?.allow),
+  });
+  const isTheirs = permissions && Object.keys(permissions).length === 0;
   return write(
     {
       ...rest,
-      enabledMcpjsonServers: orNothing([...servers, ...(isOn ? [NAME] : [])]),
-      permissions: Object.keys(allowed).length > 0 ? allowed : undefined,
+      enabledMcpjsonServers: listAfter([...servers, ...(isOn ? [NAME] : [])], enabledMcpjsonServers),
+      permissions: isTheirs || Object.keys(allowed).length > 0 ? allowed : undefined,
     },
     text,
   );

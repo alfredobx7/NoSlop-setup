@@ -20,7 +20,20 @@ async function installOfTask(t, shared) {
   source.git('config', `remote.sandbox-${NAME}.uploadpack`, `sbx upload-pack '${NAME}'`);
   const repository = new Repository(project.folder);
   const given = [];
-  const api = { verifyTask: async () => {}, runTask: async (_host, _task, _work, install) => given.push(...install) };
+  const named = [];
+  const api = {
+    blockedHosts: '',
+    proveNetwork: async () => {},
+    verifyTask: async () => {},
+    execute: async (args) => {
+      named.push(args.at(-1));
+      return { exitCode: 0, stdout: '', stderr: '' };
+    },
+    runTask: async (_host, _task, _work, install) => {
+      assert.deepEqual(named, ['Test Person', 'test@example.com'], 'the agent starts after git knows the author');
+      given.push(...install);
+    },
+  };
   const task = {
     name: NAME,
     agent: 'claude',

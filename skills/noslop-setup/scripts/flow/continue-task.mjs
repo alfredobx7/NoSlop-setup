@@ -1,4 +1,5 @@
 import { whyItFailed } from '../../templates/shared/checks/agents/start.mjs';
+import { ownerOf } from '../../templates/shared/checks/gatekeeper/author.mjs';
 import { Repository } from '../../templates/shared/checks/git.mjs';
 import { personalChoices } from '../../templates/shared/checks/personal-settings.mjs';
 import { launchRegistered, restrictedHost } from './protected.mjs';
@@ -31,11 +32,21 @@ async function bringNewest(host, repository, task, { compared, newest }) {
   return `\n\nThe main branch has moved to ${newest}. It is in this clone as ${compared}. If your commit is not on top of it yet, run git rebase ${compared}, solve what differs, install the packages again if the lock file changed, and run the tests.`;
 }
 
+async function commitAsOwner(host, repository, { name: box, folder }) {
+  for (const [key, value] of Object.entries(ownerOf(repository))) {
+    const inside = ['exec', '-w', folder, box, 'git', 'config', '--local', `user.${key}`, value];
+    if (whyItFailed(await host.execute(inside, { mostSeconds: 120 }))) {
+      throw new Error('Could not tell git in the sandbox who owns the project, so the agent was not started.');
+    }
+  }
+}
+
 export async function continueTask(api, repository, { task, work }) {
   const { project, base, agent } = task;
   const host = restrictedHost(api, { project, base, agent, personal: personalChoices(repository) });
   await api.verifyTask(host, task);
   connectTask(repository, task);
+  await commitAsOwner(host, repository, task);
   const compared = comparedBranch(repository, base);
   const newest = compared.startsWith('origin/') ? repository.commitOf(`refs/remotes/${compared}`) : null;
   const hasMoved = newest && newest !== base && isPartOf(repository, base, newest);

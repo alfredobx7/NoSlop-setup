@@ -1,3 +1,4 @@
+import { demandAuthor } from './author.mjs';
 import { changesBetween, isInside, readTree } from './git-data.mjs';
 import { isDangerousPath, nameOnWindows } from './path-names.mjs';
 import { nameFirst, Stop } from './stop.mjs';
@@ -29,6 +30,7 @@ function stopWhenFound(paths, problem, advice) {
 
 export function checkShape(facts) {
   demandOneCommitOnMain(facts);
+  demandAuthor(facts);
   const tree = readTree(facts.repository, facts.commit);
   const changes = changesBetween(readTree(facts.repository, facts.mainCommit), tree);
   const present = changes.filter((path) => tree.has(path));

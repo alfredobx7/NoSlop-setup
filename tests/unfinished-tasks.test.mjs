@@ -32,7 +32,7 @@ function scene(t) {
     proveNetwork: async () => {},
     execute: async (args) => {
       const [program, ...rest] = args.slice(args.indexOf(NAME) + 1);
-      events.push(program);
+      if (rest[0] !== 'config') events.push(program);
       assert.equal(program, 'git');
       git(inSandbox, ...rest.map((word) => (word === '/run/sandbox/source' ? source : word)));
       return { exitCode: 0, stdout: '', stderr: '' };
@@ -111,4 +111,23 @@ test('a task is resumed with its own agent and mode', () => {
   assert.equal(taskToResume(saved, { agent: 'codex', mode: 'sandbox' }), saved.task);
   assert.throws(() => taskToResume(saved, { agent: 'claude', mode: 'sandbox' }), /--agent codex/);
   assert.throws(() => taskToResume(saved, { agent: 'codex', mode: 'gatekeeper' }), /mode changed/);
+});
+
+test('the agent commits as the person who owns the project, also when the task goes on', async (t) => {
+  const { repository, task, api, git, inSandbox } = scene(t);
+  repository.git('config', 'user.name', 'Only Here');
+  repository.git('config', 'user.email', 'only-here@example.com');
+  await continueTask(api, repository, { task, work: WORK });
+  writeFileSync(join(inSandbox, 'work.txt'), 'work\n');
+  git(inSandbox, 'add', '--all');
+  git(inSandbox, 'commit', '--quiet', '-m', 'Work');
+  const people = git(inSandbox, 'log', '-1', '--format=%an|%ae|%cn|%ce');
+  assert.equal(people, 'Only Here|only-here@example.com|Only Here|only-here@example.com');
+});
+
+test('no agent starts when git does not know who owns the project', async (t) => {
+  const { repository, task, api, events } = scene(t);
+  repository.git('config', 'user.email', '');
+  await assert.rejects(continueTask(api, repository, { task, work: WORK }), /user\.email/);
+  assert.ok(!events.includes('agent'));
 });

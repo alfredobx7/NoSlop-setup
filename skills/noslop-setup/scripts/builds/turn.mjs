@@ -1,12 +1,12 @@
 import { connect, createServer } from 'node:net';
-import { text } from 'node:stream/consumers';
 import { listens, nameOf, ONLY_THIS_COMPUTER } from '../../templates/shared/checks/dashboard-ports.mjs';
 
 const FIRST_PORT = 20_000;
 const PORTS = 10_000;
 const HEXADECIMAL = 16;
 const GREETING = 'noslop-build:';
-const LONGEST_GREETING = 5000;
+const LONGEST_WAIT = 5000;
+const MOST_CHARACTERS = 1000;
 
 const greetingOf = ({ commonFolder }) => `${GREETING}${nameOf(commonFolder)}:`;
 
@@ -32,7 +32,13 @@ export async function claimTurn(repository, name) {
 
 async function askWho(port) {
   try {
-    return await text(connect({ port, host: ONLY_THIS_COMPUTER, signal: AbortSignal.timeout(LONGEST_GREETING) }));
+    let greeting = '';
+    const socket = connect({ port, host: ONLY_THIS_COMPUTER, signal: AbortSignal.timeout(LONGEST_WAIT) });
+    for await (const part of socket.setEncoding('utf8')) {
+      greeting += part;
+      if (greeting.length > MOST_CHARACTERS) break;
+    }
+    return greeting;
   } catch (error) {
     return error.code === 'ECONNREFUSED' ? null : '';
   }

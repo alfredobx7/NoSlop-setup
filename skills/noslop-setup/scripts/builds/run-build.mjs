@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { activeBase } from '../../templates/shared/checks/agents/activation.mjs';
+import { sbx } from '../../templates/shared/checks/agents/sandbox.mjs';
 import { fetchBase, fetchFromSandbox } from '../../templates/shared/checks/gatekeeper/fetch.mjs';
 import { readLock } from '../../templates/shared/checks/gatekeeper/lock-file.mjs';
 import { Repository } from '../../templates/shared/checks/git.mjs';
@@ -18,6 +19,8 @@ const SCRIPTS = {
   lock: join(folder, 'checks', 'gatekeeper', 'lock.mjs'),
   judge: join(folder, 'checks', 'gatekeeper', 'judge.mjs'),
 };
+
+const SECONDS_TO_TURN_OFF = 120;
 
 const factsOf = ({ name }) => ({ repository, task: name, signal: new AbortController().signal });
 
@@ -65,6 +68,10 @@ async function tellWhoHasTheTurn(name) {
   }
 }
 
+async function turnOffSandbox({ box }) {
+  if (box) await sbx(['stop', box], { mostSeconds: SECONDS_TO_TURN_OFF });
+}
+
 const name = process.argv[2];
 const release = await claimTurn(repository, name);
 if (release) {
@@ -75,6 +82,7 @@ if (release) {
   } catch (error) {
     save({ ...readBuild(repository, name), problem: error.message });
   } finally {
+    await turnOffSandbox(readBuild(repository, name));
     await release();
   }
 } else {

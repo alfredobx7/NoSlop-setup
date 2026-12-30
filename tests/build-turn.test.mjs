@@ -78,3 +78,21 @@ test('a port where nobody answers is not blamed on another program', async (t) =
   await answering(t, repository, [null]);
   await assert.rejects(whoseTurn(repository), /nobody answers/);
 });
+
+test('a program that never stops talking is not read to the end', async (t) => {
+  const repository = new Repository(createProject(t).folder);
+  let sent = 0;
+  const server = createServer((socket) => {
+    socket.on('error', () => socket.destroy());
+    const talk = () => {
+      while (!socket.destroyed && socket.write('x'.repeat(65_536))) sent += 1;
+    };
+    socket.on('drain', talk);
+    talk();
+  });
+  server.listen(portOf(repository), '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  await assert.rejects(whoseTurn(repository), /another program/);
+  assert.ok(sent < 1000, `${sent} parts were sent`);
+});

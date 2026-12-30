@@ -13,20 +13,20 @@ const NEVER_SHARED = '/.claude/settings.local.json';
 const placeOf = ({ commonFolder }) => join(commonFolder, 'info', 'exclude');
 const textOf = (path) => (existsSync(path) ? readFileSync(path, 'utf8') : '');
 
+const hiddenBefore = (text) => (BLOCK.exec(text)?.[1] ?? '').split('\n').filter(Boolean);
+
 export function hideFromGit(repository, files) {
   const path = placeOf(repository);
+  const left = hiddenBefore(textOf(path)).filter((line) => existsSync(join(repository.folder, line)));
   const theirs = `${addLines(textOf(path).replace(BLOCK, ''), [NEVER_SHARED]).trimEnd()}\n`;
-  const ours = addLines(
-    theirs,
-    files.map((file) => `/${file}`),
-  ).slice(theirs.length);
+  const ours = addLines(theirs, [...new Set([...files.map((file) => `/${file}`), ...left])]).slice(theirs.length);
   writeWhole(path, ours === '' ? theirs : `${theirs}${START}\n${ours}${END}\n`);
 }
 
 export function showToGit(repository) {
   const path = placeOf(repository);
   const text = textOf(path);
-  const ours = (BLOCK.exec(text)?.[1] ?? '').split('\n').filter(Boolean);
+  const ours = hiddenBefore(text);
   const kept = text.replace(BLOCK, '');
   const shown = kept.replace(LINE_FROM_BEFORE, '');
   if (shown !== text) writeWhole(path, shown);

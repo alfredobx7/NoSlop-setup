@@ -33,7 +33,7 @@ async function answer(line) {
   } catch {
     return send({ id: null, error: { code: NOT_A_REQUEST, message: 'This is not JSON.' } });
   }
-  if (message.id === undefined) return;
+  if (message?.id === undefined) return;
   try {
     const { agentMode, agents = [] } = readSetup(repository)?.records.consent ?? {};
     const approved = agentMode === 'gatekeeper' ? agents : [];

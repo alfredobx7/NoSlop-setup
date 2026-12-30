@@ -123,6 +123,14 @@ test('a task that finished while the call waited is not started again', async (t
   assert.equal(readBuild(repository, 'sum').state, 'done');
 });
 
+test('a new chat goes on with only the name of the task', async (t) => {
+  const { repository, started, call } = scene(t);
+  saveBuild(repository, { name: 'sum', task: 'Add a sum', agent: 'claude', state: 'code', starts: 1 });
+  assert.match((await call('build', { name: 'sum' })).text, /pull\/1/);
+  assert.deepEqual(started, ['sum']);
+  assert.match((await call('build', { name: 'new' })).text, /Say what to build/);
+});
+
 test('the main branch is refused before any agent is paid', async (t) => {
   const { started, call } = scene(t);
   assert.match((await call('build', { name: 'main', task: 'Add a sum' })).text, /protected/);

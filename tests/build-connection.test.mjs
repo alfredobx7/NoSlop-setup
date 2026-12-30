@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import test from 'node:test';
 import { hookFiles } from '../skills/noslop-setup/scripts/agent-hooks.mjs';
-import { placeOfServer, starterOf } from '../skills/noslop-setup/scripts/builds/connect.mjs';
+import { allowTools, placeOfServer, starterOf } from '../skills/noslop-setup/scripts/builds/connect.mjs';
 import { readTemplate } from '../skills/noslop-setup/scripts/project-files.mjs';
 import { createProject } from './temporary-project.mjs';
 
@@ -142,6 +142,7 @@ for (const [name, text] of Object.entries({
   spaces: '[ mcp_servers . "noslop" ]\ncommand = "other"\n',
   'an inline table': 'mcp_servers = { noslop = { command = "other" } }\n',
   'a table in the table': '[mcp_servers]\nnoslop = { command = "other" }\n',
+  'a table after a list': '[mcp_servers]\nmine = { args = ["x"] }\nnoslop = { command = "other" }\n',
   'a dotted key': 'mcp_servers.noslop.command = "other"\n',
 })) {
   test(`a server with our name is seen when it is written with ${name}`, (t) => {
@@ -165,4 +166,19 @@ test('our name in another place is no server', (t) => {
   project.write(CODEX, '[projects."/work/noslop"]\ntrust_level = "trusted"\n');
   connect(project);
   assert.match(project.read(CODEX), /\[mcp_servers\.noslop\]/);
+});
+
+test('what the user wrote after our lines is not joined with the line before them', (t) => {
+  const project = createProject(t);
+  project.write(CODEX, 'model = "mine"');
+  connect(project);
+  project.write(CODEX, `${project.read(CODEX)}[mine]\nkey = 1\n`);
+  connect(project, { agentMode: 'local' });
+  assert.equal(project.read(CODEX), 'model = "mine"\n[mine]\nkey = 1\n');
+});
+
+test('empty lists that the user wrote are not taken away', () => {
+  for (const mine of [{ permissions: { allow: [] }, enabledMcpjsonServers: [] }, { permissions: {} }]) {
+    assert.deepEqual(JSON.parse(allowTools(JSON.stringify(mine), false)), mine);
+  }
 });
