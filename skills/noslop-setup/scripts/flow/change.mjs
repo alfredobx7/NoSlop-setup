@@ -7,14 +7,8 @@ import { findPath } from './find-path.mjs';
 import { firstBroken, prove } from './proofs.mjs';
 import { hookList, readChoice } from './hook-choice.mjs';
 import { findMainBranch } from './protected-main.mjs';
-import {
-  choicesFor,
-  isPersonal,
-  readPlace,
-  saveConsent,
-  showSharedHooksToGit,
-  writePersonalHooks,
-} from '../personal-choices.mjs';
+import { choicesFor, isPersonal, readPlace, saveConsent, writePersonalHooks } from '../personal-choices.mjs';
+import { showToGit } from '../hidden-files.mjs';
 import { readSandbox } from '../sandbox-choice.mjs';
 import { isFromOlderVersion, readSetup, saveSetup } from './record.mjs';
 import { lastLines, runCommand } from './run-command.mjs';
@@ -138,8 +132,11 @@ function finish(repository, setup, name, values) {
       'agentMode' in mode ? mode.agentMode : undefined,
       Boolean(setup.draft),
     );
-    if (!isPersonal(kept) && showSharedHooksToGit(repository))
-      console.log('Git sees .codex/hooks.json again, because the project holds the choices. Tell the user.');
+    const shown = isPersonal(kept) ? [] : showToGit(repository);
+    if (shown.length > 0)
+      console.log(
+        `Git sees ${shown.join(' and ')} again, because the project holds the choices. Tell the user, and look for keys in them before a commit.`,
+      );
     const own = isPersonal(kept) ? saveConsent(repository, { ...choice, sandbox }, values.reviewer) : {};
     return { state: 'done', words, ...choice, sandbox, ...mode, ...kept, ...own };
   }

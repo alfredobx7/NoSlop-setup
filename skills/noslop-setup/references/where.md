@@ -18,8 +18,8 @@ The checks, the gatekeeper and the proofs are the same in every place. If nothin
 Follow the steps in the project folder. With `personal`:
 
 - The step `consent` saves the hooks and the sandbox in `noslop/settings.json` in the git folder. With the gatekeeper, add `--reviewer <sandbox>`.
-- The step `agent-hooks` writes `.claude/settings.local.json` and `.codex/hooks.json`. Git ignores both on this computer. If the project already shares one of them, the step stops and changes nothing. Ask the user what to do.
-- With an agent sandbox or the gatekeeper, `agent-hooks` is the last step. From then on the agents can only read in this folder, and write code through [work.mjs](protected-launcher.md#work). Say this before the user chooses.
+- The step `agent-hooks` writes `.claude/settings.local.json` and `.codex/hooks.json`. With the gatekeeper it also writes `.mcp.json` and `.codex/config.toml`, which connect the tool `build`. Git ignores them all on this computer. If the project already shares one of them, the step stops and changes nothing. Ask the user what to do.
+- With an agent sandbox or the gatekeeper, `agent-hooks` is the last step. From then on the agents can only read in this folder. With the gatekeeper they get code written with [the tool `build`](protected-launcher.md#from-chat-to-pull-request), and otherwise the user starts [work.mjs](protected-launcher.md#work). Say this before the user chooses.
 - The gatekeeper compares with main on GitHub. If main has no `checks/` yet, the user merges the setup before the step `agent-sandbox`.
 
 ## In a copy
@@ -35,4 +35,4 @@ Follow [private setup](private-setup.md) in the folder that is printed. The copy
 
 ## Change the place later
 
-Ask, and run `where --use <place> --again --answer "<words>"` in the project. It goes through the steps again and removes nothing. When the choices move from this computer to the project, move `noslop/settings.json` in the git folder and the two hook files away after a yes, or they stay in force.
+Ask, and run `where --use <place> --again --answer "<words>"` in the project. It goes through the steps again and removes nothing. When the choices move from this computer to the project, move `noslop/settings.json` in the git folder and the files that the step `agent-hooks` wrote away after a yes, or they stay in force.

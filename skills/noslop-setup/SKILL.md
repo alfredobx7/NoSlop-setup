@@ -14,7 +14,7 @@ This is a guide, not a fixed package. It recommends the tools of our workflow, a
 
 ## Where the agent writes code
 
-Read [the protected launcher](references/protected-launcher.md) before consent. Ask for the agent mode separately from the sandbox for tests. Keep each hook optional. In a protected mode, give the trusted operator the task for scripts/work.mjs. Never start a coding agent on the host, create a development worktree or continue locally after a failure. Only the operator can change the mode.
+Read [the protected launcher](references/protected-launcher.md) before consent. Ask for the agent mode separately from the sandbox for tests. Keep each hook optional. With the gatekeeper, the agent in chat gives each change to its tool `build`, and the user only merges. In the mode `sandbox`, give the trusted operator the task for scripts/work.mjs. Never start a coding agent on the host, create a development worktree or continue locally after a failure. Only the operator can change the mode.
 
 ## Follow the steps
 

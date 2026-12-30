@@ -80,6 +80,7 @@ Leave out what the user did not choose.
 - Only one full check runs at a time on a computer, also across projects. The others say which project they wait for, and start by themselves. `--fast` never waits. If another program uses port 4746, a check says so and starts anyway, usually within 10 seconds. Set `NOSLOP_CHECK_PORT` to another port, the same for every project.
 - In Codex, the user approves the hooks once. Tell them how: open a terminal in the project, run `codex`, say yes if it asks to trust the folder, type `/hooks`, read the hooks from this project, and trust them. Then start a new session. A hook that changes in an update needs a new yes. The agent may need a yes to run the commands in `checks/` outside the Codex sandbox, because the sandbox can stop them from starting git.
 - What is stopped, from the hooks that the user chose, and the risk of each hook that they said no to. Say each risk once.
+- With the gatekeeper: the user writes what they want in chat, and gets a pull request. They start nothing by hand. Both agents need a new session first.
 - How to change it: "Take away the dashboard" in chat is enough.
 - No comments in code, except `WHY:` with a reason and a link, a shebang line and license text.
 - Everyone who clones the project installs its packages and runs `node checks/hooks/turn-on.mjs` once. If `checks/tools.json` exists, they also run `node checks/install-tools.mjs`. Write that in the README.

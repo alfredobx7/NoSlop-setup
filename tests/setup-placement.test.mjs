@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { connectClaude, connectCodex } from '../skills/noslop-setup/scripts/builds/connect.mjs';
+import { place } from '../skills/noslop-setup/scripts/flow/placement.mjs';
 import { checkedAt, ready } from './setup-ready-fixture.mjs';
 
 for (const keep of ['private', 'share', 'local-main']) {
@@ -70,3 +72,55 @@ test('files that are not saved in the original project do not stop a setup that 
   assert.match(shared.text, /not committed/);
   assert.match(box.done('placement', '--keep', 'private', '--answer', 'Private'), /Next: report/);
 });
+
+const IN_PROJECT = '.claude/skills/noslop-setup/scripts/builds/server.mjs';
+const ON_THIS_COMPUTER = `C:/Users/somebody/project/${IN_PROJECT}`;
+
+function useHome(t, home) {
+  for (const name of ['HOME', 'USERPROFILE']) {
+    const before = process.env[name];
+    process.env[name] = home;
+    t.after(() => {
+      if (before === undefined) delete process.env[name];
+      else process.env[name] = before;
+    });
+  }
+}
+
+function readyWith(t, file, text) {
+  const box = ready(t);
+  useHome(t, box.home);
+  const path = join(box.repo.folder, file);
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, text);
+  box.repo.git('add', '--force', file);
+  box.repo.git('commit', '--quiet', '--amend', '--no-edit');
+  const commit = box.repo.commitOf('HEAD');
+  const setup = join(box.repo.commonFolder, 'noslop', 'setup.json');
+  writeFileSync(setup, JSON.stringify(box.read()).replaceAll(box.commit, commit));
+  checkedAt(box, commit);
+  return box;
+}
+
+for (const { file, connect } of [
+  { file: '.mcp.json', connect: connectClaude },
+  { file: '.codex/config.toml', connect: connectCodex },
+]) {
+  test(`a folder on this computer in ${file} is never shared, but may stay private`, (t) => {
+    const box = readyWith(t, file, connect(null, true, ON_THIS_COMPUTER));
+    for (const keep of ['share', 'local-main']) {
+      assert.throws(
+        () => place(box.repo, box.read(), keep),
+        ({ message }) => /folder on this computer/.test(message) && !message.includes('somebody'),
+      );
+    }
+    assert.equal(box.project.git('branch', '--format=%(refname:short)'), 'main');
+    assert.equal(place(box.repo, box.read(), 'private').keep, 'private');
+  });
+
+  test(`a skill that is named from the project in ${file} can be shared`, (t) => {
+    const box = readyWith(t, file, connect(null, true, IN_PROJECT));
+    const { commit } = place(box.repo, box.read(), 'share');
+    assert.equal(box.project.git('rev-parse', 'setup/noslop'), commit);
+  });
+}
