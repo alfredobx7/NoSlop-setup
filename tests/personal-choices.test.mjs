@@ -139,7 +139,7 @@ test('an unknown word for the place of the choices is refused', (t) => {
   assert.match(output, /project or personal/);
 });
 
-for (const file of [CLAUDE, CODEX]) {
+for (const file of [CLAUDE, CODEX, '.mcp.json']) {
   test(`a push with the personal file ${file} is stopped`, (t) => {
     const project = personalProject(t, { hooks: 'protect-main', agents: 'none' });
     addChecks(project);
@@ -148,7 +148,7 @@ for (const file of [CLAUDE, CODEX]) {
     project.git('remote', 'add', 'origin', '.git/remote.git');
     project.commit('Add the checks');
     assert.equal(project.tryGit(['push', 'origin', 'setup']).status, 0);
-    project.write(file, '{}\n');
+    project.write(file, '{ "args": ["scripts/builds/server.mjs"] }\n');
     project.git('add', '--force', file);
     project.git('commit', '--quiet', '--message', 'Add a file');
     const { status, output } = project.tryGit(['push', 'origin', 'setup']);
@@ -168,4 +168,17 @@ test('a wrong hook name and a wrong list are explained with the file on this com
   assert.throws(read, /^(?![\s\S]*checks\/settings)/);
   project.write(PERSONAL, JSON.stringify({ hooks: null }));
   assert.throws(read, /"hooks" is a list/);
+});
+
+test('an update of an older personal gatekeeper connects the tool, and git sees none of it', (t) => {
+  const more = ['--agent-mode', 'gatekeeper', '--reviewer', 'my-reviewer'];
+  const project = personalProject(t, { sandbox: 'docker', more });
+  addChecks(project);
+  recordAll(project, ['checks', 'git-hooks', 'agent-hooks']);
+  project.git('add', '--all');
+  project.commit('Add the checks');
+  const { output } = project.runScript('update-checks.mjs', '--keep');
+  for (const file of ['.mcp.json', '.codex/config.toml'])
+    assert.ok(existsSync(join(project.folder, file)), `${file}: ${output}`);
+  assert.doesNotMatch(project.git('status', '--porcelain', '--untracked-files=all'), /mcp|codex|settings\.local/);
 });

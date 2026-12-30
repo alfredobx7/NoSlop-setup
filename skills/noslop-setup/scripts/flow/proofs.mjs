@@ -29,8 +29,11 @@ const readIn = (repository, file) => {
   return existsSync(path) ? readFileSync(path, 'utf8') : null;
 };
 
-const sameJson = (one, two) => isDeepStrictEqual(JSON.parse(one), JSON.parse(two));
 const withoutReturns = (text) => text?.replaceAll('\r\n', '\n');
+const isSame = (file, one, two) =>
+  file.endsWith('.json')
+    ? isDeepStrictEqual(JSON.parse(one), JSON.parse(two))
+    : withoutReturns(one) === withoutReturns(two);
 
 function proveBranch(repository, { mainBranch }) {
   if (!repository.commitOf('HEAD')) {
@@ -106,7 +109,7 @@ function proveAgentHooks(repository, { records: { consent } }) {
   try {
     const read = (file) => readIn(repository, file);
     const wrong = agentHookFiles(repository, consent).filter(
-      ({ file, change }) => read(file) === null || !sameJson(change(read(file)), read(file)),
+      ({ file, change }) => read(file) === null || !isSame(file, change(read(file)), read(file)),
     );
     return wrong.length === 0
       ? null

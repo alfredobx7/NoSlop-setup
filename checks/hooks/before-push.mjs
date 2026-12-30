@@ -94,7 +94,7 @@ async function checkUpdate(repository, update) {
   if (isChosen(repository, 'ai-names') && update.branch && isAiBranch(update.branch)) {
     throw new Stop(`The branch name ${update.branch} names an AI tool. Rename it: git branch -m <new name>`);
   }
-  stopPersonalFiles(repository, newFiles(repository, update.commit));
+  stopPersonalFiles(repository, newFiles(repository, update.commit), update.commit);
   const commits = newCommits(repository, update.commit);
   if (update.branch) {
     checkOwnHooks(repository, 'branch', [update.branch]);

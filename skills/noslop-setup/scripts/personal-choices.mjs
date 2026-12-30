@@ -1,12 +1,11 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { writeWhole } from '../templates/shared/checks/files.mjs';
 import { Repository } from '../templates/shared/checks/git.mjs';
-import { PERSONAL_HOOK_FILES } from '../templates/shared/checks/hooks/personal-files.mjs';
 import { demandRightChoices, PERSONAL_FILE, personalChoices } from '../templates/shared/checks/personal-settings.mjs';
 import { readSettings, SETTINGS_FILE } from '../templates/shared/checks/settings.mjs';
 import { hookFiles } from './agent-hooks.mjs';
-import { addLines } from './merge.mjs';
+import { hideFromGit } from './hidden-files.mjs';
 import { readTemplate } from './project-files.mjs';
 import { sandboxSettings } from './sandbox-choice.mjs';
 import { readToExtend, writeInside } from './stay-inside.mjs';
@@ -102,29 +101,15 @@ export function agentHookFiles(repository, consent) {
   return files.filter(({ file }) => !isInGit(repository, file));
 }
 
-export function showSharedHooksToGit(repository) {
-  const path = join(repository.commonFolder, 'info', 'exclude');
-  if (!existsSync(path)) return false;
-  const text = readFileSync(path, 'utf8');
-  const shown = text.replace(/^\/\.codex\/hooks\.json\r?\n?/gm, '');
-  if (shown === text) return false;
-  writeWhole(path, shown);
-  return true;
-}
-
-function hideFromGit(repository) {
-  const path = join(repository.commonFolder, 'info', 'exclude');
-  const text = existsSync(path) ? readFileSync(path, 'utf8') : '';
-  const lines = PERSONAL_HOOK_FILES.map((file) => `/${file}`);
-  writeWhole(path, addLines(text, lines));
-}
-
 export function writePersonalHooks(repository, consent) {
   const files = agentHookFiles(repository, consent).map(({ file, change }) => ({
     file,
     text: change(readToExtend(repository.folder, file)),
   }));
-  hideFromGit(repository);
+  hideFromGit(
+    repository,
+    files.map(({ file }) => file),
+  );
   writeInside(repository.folder, files);
 }
 

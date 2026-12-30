@@ -1,0 +1,82 @@
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { activeBase } from '../../templates/shared/checks/agents/activation.mjs';
+import { fetchBase, fetchFromSandbox } from '../../templates/shared/checks/gatekeeper/fetch.mjs';
+import { readLock } from '../../templates/shared/checks/gatekeeper/lock-file.mjs';
+import { Repository } from '../../templates/shared/checks/git.mjs';
+import { comparedBranch } from '../flow/continue-task.mjs';
+import { callScript } from './call-script.mjs';
+import { runChain } from './chain.mjs';
+import { readBuild, saveBuild } from './records.mjs';
+import { stepsFor } from './steps.mjs';
+import { claimTurn, whoseTurn } from './turn.mjs';
+
+const repository = new Repository(process.cwd());
+const { folder } = repository;
+const SCRIPTS = {
+  work: fileURLToPath(new URL('../work.mjs', import.meta.url)),
+  lock: join(folder, 'checks', 'gatekeeper', 'lock.mjs'),
+  judge: join(folder, 'checks', 'gatekeeper', 'judge.mjs'),
+};
+
+const factsOf = ({ name }) => ({ repository, task: name, signal: new AbortController().signal });
+
+function isLocked({ name, box }) {
+  try {
+    const { sandbox, branch } = readLock(repository, name);
+    return sandbox === box && branch === name;
+  } catch {
+    return false;
+  }
+}
+
+async function changedFiles(build) {
+  const facts = factsOf(build);
+  const commit = await fetchFromSandbox(facts, { sandbox: build.box, branch: build.name }, 'tests');
+  const { mainCommit, settings } = fetchBase(facts);
+  const start = repository.git('merge-base', mainCommit, commit);
+  const names = repository.git('diff', '--name-only', '--no-renames', '-z', start, commit);
+  const tests = new RegExp(settings.testFiles);
+  return { files: names.split('\0').filter(Boolean), isTest: (file) => tests.test(file) };
+}
+
+function realSteps() {
+  const isPrivate = activeBase(repository, true) !== null;
+  const mainNow = () => repository.commitOf(isPrivate ? 'HEAD' : 'refs/remotes/origin/main');
+  return stepsFor({
+    call: (script, args, onLine) => callScript(SCRIPTS[script], args, { folder, onLine }),
+    isPrivate,
+    updateMain: () => isPrivate || repository.git('fetch', '--quiet', 'origin'),
+    comparedBranch: () => comparedBranch(repository, mainNow()),
+    isLocked,
+    changedFiles,
+  });
+}
+
+async function tellWhoHasTheTurn(name) {
+  const build = readBuild(repository, name);
+  const save = (problem) => saveBuild(repository, { ...build, starts: build.starts - 1, problem });
+  try {
+    const other = await whoseTurn(repository);
+    if (other !== name)
+      save(`The task ${other ?? 'before this one'} had the turn. Start this one again when it is done.`);
+  } catch (error) {
+    save(error.message);
+  }
+}
+
+const name = process.argv[2];
+const release = await claimTurn(repository, name);
+if (release) {
+  const save = (build) => saveBuild(repository, build);
+  try {
+    const { attempts } = fetchBase(factsOf({ name }));
+    await runChain(readBuild(repository, name), realSteps(), { save, mostTries: attempts });
+  } catch (error) {
+    save({ ...readBuild(repository, name), problem: error.message });
+  } finally {
+    await release();
+  }
+} else {
+  await tellWhoHasTheTurn(name);
+}

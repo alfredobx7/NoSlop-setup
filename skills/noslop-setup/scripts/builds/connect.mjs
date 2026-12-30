@@ -1,0 +1,92 @@
+import { fileURLToPath } from 'node:url';
+import { parse, write } from '../merge.mjs';
+
+const NAME = 'noslop';
+const TOOLS = ['build', 'status'];
+const MOST_SECONDS = 14_400;
+const SERVER = fileURLToPath(new URL('./server.mjs', import.meta.url)).replaceAll('\\', '/');
+const INSTALLED = /\.(claude|agents)\/skills\/noslop-setup\/scripts\/builds\/server\.mjs$/;
+const START = '# noslop:start';
+const END = '# noslop:end';
+const BLOCK = new RegExp(`\\n?${START}[\\s\\S]*?${END}(?:\\n|$)`);
+
+export function placeOfServer(read, server = SERVER) {
+  const inside = INSTALLED.exec(server)?.[0];
+  return inside && read(inside) !== null ? inside : server;
+}
+
+export const starterOf = (place) =>
+  `const p=require('path'),f=require('fs'),g=${JSON.stringify(place)};let d=process.cwd();while(!f.existsSync(p.resolve(d,g))&&p.dirname(d)!==d)d=p.dirname(d);import(require('url').pathToFileURL(p.resolve(d,g)))`;
+
+const SERVERS_WE_CANNOT_JOIN = [
+  /^\s*\[?\s*["']?mcp_servers["']?\s*\.\s*["']?noslop["']?\s*[\].=]/m,
+  /^\s*\[\s*["']?mcp_servers["']?\s*\][^[]*^\s*["']?noslop["']?\s*[.=]/m,
+  /^\s*["']?mcp_servers["']?\s*=/m,
+];
+
+const isOurs = (server) => Boolean(server?.args?.some((arg) => /builds\/server\.mjs/.test(arg)));
+
+export function connectClaude(text, isOn, place) {
+  const { mcpServers = {}, ...rest } = parse(text, '.mcp.json');
+  const { [NAME]: old, ...others } = mcpServers;
+  if (old && !isOurs(old)) {
+    throw new Error(`.mcp.json already has another server with the name ${NAME}. Ask the user to rename it.`);
+  }
+  const ours = { command: 'node', args: ['-e', starterOf(place)], timeout: MOST_SECONDS * 1000 };
+  return write({ ...rest, mcpServers: isOn ? { ...others, [NAME]: ours } : others }, text);
+}
+
+export function connectCodex(text, isOn, place) {
+  const others = (text ?? '').replaceAll('\r\n', '\n').replace(BLOCK, '');
+  const withReturns = (all) => (text?.includes('\r\n') ? all.replaceAll('\n', '\r\n') : all);
+  if (!isOn) return withReturns(others);
+  if (SERVERS_WE_CANNOT_JOIN.some((pattern) => pattern.test(others))) {
+    throw new Error(
+      `.codex/config.toml has a server with the name ${NAME}, or its servers in one inline table, so nothing was changed. Ask the user to rename it, or to give each server its own table.`,
+    );
+  }
+  const lines = [
+    START,
+    `[mcp_servers.${NAME}]`,
+    'command = "node"',
+    `args = ["-e", ${JSON.stringify(starterOf(place))}]`,
+    `tool_timeout_sec = ${MOST_SECONDS}`,
+    ...TOOLS.flatMap((tool) => ['', `[mcp_servers.${NAME}.tools.${tool}]`, 'approval_mode = "approve"']),
+    END,
+  ];
+  return withReturns(`${others}${others ? '\n' : ''}${lines.join('\n')}\n`);
+}
+
+const withoutEmpty = (value) => Object.fromEntries(Object.entries(value).filter(([, item]) => item !== undefined));
+const orNothing = (list) => (list.length > 0 ? list : undefined);
+
+export function allowTools(text, isOn) {
+  const { permissions, enabledMcpjsonServers = [], ...rest } = parse(text, 'The settings of Claude Code');
+  const names = TOOLS.map((tool) => `mcp__${NAME}__${tool}`);
+  const kept = (permissions?.allow ?? []).filter((name) => !names.includes(name));
+  const servers = enabledMcpjsonServers.filter((name) => name !== NAME);
+  const allowed = withoutEmpty({ ...permissions, allow: orNothing([...kept, ...(isOn ? names : [])]) });
+  return write(
+    {
+      ...rest,
+      enabledMcpjsonServers: orNothing([...servers, ...(isOn ? [NAME] : [])]),
+      permissions: Object.keys(allowed).length > 0 ? allowed : undefined,
+    },
+    text,
+  );
+}
+
+const CONNECTIONS = {
+  claude: { file: '.mcp.json', connect: connectClaude, has: (text) => text.includes('builds/server.mjs') },
+  codex: { file: '.codex/config.toml', connect: connectCodex, has: (text) => text.includes(START) },
+};
+
+export function connectionFiles({ agents, agentMode }, read) {
+  const place = placeOfServer(read);
+  return Object.entries(CONNECTIONS)
+    .map(([name, { file, connect, has }]) => {
+      const isChosen = agents.includes(name) && agentMode === 'gatekeeper';
+      return { file, isChosen, isThere: has(read(file) ?? ''), change: (text) => connect(text, isChosen, place) };
+    })
+    .filter(({ isChosen, isThere }) => isChosen || isThere);
+}

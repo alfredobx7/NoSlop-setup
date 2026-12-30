@@ -10,7 +10,7 @@ const FETCH = ['fetch', '--no-tags', '--no-recurse-submodules', '--no-write-fetc
 
 const isPartOf = (repository, base, newest) => repository.tryGit('merge-base', '--is-ancestor', base, newest) !== null;
 
-function comparedBranch(repository, commit) {
+export function comparedBranch(repository, commit) {
   const settings = repository.tryGit('show', `${commit}:checks/settings.json`);
   return JSON.parse(settings ?? '{}').base ?? 'origin/main';
 }

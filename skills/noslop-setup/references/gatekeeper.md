@@ -51,7 +51,7 @@ The setup writes this file itself with `done consent --choices personal --review
 
 ## How a task goes
 
-In protected mode the trusted operator starts the builder through [the protected launcher](protected-launcher.md). Use its printed sandbox name in the lock command. Choose `--local` for an approved local branch without a push. Never combine it with `--publish`.
+With the tool `build`, [all of this happens by itself](protected-launcher.md#from-chat-to-pull-request). By hand, the trusted operator starts the builder through [the protected launcher](protected-launcher.md). Use its printed sandbox name in the lock command. Choose `--local` for an approved local branch without a push. Never combine it with `--publish`.
 
 1. One agent writes only the tests, on a branch in the builder's sandbox, and commits them.
 2. Lock the tests. After this, nobody can change them for this task:

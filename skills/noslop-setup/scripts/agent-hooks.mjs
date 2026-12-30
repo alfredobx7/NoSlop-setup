@@ -1,5 +1,6 @@
 import { AGENT, hooksIn } from '../templates/shared/checks/hooks/catalog.mjs';
 import { isDeepStrictEqual } from 'node:util';
+import { allowTools, connectionFiles } from './builds/connect.mjs';
 import { addClaudeSettings, addCodexHooks, parse } from './merge.mjs';
 
 const AGENTS = {
@@ -39,16 +40,17 @@ function noSlopHostGuard(fs) {
     const name = parts.pop();
     return parts.pop() === 'private-tasks' && parts.pop() === '.noslop' && /^source-[a-zA-Z0-9]{6}$/.test(name);
   }
+  const open = ['Read', 'Grep', 'Glob', 'ToolSearch', 'mcp__noslop__build', 'mcp__noslop__status'];
   try {
     const input = JSON.parse(fs.readFileSync(0, 'utf8'));
-    if (['Read', 'Grep', 'Glob'].includes(input.tool_name)) return;
+    if (open.includes(input.tool_name)) return;
     if (fs.readFileSync('/proc/self/mountinfo', 'utf8').split(String.fromCharCode(10)).some(privateSource)) return;
   } catch {}
   const hookSpecificOutput = {
     hookEventName: 'PreToolUse',
     permissionDecision: 'deny',
     permissionDecisionReason:
-      'Direct host tools are blocked by NoSlop. Ask the trusted operator to run work.mjs outside the agent.',
+      'Direct host tools are blocked by NoSlop. Give the change to the tool build of the server noslop. Without that tool, ask the trusted operator to run work.mjs outside the agent.',
   };
   console.log(JSON.stringify({ hookSpecificOutput }));
 }
@@ -78,7 +80,8 @@ function onlyChosen(template, chosen, protect) {
 const isEmpty = ({ attribution, hooks }) => !attribution && Object.keys(hooks).length === 0;
 
 export function hookFiles({ agents, hooks, agentMode, choices }, readTemplate, read) {
-  return AGENT_NAMES.map((name) => {
+  const isConnected = agents.includes('claude') && agentMode === 'gatekeeper';
+  const files = AGENT_NAMES.map((name) => {
     const template = readTemplate(...AGENTS[name].template);
     const file = choices === 'personal' ? AGENTS[name].personalFile : AGENTS[name].file;
     const text = read(file);
@@ -105,14 +108,16 @@ export function hookFiles({ agents, hooks, agentMode, choices }, readTemplate, r
     .map(({ file, add, ours, defaults, isChosen }) => ({
       file,
       isChosen,
-      change: (text) => add(text, ours, defaults),
+      change: (text) =>
+        add === addClaudeSettings ? allowTools(add(text, ours, defaults), isConnected) : add(text, ours, defaults),
     }));
+  return [...files, ...connectionFiles({ agents, agentMode }, read)];
 }
 
 export function dashboardNote({ agents, hooks, agentMode }) {
   if (protectedMode(agentMode)) {
     const trust = agents.includes('codex') ? ' Approve the hooks with /hooks in Codex after each change.' : '';
-    return `Direct host coding is blocked for ${agents.join(', ')} when hooks are enabled. The trusted operator runs work.mjs outside the agent. Hooks cannot enforce OS isolation.${trust}`;
+    return `Direct host coding is blocked for ${agents.join(', ')} when hooks are enabled. With the gatekeeper, the agent gives each change to the tool build. Otherwise the trusted operator runs work.mjs outside the agent. Hooks cannot enforce OS isolation.${trust}`;
   }
   if (hooksIn(hooks, AGENT).length === 0 || agents.length === 0) {
     return 'No hooks were added for an agent. Start the dashboard with: node checks/dashboard.mjs';

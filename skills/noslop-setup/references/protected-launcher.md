@@ -41,6 +41,25 @@ Both protected modes install a tool guard even when optional hooks are off. Enab
 
 Record the printed sandbox names and source paths. Stop and remove only disposable trial sandboxes after checking their identity. A failed trial stops setup. Keep the user's existing tools and run the failed step again after correcting the cause. Users who want different agents or isolation must run setup again.
 
+## From chat to pull request
+
+With the gatekeeper, the step `agent-hooks` connects the tool `build` to Claude Code and Codex. The user says what they want in chat. The agent calls `build` with a name and the whole task, and the tool does the rest:
+
+1. An agent writes only the tests in a new sandbox.
+2. The tests are locked.
+3. An agent writes the code in the same sandbox.
+4. The gatekeeper runs the checks and asks the independent reviewer. The reasons of a no go back to the agent, within the attempts of the project.
+5. The approved commit becomes a pull request. In a private copy it becomes a local branch. Only the user merges.
+
+- Write the task so that it can be understood without the chat: what the user wants, why, and when it is done. Divide large work into several tasks. Only one runs at a time.
+- The tool answers when it is finished. After an interruption, call it again with the same name and task. After five starts the user decides.
+- The tool `status` shows where every task is. The records are in `noslop/builds` in the git folder.
+- Each run of Claude Code in the sandbox may use USD 2, and every run at most 30 minutes. Tell the user before the first task.
+- The guard only opens reading, `build` and `status`. The agent cannot change the locked tests, the reviewer, the limits or the guard.
+- Claude Code and Codex read the connection when a session starts, so start a new one after the setup. Codex reads `.codex/config.toml` only in a folder that the user trusts.
+
+The operator can still do each step by hand, as below.
+
 ## Work
 
 Keep the private setup checkout clean. Give the task in a separate text file outside the checkout. Use its absolute path. Run one of these commands with an approved agent. The second command illustrates how to continue a task using the name printed by the first command.

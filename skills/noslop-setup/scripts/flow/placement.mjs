@@ -2,6 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { Repository } from '../../templates/shared/checks/git.mjs';
 import { readReceipt } from '../../templates/shared/checks/receipt.mjs';
 import { activeBase } from '../../templates/shared/checks/agents/activation.mjs';
+import { CONNECTIONS, namesThisComputer } from '../../templates/shared/checks/hooks/personal-files.mjs';
 import { verifyDraft } from './draft.mjs';
 import { nameFiles, unsavedFiles } from '../../templates/shared/checks/unsaved-files.mjs';
 
@@ -41,11 +42,21 @@ function sourceOf({ draft }, keep) {
   return source;
 }
 
+function checkNoFolderIsShared(repository, commit) {
+  const files = CONNECTIONS.filter((file) => namesThisComputer(repository.read(commit, file)));
+  if (files.length > 0) {
+    throw new Error(
+      `Nothing was shared: ${files.join(' and ')} names a folder on this computer, because the skill is not in the commit. Keep the setup private, or ask the user to commit the skill in the original project and make a new copy with flow.mjs draft --from.`,
+    );
+  }
+}
+
 export function place(repository, setup, keep) {
   if (!['private', 'local-main', 'share'].includes(keep)) throw new Error('Choose private, local-main or share.');
   const commit = approvedCommit(repository, setup);
   const source = sourceOf(setup, keep);
   if (keep !== 'private') {
+    checkNoFolderIsShared(repository, commit);
     if (
       source.tryGit('show-ref', '--verify', '--quiet', BRANCH) !== null ||
       source.tryGit('symbolic-ref', '-q', BRANCH)

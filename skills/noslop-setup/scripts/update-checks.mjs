@@ -7,6 +7,7 @@ import { dashboardNote } from './agent-hooks.mjs';
 import { toolsFor } from './chosen-tools.mjs';
 import { readConsent } from './consent.mjs';
 import { readSetup } from './flow/record.mjs';
+import { hideFromGit } from './hidden-files.mjs';
 import { parse, write } from './merge.mjs';
 import { agentHookFiles, isPersonal } from './personal-choices.mjs';
 import { KINDS } from './programs.mjs';
@@ -72,7 +73,8 @@ function planUpdate(project) {
     ...(tools === null ? [] : [{ file: TOOLS, text: newVersions(tools) }]),
   ].filter(({ file, text }) => read(file)?.replaceAll('\r\n', '\n') !== text.replaceAll('\r\n', '\n'));
   const next = filesInChecks((file) => existsSync(join(project, file)), chosenTools);
-  return { consent, extended, look: lookAt({ project, folder: CHECKS, next, older: olderChecks() }) };
+  const personal = isPersonal(consent) ? hooks.map(({ file }) => file) : [];
+  return { consent, extended, personal, look: lookAt({ project, folder: CHECKS, next, older: olderChecks() }) };
 }
 
 function showPlan({ extended, look }) {
@@ -120,6 +122,7 @@ function update(project, choice) {
     project,
     plan.extended.map(({ file }) => file),
   );
+  if (plan.personal.length > 0) hideFromGit(new Repository(project), plan.personal);
   const copies = applyChoice([plan.look], choice);
   writeInside(project, plan.extended);
   return showResult(plan, choice, copies);
