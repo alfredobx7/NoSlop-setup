@@ -18,23 +18,27 @@ export function withAnswersOf(from, to) {
 }
 
 const CHOSEN = ['hooks', 'agents', 'sandbox', 'agentMode'];
-const chosenIn = ({ records: { consent } }) => CHOSEN.map((name) => consent?.[name]);
+const chosenIn = ({ records: { choices, consent } }) => [
+  choices?.state === 'declined',
+  ...CHOSEN.map((name) => consent?.[name]),
+];
 
 function hasOnlyCarriedAnswers({ carried, records }) {
-  const names = Object.keys(records);
-  return names.length === 0 || (carried === true && names.every((name) => ANSWERS.includes(name)));
+  return Object.keys(records).length === 0 || isDeepStrictEqual(records, carried);
 }
 
 function saveInCopy(setup) {
   const copy = new Repository(setup.copy);
   const waiting = readSetup(copy);
+  if (!waiting) throw new Error('its file setup.json is missing. Make a new copy with where --use both --again.');
   if (hasOnlyCarriedAnswers(waiting)) {
-    saveSetup(copy, { ...withAnswersOf(setup, waiting), carried: true });
+    const answered = withAnswersOf(setup, waiting);
+    saveSetup(copy, { ...answered, carried: answered.records });
     return null;
   }
   return isDeepStrictEqual(chosenIn(waiting), chosenIn(setup))
     ? null
-    : `The copy keeps its own choices, because it has gone further: ${setup.copy}. Tell the user. For the new choices there too, make a new copy with where --use both --again.`;
+    : `The copy keeps its own choices, because it has gone further: ${setup.copy}. Tell the user. For the new choices there too, make a new copy with where --use both --again. The questions are then asked again.`;
 }
 
 export function carryToCopy(setup) {

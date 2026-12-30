@@ -67,9 +67,9 @@ function problemWithCopy(copy) {
   }
   const repository = new Repository(copy);
   const setup = readSetup(repository);
-  const next = setup && nextStep(setup);
-  if (!setup || next)
-    return `The project is done, but the copy is not. Go on in ${copy}, from the step ${next ?? 'retell'}.`;
+  if (!setup) return `The file setup.json is missing in ${copy}. Make a new copy with where --use both --again.`;
+  const next = nextStep(setup);
+  if (next) return `The project is done, but the copy is not. Go on in ${copy}, from the step ${next}.`;
   const broken = firstBroken(repository, setup, { isFinished: true });
   return broken ? `The copy ${copy} no longer holds, because of ${broken.name}. ${broken.problem}` : null;
 }
