@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { runChain } from '../skills/noslop-setup/scripts/builds/chain.mjs';
 
-const NEW = { name: 'sum', task: 'Add a sum', state: 'tests', starts: 1, tries: 1 };
+const NEW = { name: 'sum', task: 'Add a sum', state: 'tests', starts: 1 };
 
 function scene(changes = {}) {
   const calls = [];
@@ -100,4 +100,24 @@ test('advice that was followed is not given to the next step', async () => {
   });
   await run();
   assert.deepEqual(given, [undefined]);
+});
+
+test('refused tests do not use up the tries of the code', async () => {
+  const refusals = { lock: 2, judge: 2 };
+  const refuse = (name, again, next) => () => {
+    refusals[name] -= 1;
+    return refusals[name] >= 0 ? { again, advice: 'No' } : next;
+  };
+  const { run } = scene({
+    lock: refuse('lock', 'tests', { state: 'code' }),
+    judge: refuse('judge', 'code', { state: 'done', result: 'A link' }),
+  });
+  assert.equal((await run()).state, 'done');
+});
+
+test('tests that are refused too many times stop the task before any code is written', async () => {
+  const { run, calls } = scene({ lock: () => ({ again: 'tests', advice: 'No' }) });
+  const { state, problem } = await run();
+  assert.deepEqual([state, problem], ['stopped', 'No']);
+  assert.ok(!calls.includes('code'));
 });
