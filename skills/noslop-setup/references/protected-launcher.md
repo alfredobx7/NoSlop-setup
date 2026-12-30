@@ -52,7 +52,10 @@ With the gatekeeper, the step `agent-hooks` connects the tool `build` to Claude 
 5. The approved commit becomes a pull request. In a private copy it becomes a local branch. Only the user merges.
 
 - Write the task so that it can be understood without the chat: what the user wants, why, and when it is done. Divide large work into several tasks. Only one runs at a time.
-- The tool answers when it is finished. After an interruption, call it again with the same name and task. After five starts the user decides.
+- The tool answers when it is finished. After an interruption, call it again with only the same name. After five starts the user decides.
+- The commit has the name and email that `git config` gives in this project. The gatekeeper stops a commit with another author or committer, so no agent is seen in the history.
+- The sandbox of a task is turned off when the work ends, and it starts again when the task goes on.
+- Personal files are hidden between two marks in `.git/info/exclude`. When the choices move to the project, that block is taken away, and so is the line `/.codex/hooks.json`, which older versions wrote without marks.
 - The tool `status` shows where every task is. The records are in `noslop/builds` in the git folder.
 - Each run of Claude Code in the sandbox may use USD 2, and every run at most 30 minutes. Tell the user before the first task.
 - The guard only opens reading, `build` and `status`. The agent cannot change the locked tests, the reviewer, the limits or the guard.

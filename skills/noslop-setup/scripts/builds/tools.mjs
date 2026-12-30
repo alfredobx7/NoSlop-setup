@@ -21,7 +21,7 @@ const toolsFor = (agents) => [
   {
     name: 'build',
     description:
-      'Builds one change from start to pull request: tests, code in a closed sandbox, checks and an independent review. It answers when it is finished, which can take an hour. After an interruption, call it again with the same name and task, and it goes on. Only the user merges.',
+      'Builds one change from start to pull request: tests, code in a closed sandbox, checks and an independent review. It answers when it is finished, which can take an hour. After an interruption, call it again with only the same name, and it goes on. Only the user merges.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -31,7 +31,7 @@ const toolsFor = (agents) => [
         ),
         agent: { type: 'string', enum: agents, description: 'Who writes the code. Leave it out for the usual one.' },
       },
-      required: ['name', 'task'],
+      required: ['name'],
       additionalProperties: false,
     },
   },
@@ -43,7 +43,7 @@ const toolsFor = (agents) => [
 ];
 
 function problemWith({ name, task, agent }, agents) {
-  if (typeof name !== 'string' || !NAME.test(name)) return 'Give a name with small letters, digits and -.';
+  if (!isName(name)) return 'Give a name with small letters, digits and -.';
   if (typeof task !== 'string' || !task.trim()) return 'Say what to build in "task".';
   if (task.length > MOST_CHARACTERS) return 'The task is too long. Divide it into smaller ones.';
   if (agent !== undefined && !agents.includes(agent)) return `The user said yes to these agents: ${agents.join(', ')}.`;
@@ -92,8 +92,12 @@ async function prepareStart(repository, given, usualAgent) {
   }
 }
 
-async function build(given, { repository, agents, run }) {
+const isName = (name) => typeof name === 'string' && NAME.test(name);
+
+async function build(asked, { repository, agents, run }) {
   if (agents.length === 0) throw new Error('This tool needs a finished setup with the gatekeeper and an agent.');
+  const saved = isName(asked.name) ? readBuild(repository, asked.name) : null;
+  const given = { ...asked, task: asked.task ?? saved?.task };
   const problem = problemWith(given, agents);
   if (problem) throw new Error(problem);
   const { name } = given;
@@ -102,7 +106,7 @@ async function build(given, { repository, agents, run }) {
   if (isAnswered(known, given)) return describe(known);
   if (await prepareStart(repository, given, agents[0])) await run(name);
   const end = readBuild(repository, name);
-  return isFinished(end) ? describe(end) : `${describe(end)}\nCall build again with the same name and task to go on.`;
+  return isFinished(end) ? describe(end) : `${describe(end)}\nCall build again with only the same name to go on.`;
 }
 
 const status = (_given, { repository }) => allBuilds(repository).map(describe).join('\n\n') || 'There is no task yet.';

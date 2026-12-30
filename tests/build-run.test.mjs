@@ -48,6 +48,7 @@ test('the server answers a client, and builds nothing without a yes to the gatek
   const { result } = await ask({ id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18' } });
   assert.equal(result.serverInfo.name, 'noslop');
   assert.ok((await ask('not json')).error);
+  child.stdin.write('null\n');
   assert.ok((await ask({ id: 2, method: 'unknown' })).error);
   const call = { name: 'build', arguments: { name: 'sum', task: 'Add a sum' } };
   const refused = await ask({ id: 3, method: 'tools/call', params: call });
@@ -79,4 +80,19 @@ test('a port that another program uses is explained, and the start is not counte
   const { problem, starts } = readBuild(repository, 'sum');
   assert.match(problem, /another program/);
   assert.equal(starts, 0);
+});
+
+test('the sandbox of a task is turned off when the work ends', async (t) => {
+  const project = createProject(t);
+  project.commit('Start');
+  const repository = new Repository(project.folder);
+  saveBuild(repository, { name: 'sum', task: 'Add a sum', agent: 'claude', state: 'code', starts: 1, box: 'my-box' });
+  project.write(
+    'sbx.mjs',
+    "import { appendFileSync } from 'node:fs'; appendFileSync(process.argv[2], process.argv.slice(3).join(' '));",
+  );
+  const [program, log] = ['sbx.mjs', 'calls.txt'].map((file) => `${project.folder}/${file}`);
+  const env = { ...process.env, NOSLOP_SBX: JSON.stringify([process.execPath, program, log]) };
+  await once(spawn(process.execPath, [`${BUILDS}run-build.mjs`, 'sum'], { cwd: project.folder, env }), 'close');
+  assert.equal(project.read('calls.txt'), 'stop my-box');
 });

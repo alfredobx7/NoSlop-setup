@@ -3,7 +3,7 @@ import test from 'node:test';
 import { Repository } from '../checks/git.mjs';
 import { stopPersonalFiles } from '../checks/hooks/personal-files.mjs';
 import { connectClaude, connectCodex } from '../skills/noslop-setup/scripts/builds/connect.mjs';
-import { showToGit } from '../skills/noslop-setup/scripts/hidden-files.mjs';
+import { hideFromGit, showToGit } from '../skills/noslop-setup/scripts/hidden-files.mjs';
 import { writePersonalHooks } from '../skills/noslop-setup/scripts/personal-choices.mjs';
 import { createProject } from './temporary-project.mjs';
 
@@ -40,6 +40,15 @@ test('a choice for the project never shows a file that only the user hid', (t) =
   const { project, repository } = projectWith(t, text);
   assert.deepEqual(showToGit(repository), []);
   assert.equal(project.read(EXCLUDE), text);
+});
+
+test('a personal file that is left when the gatekeeper is turned off is still hidden', (t) => {
+  const { project, repository } = projectWith(t, '.env\n');
+  project.write('.mcp.json', JSON.stringify({ mcpServers: { mine: { command: 'mine' } } }));
+  hideFromGit(repository, ['.mcp.json', '.codex/config.toml']);
+  hideFromGit(repository, ['.codex/hooks.json']);
+  assert.ok(!seenByGit(project).includes('.mcp.json'));
+  assert.doesNotMatch(project.read(EXCLUDE), /config\.toml/);
 });
 
 test('personal files are hidden, and the ones that git sees again are all named', (t) => {
