@@ -20,7 +20,7 @@ Read [the protected launcher](references/protected-launcher.md) before consent. 
 
 The program `scripts/flow.mjs` keeps the order. It is the only thing that decides if the setup is done.
 
-1. For a new installation, use [private setup](references/private-setup.md) and run `node <this skill's folder>/scripts/flow.mjs draft` after consent to copy. Work in the printed folder. Use `node <this skill's folder>/scripts/flow.mjs start` for the established in-place workflow only. If it says that git is missing, explain why git is needed, and run `git init -b main` after a yes.
+1. Ask [where the environment should be](references/where.md). Run `node <this skill's folder>/scripts/flow.mjs where`, show the user the four places, and run it again with the answer. For a copy, follow [private setup](references/private-setup.md) and work in the printed folder. If it says that git is missing, explain why git is needed, and run `git init -b main` after a yes.
 2. It shows one step at a time. Do only that step, with the guide in the table below. Then run the command it shows.
 3. Repeat until it says **The environment is ready**.
 

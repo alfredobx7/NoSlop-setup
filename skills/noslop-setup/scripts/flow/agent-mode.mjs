@@ -36,6 +36,15 @@ export const verifiedBinding = (repository, consent, commit) => ({
   ...reviewerOnThisComputer(repository),
 });
 
+export function receiptFor(tried, now) {
+  if (!isDeepStrictEqual(tried, now)) {
+    throw new Error(
+      'The reviewer or the choices changed during the trial, so nothing was verified. Run the step again.',
+    );
+  }
+  return JSON.stringify(tried);
+}
+
 export function problemWithMode(repository, setup) {
   const consent = setup.records.consent;
   const proof = setup.records['agent-sandbox'];

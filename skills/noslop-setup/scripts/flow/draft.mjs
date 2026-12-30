@@ -7,8 +7,9 @@ import { writeWhole } from '../../templates/shared/checks/files.mjs';
 import { nameFiles, unsavedFiles } from '../../templates/shared/checks/unsaved-files.mjs';
 import { isPersonal } from '../personal-choices.mjs';
 import { hostRoot, requireVerifiedMode } from './agent-mode.mjs';
+import { answersOfCopy, withAnswersOf } from './carry-answers.mjs';
 import { findPath } from './find-path.mjs';
-import { saveSetup } from './record.mjs';
+import { readSetup, saveSetup } from './record.mjs';
 
 const canonical = realpathSync.native;
 const marker = (folder) => `${folder}.draft.json`;
@@ -20,7 +21,13 @@ function keepIdentity(source, repository) {
   }
 }
 
-export function createDraft(source) {
+function followNewCopy(source, from, folder) {
+  const setup = readSetup(source);
+  if (setup?.copy && setup.copy === canonical(from)) saveSetup(source, { ...setup, copy: folder });
+}
+
+export function createDraft(source, from = null) {
+  const earlier = from === null ? null : answersOfCopy(source, from, verifyDraft);
   const base = source.commitOf('refs/heads/main');
   if (!base) {
     throw new Error(
@@ -43,9 +50,11 @@ export function createDraft(source) {
   const folder = canonical(repository.folder);
   const draft = { folder, source: canonical(source.folder), base };
   writeFileSync(marker(folder), JSON.stringify(draft), { flag: 'wx', mode: 0o600 });
-  const setup = { draft, path: findPath(repository.filesNow()), mainBranch: 'main', records: {} };
+  const fresh = { draft, path: findPath(repository.filesNow()), mainBranch: 'main', records: {} };
+  const setup = earlier ? { ...withAnswersOf(earlier, fresh), where: earlier.where } : fresh;
   keepIdentity(source, repository);
   saveSetup(repository, setup);
+  if (from !== null) followNewCopy(source, from, folder);
   console.log(`Private setup: ${folder}`);
   return setup;
 }

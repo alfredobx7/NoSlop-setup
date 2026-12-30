@@ -2,11 +2,19 @@ import { activate, place } from './placement.mjs';
 import { configureReviewer, verifyDraft } from './draft.mjs';
 import { proveAgentMode } from './protected.mjs';
 import { agentModeChoice } from './agent-mode.mjs';
+import { carryToCopy } from './carry-answers.mjs';
 import { findPath } from './find-path.mjs';
 import { firstBroken, prove } from './proofs.mjs';
 import { hookList, readChoice } from './hook-choice.mjs';
 import { findMainBranch } from './protected-main.mjs';
-import { isPersonal, readPlace, saveConsent, writePersonalHooks } from '../personal-choices.mjs';
+import {
+  choicesFor,
+  isPersonal,
+  readPlace,
+  saveConsent,
+  showSharedHooksToGit,
+  writePersonalHooks,
+} from '../personal-choices.mjs';
 import { readSandbox } from '../sandbox-choice.mjs';
 import { isFromOlderVersion, readSetup, saveSetup } from './record.mjs';
 import { lastLines, runCommand } from './run-command.mjs';
@@ -20,7 +28,7 @@ const hasNewCommitSinceGreen = (repository, { draft, records }) =>
   Boolean(draft && records.green && !records.report) && records.green.commit !== repository.commitOf('HEAD');
 
 export function readStarted(repository) {
-  const setup = readSetup(repository) ?? stop('The setup has not started. Run: node flow.mjs start');
+  const setup = readSetup(repository) ?? stop('The setup has not started. Run: node flow.mjs where');
   return isFromOlderVersion(setup)
     ? stop('This setup is from an older version, which had no list of hooks. Go through it again: node flow.mjs start')
     : hasNewCommitSinceGreen(repository, setup)
@@ -28,13 +36,15 @@ export function readStarted(repository) {
       : setup;
 }
 
-function readOrForget(repository) {
+export function readOrForget(repository) {
   try {
     return readSetup(repository);
   } catch {
     return null;
   }
 }
+
+const placeOf = (old) => (old?.where ? { where: old.where, ...(old.copy ? { copy: old.copy } : {}) } : {});
 
 export function start(repository, { again, main }) {
   const old = again ? readOrForget(repository) : readSetup(repository);
@@ -45,9 +55,10 @@ export function start(repository, { again, main }) {
       ? stop('The setup has already started. To change the main branch, run: start --again --main <branch>')
       : old;
   }
-  const setup = isUnfinished
+  const fresh = isUnfinished
     ? { path: old.path, mainBranch: main ? findMainBranch(repository, main) : old.mainBranch, records: {} }
     : { path: findPath(repository.filesNow()), mainBranch: findMainBranch(repository, main), records: {} };
+  const setup = { ...fresh, ...placeOf(old) };
   saveSetup(repository, setup);
   return setup;
 }
@@ -122,7 +133,12 @@ function finish(repository, setup, name, values) {
     const choice = readChoiceOrExplain(values);
     const sandbox = readSandbox(values.sandbox);
     const mode = agentModeChoice(values['agent-mode'], choice.agents, sandbox);
-    const kept = readPlace(values, 'agentMode' in mode ? mode.agentMode : undefined, Boolean(setup.draft));
+    const kept = readPlace(
+      { ...values, choices: choicesFor(repository, setup, values.choices) },
+      'agentMode' in mode ? mode.agentMode : undefined,
+      Boolean(setup.draft),
+    );
+    if (!isPersonal(kept)) showSharedHooksToGit(repository);
     const own = isPersonal(kept) ? saveConsent(repository, { ...choice, sandbox }, values.reviewer) : {};
     return { state: 'done', words, ...choice, sandbox, ...mode, ...kept, ...own };
   }
@@ -147,6 +163,7 @@ export async function record(repository, command, name, values) {
   const result = command === 'done' ? await finish(repository, setup, name, values) : decline(setup, name, values);
   const changed = { ...setup, records: { ...setup.records, [name]: result } };
   if (name === 'report' && setup.draft && changed.records.placement) activate(repository, changed);
+  if (name === 'consent') carryToCopy(changed);
   saveSetup(repository, changed);
   return changed;
 }

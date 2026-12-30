@@ -8,6 +8,7 @@ import { describe } from './flow/describe.mjs';
 import { hookList, risksOf } from './flow/hook-choice.mjs';
 import { firstBroken } from './flow/proofs.mjs';
 import { nextStep } from './flow/steps.mjs';
+import { brokenCopy, chooseWhere, whereQuestion } from './flow/where.mjs';
 import { CHECKS } from './update/check-files.mjs';
 import { readList } from './update/installed-files.mjs';
 
@@ -15,7 +16,11 @@ const HELP = `Usage: node flow.mjs <command>
 
 Keeps the setup in order. A step that can be proven is proven here, and cannot be claimed.
 
-  draft                              Start in a private local copy of main, without publishing.
+  where                              Show the question about where the environment should be.
+  where --use <shared, personal, copy or both> --answer "<words>" [--again]
+                                     Start there. --again starts over in the project.
+  draft [--from <older copy>]        Start in a private local copy of main, without publishing.
+                                     --from keeps the answers of an older copy, and proves everything again.
   done reviewer --reviewer <sandbox> --answer <words>
   done placement --keep <private|local-main|share> --answer <words>
   start [--again] [--main <branch>]  Choose the path from what the project holds. --again starts over.
@@ -62,7 +67,7 @@ function keptNote({ folder }) {
 function showStatus(repository) {
   const setup = readStarted(repository);
   const isFinished = nextStep(setup) === null;
-  const broken = isFinished ? firstBroken(repository, setup, { isFinished }) : null;
+  const broken = isFinished ? (firstBroken(repository, setup, { isFinished }) ?? brokenCopy(setup)) : null;
   console.log(`${describe(setup, broken)}${keptNote(repository)}`);
   return isFinished && !broken ? 0 : 1;
 }
@@ -100,6 +105,7 @@ async function main() {
       'agent-mode': { type: 'string' },
       sandbox: { type: 'string' },
       use: { type: 'string' },
+      from: { type: 'string' },
       image: { type: 'string' },
       setup: { type: 'string' },
       install: { type: 'string' },
@@ -116,7 +122,7 @@ async function main() {
   if (values['agent-mode'] !== undefined && (command !== 'done' || name !== 'consent')) {
     throw new Error('Use --agent-mode only with done consent.');
   }
-  if (values.help || !['draft', 'start', 'status', 'done', 'decline', 'hooks', 'sandbox'].includes(command)) {
+  if (values.help || !['where', 'draft', 'start', 'status', 'done', 'decline', 'hooks', 'sandbox'].includes(command)) {
     console.log(HELP);
     return values.help ? 0 : 1;
   }
@@ -124,9 +130,17 @@ async function main() {
     console.log(hookList());
     return 0;
   }
+  if (command === 'where' && values.use === undefined) {
+    console.log(whereQuestion());
+    return 0;
+  }
   const repository = openRepository();
+  if (command === 'where') {
+    console.log(describe(chooseWhere(repository, values)));
+    return 0;
+  }
   if (command === 'draft') {
-    console.log(describe(createDraft(repository)));
+    console.log(describe(createDraft(repository, values.from)));
     return 0;
   }
   if (command === 'hooks') {
@@ -143,7 +157,7 @@ async function main() {
     return showStatus(repository);
   }
   const setup = command === 'start' ? start(repository, values) : await record(repository, command, name, values);
-  console.log(`${describe(setup)}${keptNote(repository)}`);
+  console.log(`${describe(setup, brokenCopy(setup))}${keptNote(repository)}`);
   return 0;
 }
 
