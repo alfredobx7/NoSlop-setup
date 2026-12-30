@@ -7,6 +7,7 @@ import { isAiBranch } from './ai-names.mjs';
 import { isChosen } from './chosen.mjs';
 import { commitTexts } from './commit-texts.mjs';
 import { checkOwnHooks } from './own-hooks.mjs';
+import { stopPersonalFiles } from './personal-files.mjs';
 import { isProtected } from './protected-branches.mjs';
 import { Stop } from './stop.mjs';
 
@@ -47,7 +48,7 @@ const newCommits = (repository, commit) => commitTexts(repository, commit, '--no
 
 const newFiles = (repository, commit) =>
   repository
-    .git('log', '--format=', '--name-only', '--diff-filter=d', '-z', commit, '--not', '--remotes')
+    .git('log', '--format=', '-c', '--name-only', '--diff-filter=d', '-z', commit, '--not', '--remotes')
     .split(/[\0\n]/)
     .filter(Boolean);
 
@@ -93,6 +94,7 @@ async function checkUpdate(repository, update) {
   if (isChosen(repository, 'ai-names') && update.branch && isAiBranch(update.branch)) {
     throw new Stop(`The branch name ${update.branch} names an AI tool. Rename it: git branch -m <new name>`);
   }
+  stopPersonalFiles(repository, newFiles(repository, update.commit));
   const commits = newCommits(repository, update.commit);
   if (update.branch) {
     checkOwnHooks(repository, 'branch', [update.branch]);

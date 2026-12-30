@@ -6,12 +6,14 @@ const AGENTS = {
   claude: {
     name: 'Claude Code',
     file: '.claude/settings.json',
+    personalFile: '.claude/settings.local.json',
     add: addClaudeSettings,
     template: ['claude', '.claude', 'settings.json'],
   },
   codex: {
     name: 'Codex',
     file: '.codex/hooks.json',
+    personalFile: '.codex/hooks.json',
     add: addCodexHooks,
     template: ['codex', '.codex', 'hooks.json'],
   },
@@ -75,10 +77,11 @@ function onlyChosen(template, chosen, protect) {
 
 const isEmpty = ({ attribution, hooks }) => !attribution && Object.keys(hooks).length === 0;
 
-export function hookFiles({ agents, hooks, agentMode }, readTemplate, read) {
+export function hookFiles({ agents, hooks, agentMode, choices }, readTemplate, read) {
   return AGENT_NAMES.map((name) => {
     const template = readTemplate(...AGENTS[name].template);
-    const text = read(AGENTS[name].file);
+    const file = choices === 'personal' ? AGENTS[name].personalFile : AGENTS[name].file;
+    const text = read(file);
     if (
       text?.includes('Direct host tools are blocked by NoSlop') &&
       !protectedMode(agentMode) &&
@@ -88,6 +91,7 @@ export function hookFiles({ agents, hooks, agentMode }, readTemplate, read) {
     }
     return {
       ...AGENTS[name],
+      file,
       ours: onlyChosen(template, agents.includes(name) ? hooks : [], agents.includes(name) && protectedMode(agentMode)),
       isChosen: agents.includes(name),
       defaults: JSON.parse(template).attribution,
@@ -98,7 +102,11 @@ export function hookFiles({ agents, hooks, agentMode }, readTemplate, read) {
       ({ ours, isChosen, text, defaults }) =>
         hasOurHooks(text) || hasOurAttribution(text, defaults) || (isChosen && !isEmpty(ours)),
     )
-    .map(({ file, add, ours, defaults }) => ({ file, change: (text) => add(text, ours, defaults) }));
+    .map(({ file, add, ours, defaults, isChosen }) => ({
+      file,
+      isChosen,
+      change: (text) => add(text, ours, defaults),
+    }));
 }
 
 export function dashboardNote({ agents, hooks, agentMode }) {

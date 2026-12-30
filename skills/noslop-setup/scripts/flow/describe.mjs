@@ -7,7 +7,7 @@ const READY_WITH_OWN_TOOLS =
   'Every step is done. Nothing from NoSlop was added, so NoSlop does not stop a push to the main branch. The environment is ready with the tools it already had.';
 const NOT_READY = 'The environment is NOT ready yet.';
 const CONSENT =
-  'done consent --hooks <names, all or none> --agents <claude, codex, all or none> --sandbox <docker, podman or none> --agent-mode <local, sandbox or gatekeeper>';
+  'done consent --hooks <names, all or none> --agents <claude, codex, all or none> --sandbox <docker, podman or none> --agent-mode <local, sandbox or gatekeeper> --choices <project or personal>';
 const WORDS = { answer: ' --answer "<the exact answer of the user>"', text: ' --text "<text>"' };
 
 const usageOf = (name) => {

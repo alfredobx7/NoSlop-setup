@@ -5,6 +5,7 @@ import { readSettings, SETTINGS_FILE } from '../../templates/shared/checks/setti
 import { AGENT_NAMES, agentsWithOurHooks, hookFiles } from '../agent-hooks.mjs';
 import { parse, write } from '../merge.mjs';
 import { readTemplate, rulesFile } from '../project-files.mjs';
+import { isPersonal, projectHooks, savePersonal, writePersonalHooks } from '../personal-choices.mjs';
 import { readToExtend, writeInside } from '../stay-inside.mjs';
 import { readChoice, readNames } from './hook-choice.mjs';
 import { isFromOlderVersion, readSetup, saveSetup } from './record.mjs';
@@ -37,6 +38,17 @@ function writeChoice(repository, read, text, choice) {
   );
 }
 
+function changePersonalHooks(repository, { records }, choice) {
+  const demanded = projectHooks(repository).filter((name) => !choice.hooks.includes(name));
+  if (demanded.length > 0) {
+    throw new Error(
+      `The project demands these hooks, so a personal choice cannot turn them off: ${demanded.join(', ')}.`,
+    );
+  }
+  if (records['agent-hooks']) writePersonalHooks(repository, { ...records.consent, ...choice });
+  savePersonal(repository, { hooks: choice.hooks });
+}
+
 function saveChoice(repository, setup, choice, words) {
   const { consent } = setup.records;
   const changed = { ...consent, ...choice, changes: [...(consent.changes ?? []), words] };
@@ -55,7 +67,7 @@ export function changeHooks(repository, values) {
   if (text === null && !consent) {
     throw new Error('There are no hooks to change yet. The user chooses them in the step "consent".');
   }
-  const hooks = changedNames(text === null ? consent.hooks : readSettings(text).hooks, values);
+  const hooks = changedNames(text === null || isPersonal(consent) ? consent.hooks : readSettings(text).hooks, values);
   const agents = values.agents
     ? readNames(values.agents, 'agents', AGENT_NAMES)
     : (consent?.agents ?? agentsWithOurHooks(read));
@@ -64,7 +76,9 @@ export function changeHooks(repository, values) {
   requireChangeable(repository, setup);
   if (consent?.agentMode && consent.agentMode !== 'local' && agents.join(',') !== consent.agents.join(','))
     throw new Error('Run setup again to verify different agents.');
-  if (text !== null) {
+  if (isPersonal(consent)) {
+    changePersonalHooks(repository, setup, choice);
+  } else if (text !== null) {
     writeChoice(repository, read, text, { ...choice, agentMode: consent?.agentMode });
   }
   if (consent) {

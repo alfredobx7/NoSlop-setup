@@ -89,19 +89,28 @@ export const chosenSandbox = ({ records }) => records.consent?.sandbox ?? NO_SAN
 
 export const chosenHooks = ({ records }) => records.consent?.hooks ?? HOOK_NAMES;
 
+function withoutLockingOutTheAgent(order) {
+  const late = ['agent-sandbox', 'agent-hooks'];
+  const steps = order.filter((name) => !late.includes(name));
+  steps.splice(steps.indexOf('report'), 0, 'agent-sandbox');
+  return [...steps, 'agent-hooks'];
+}
+
 export function stepsFor(setup) {
   const { steps } = PATHS[setup.path];
   const hooks = chosenHooks(setup);
   const protectedMode = ['sandbox', 'gatekeeper'].includes(setup.records.consent?.agentMode);
+  const isPersonal = setup.records.consent?.choices === 'personal';
   const isNeeded = (name) =>
     name === 'agent-sandbox'
       ? protectedMode
       : name === 'sandbox'
         ? chosenSandbox(setup) !== NO_SANDBOX
-        : (name === 'agent-hooks' && protectedMode) ||
+        : (name === 'agent-hooks' && (protectedMode || (isPersonal && setup.records.consent.agents.length > 0))) ||
           !STEPS[name].needs ||
           hooksIn(hooks, STEPS[name].needs).length > 0;
   const order = steps.filter((name) => isNeeded(name) && !(keepsItsOwnTools(setup) && INSTALL.includes(name)));
+  if (isPersonal && protectedMode) return withoutLockingOutTheAgent(order);
   if (!setup.draft || !order.includes('checks')) return order;
   const phased = order.filter((name) => name !== 'agent-sandbox');
   if (setup.records.consent?.agentMode === 'gatekeeper') phased.splice(phased.indexOf('checks') + 1, 0, 'reviewer');
@@ -113,7 +122,8 @@ export function stepsFor(setup) {
 export const nextStep = (setup) => stepsFor(setup).find((name) => !setup.records[name]) ?? null;
 
 export function reopen(setup, name) {
-  const steps = setup.draft ? stepsFor(setup) : PATHS[setup.path].steps;
+  const steps =
+    setup.draft || setup.records.consent?.choices === 'personal' ? stepsFor(setup) : PATHS[setup.path].steps;
   const kept = Object.entries(setup.records).filter(([step]) => steps.indexOf(step) < steps.indexOf(name));
   return { ...setup, records: Object.fromEntries(kept) };
 }

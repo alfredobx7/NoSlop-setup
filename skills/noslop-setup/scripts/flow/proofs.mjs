@@ -9,8 +9,7 @@ import { PERSONAL_PLACE, settingsWithPersonal } from '../../templates/shared/che
 import { SETTINGS_FILE } from '../../templates/shared/checks/settings.mjs';
 import { AGENT, GIT, hooksIn } from '../../templates/shared/checks/hooks/catalog.mjs';
 import { areGitHooksOn } from '../../templates/shared/checks/hooks/git-hooks-on.mjs';
-import { hookFiles } from '../agent-hooks.mjs';
-import { readTemplate } from '../project-files.mjs';
+import { agentHookFiles, isPersonal } from '../personal-choices.mjs';
 import { CHECKS, filesInChecks } from '../update/check-files.mjs';
 import { readList } from '../update/installed-files.mjs';
 import { isMainBranch, proveMainIsProtected } from './protected-main.mjs';
@@ -42,8 +41,12 @@ function proveBranch(repository, { mainBranch }) {
     : null;
 }
 
+const isProvenInAnOwnStep = (setup) =>
+  hooksIn(chosenHooks(setup), AGENT).length > 0 ||
+  (isPersonal(setup.records.consent) && stepsFor(setup).includes('agent-hooks'));
+
 const proveNoOtherHooks = (repository, setup) =>
-  hooksIn(chosenHooks(setup), AGENT).length === 0 ? proveAgentHooks(repository, setup) : null;
+  isProvenInAnOwnStep(setup) ? null : proveAgentHooks(repository, setup);
 
 function goesAroundSandbox(repository) {
   const outside = RUN_COMMANDS.filter((file) => !USES_SANDBOX.test(withoutReturns(readIn(repository, file)) ?? ''));
@@ -57,7 +60,7 @@ function proveChecks(repository, setup) {
     const { tools, hooks, sandbox } = settingsWithPersonal(repository, readIn(repository, SETTINGS_FILE));
     const agreed = chosenHooks(setup);
     if (hooks.length !== agreed.length || !agreed.every((name) => hooks.includes(name))) {
-      return `"hooks" in ${SETTINGS_FILE}, together with ${PERSONAL_PLACE}, is not what the user said yes to: ${agreed.join(', ') || 'none'}. Run add-checks.mjs or update-checks.mjs again.`;
+      return `"hooks" in ${SETTINGS_FILE}, together with ${PERSONAL_PLACE}, is not what the user said yes to: ${agreed.join(', ') || 'none'}. Run add-checks.mjs or update-checks.mjs again, or change the hooks with flow.mjs hooks. When the project now holds the choices and that file is left from before, move that file away after a yes.`;
     }
     if ((sandbox?.program ?? NO_SANDBOX) !== chosenSandbox(setup)) {
       return `"sandbox" in ${SETTINGS_FILE} or ${PERSONAL_PLACE} is not what the user chose: ${chosenSandbox(setup)}. Run flow.mjs sandbox --use <choice> with the answer of the user.`;
@@ -102,7 +105,7 @@ function proveGitHooks(repository, setup) {
 function proveAgentHooks(repository, { records: { consent } }) {
   try {
     const read = (file) => readIn(repository, file);
-    const wrong = hookFiles(consent, readTemplate, read).filter(
+    const wrong = agentHookFiles(repository, consent).filter(
       ({ file, change }) => read(file) === null || !sameJson(change(read(file)), read(file)),
     );
     return wrong.length === 0

@@ -27,6 +27,8 @@ In a public project the reviewer and the sandbox are often personal. Put them in
 
 It may have `sandbox`, `hooks` and, in `gatekeeper`, only `reviewer`. The choices are added to `checks/settings.json`. Hooks and the sandbox of the project always stay. Your reviewer replaces the reviewer of the project as a whole, also its `model` and `limit`. A green check counts only with the choices it was made with.
 
+The setup writes this file itself with `done consent --choices personal --reviewer <sandbox>`. The hooks for Claude Code then go to `.claude/settings.local.json`, and those for Codex to `.codex/hooks.json`. Git ignores both on this computer, and the git hook before a push stops them if they are committed anyway. These hooks work in this folder only, not in another worktree. The git hooks work in all of them.
+
 ## What is needed for in-place setup
 
 - The [sandbox for the tests](choices.md#sandbox), with Docker or Podman. Without it, nothing is judged.

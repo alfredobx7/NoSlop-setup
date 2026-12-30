@@ -30,7 +30,9 @@ Keeps the setup in order. A step that can be proven is proven here, and cannot b
   decline <step> --answer "<words>"  The user said no to an optional step.
   done consent --hooks <names, all or none> --agents <claude, codex, all or none>
                --sandbox <docker, podman or none> [--agent-mode <local, sandbox or gatekeeper>] --answer "<words>"
+               [--choices <project or personal> [--reviewer <sandbox>]]
                                      One yes to the whole list, without what the user said no to.
+                                     With personal, the choices stay on this computer and git never sends them.
   hooks                              Show every hook, what it does and the risk without it.
   hooks --off <names> --answer "<words>"
                                      Take away a hook, at any time. --on adds one.
@@ -82,6 +84,7 @@ async function main() {
     allowPositionals: true,
     options: {
       reviewer: { type: 'string' },
+      choices: { type: 'string' },
       keep: { type: 'string' },
       again: { type: 'boolean' },
       main: { type: 'string' },

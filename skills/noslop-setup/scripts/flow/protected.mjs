@@ -9,7 +9,7 @@ import { joinPersonal, personalChoices } from '../../templates/shared/checks/per
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { binding, hostRoot } from './agent-mode.mjs';
+import { hostRoot, verifiedBinding } from './agent-mode.mjs';
 import { projectTools } from './project-tools.mjs';
 
 export async function runtime() {
@@ -82,7 +82,7 @@ export async function proveAgentMode(repository, setup, live, agentTest, pause =
     }
   }
   const id = randomUUID();
-  const receipt = JSON.stringify(binding(repository, consent, local));
+  const receipt = JSON.stringify(verifiedBinding(repository, consent, local));
   writeFileSync(join(root, `verified-${id}.json`), receipt, { flag: 'wx', mode: 0o600 });
   return { state: 'done', commit: base, id };
 }

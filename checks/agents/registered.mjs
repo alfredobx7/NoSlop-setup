@@ -3,8 +3,14 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { Repository } from '../git.mjs';
+import { personalChoices } from '../personal-settings.mjs';
 import { activeBase } from './activation.mjs';
 import { Stop } from './stop.mjs';
+
+export function reviewerOnThisComputer(repository) {
+  const reviewer = personalChoices(repository).gatekeeper?.reviewer;
+  return reviewer ? { reviewer } : {};
+}
 
 export function protectedRecords(repository) {
   const file = join(repository.commonFolder, 'noslop', 'setup.json');
@@ -43,6 +49,7 @@ export async function verifyRegistered(repository, name) {
     agents,
     sandbox,
     agentTrial: 2,
+    ...reviewerOnThisComputer(repository),
     ...(local ? { commit: local } : {}),
   };
   if (proof?.state !== 'done' || !/^[0-9a-f-]{36}$/.test(proof.id) || process.env.NOSLOP_SBX || process.env.NOSLOP_GH)

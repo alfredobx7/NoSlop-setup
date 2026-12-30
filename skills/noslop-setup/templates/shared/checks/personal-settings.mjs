@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { HOOK_NAMES } from './hooks/catalog.mjs';
 import { reviewerIn } from './gatekeeper/reviewer-settings.mjs';
 import { isSandbox, readSettings, SettingsError } from './settings.mjs';
 
@@ -26,6 +27,24 @@ function demandRightReviewer(choices) {
   }
 }
 
+const isListOfHooks = (hooks) => Array.isArray(hooks) && hooks.every((name) => HOOK_NAMES.includes(name));
+
+export function demandRightChoices(choices) {
+  const isRight =
+    isObject(choices) &&
+    (choices.hooks === undefined || isListOfHooks(choices.hooks)) &&
+    Object.keys(choices).every((key) => KEYS.includes(key)) &&
+    [choices.sandbox, choices.gatekeeper].every((value) => value === undefined || isObject(value)) &&
+    Object.keys(choices.gatekeeper ?? {}).every((key) => KEYS_OF_GATEKEEPER.includes(key)) &&
+    (choices.sandbox === undefined || isSandbox(choices.sandbox));
+  if (!isRight) {
+    throw new PersonalSettingsError(
+      `${PERSONAL_PLACE} may only have ${KEYS.join(', ')}. "hooks" is a list with any of: ${HOOK_NAMES.join(', ')}. "sandbox" needs "program" and "image", and "gatekeeper" may only have ${KEYS_OF_GATEKEEPER.join(', ')}. The rest belongs to the project.`,
+    );
+  }
+  demandRightReviewer(choices);
+}
+
 export function personalChoices(repository) {
   const text = personalText(repository);
   if (text === null) return {};
@@ -35,19 +54,7 @@ export function personalChoices(repository) {
   } catch (error) {
     throw new PersonalSettingsError(`${PERSONAL_PLACE} could not be read: ${error.message}`);
   }
-  const isRight =
-    isObject(choices) &&
-    Object.keys(choices).every((key) => KEYS.includes(key)) &&
-    (choices.hooks === undefined || Array.isArray(choices.hooks)) &&
-    [choices.sandbox, choices.gatekeeper].every((value) => value === undefined || isObject(value)) &&
-    Object.keys(choices.gatekeeper ?? {}).every((key) => KEYS_OF_GATEKEEPER.includes(key)) &&
-    (choices.sandbox === undefined || isSandbox(choices.sandbox));
-  if (!isRight) {
-    throw new PersonalSettingsError(
-      `${PERSONAL_PLACE} may only have ${KEYS.join(', ')}. "sandbox" needs "program" and "image", and "gatekeeper" may only have ${KEYS_OF_GATEKEEPER.join(', ')}. The rest belongs to the project.`,
-    );
-  }
-  demandRightReviewer(choices);
+  demandRightChoices(choices);
   return choices;
 }
 
