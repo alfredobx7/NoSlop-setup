@@ -4,10 +4,14 @@ export async function runChain(build, steps, { save, mostTries }) {
     now = { ...now, ...changes };
     save(now);
   };
-  const goBack = ({ again, advice }) =>
-    now.tries >= mostTries
-      ? change({ state: 'stopped', problem: advice })
-      : change({ state: again, advice, tries: now.tries + 1 });
+  const goBack = ({ again, advice }) => {
+    const refused = (now.refused?.[again] ?? 0) + 1;
+    const counted = { refused: { ...now.refused, [again]: refused } };
+    change({
+      ...counted,
+      ...(refused >= mostTries ? { state: 'stopped', problem: advice } : { state: again, advice }),
+    });
+  };
   while (Object.hasOwn(steps, now.state)) {
     try {
       const outcome = await steps[now.state](now, change);

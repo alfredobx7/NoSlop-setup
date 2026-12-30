@@ -1,17 +1,18 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Repository } from '../checks/git.mjs';
-import { claimTurn, readBuild, saveBuild } from '../skills/noslop-setup/scripts/builds/records.mjs';
+import { readBuild, saveBuild } from '../skills/noslop-setup/scripts/builds/records.mjs';
 import { answerTo } from '../skills/noslop-setup/scripts/builds/tools.mjs';
+import { claimTurn } from '../skills/noslop-setup/scripts/builds/turn.mjs';
 import { createProject } from './temporary-project.mjs';
 
-const DEAD = 2 ** 30;
-
+const SETTINGS = { base: 'origin/main', tools: ['biome'], tests: { all: 'node --test', file: ['node', '--test'] } };
 const PULL_REQUEST = 'https://example.test/pull/1';
 
 function scene(t, { state = 'done', problem = '' } = {}) {
   const end = { state, problem, result: problem ? undefined : PULL_REQUEST };
   const project = createProject(t);
+  project.write('checks/settings.json', JSON.stringify(SETTINGS));
   const repository = new Repository(project.folder);
   const started = [];
   const run = async (name) => {
@@ -77,15 +78,69 @@ test('a task that broke goes on with the same call, but not for ever', async (t)
   assert.match((await call('build', given)).text, /user/);
 });
 
-test('only one task runs at a time, and a computer that was turned off does not block the next', async (t) => {
+test('only one task runs at a time', async (t) => {
   const { repository, started, call } = scene(t);
-  const release = claimTurn(repository, 'other');
+  const release = await claimTurn(repository, 'other');
+  t.after(release);
   assert.match((await call('build', { name: 'sum', task: 'Add a sum' })).text, /other/);
   assert.deepEqual(started, []);
-  release();
-  claimTurn(repository, 'other', DEAD);
+  await release();
   await call('build', { name: 'sum', task: 'Add a sum' });
   assert.deepEqual(started, ['sum']);
+});
+
+test('two calls at the same moment never run two tasks at once', async (t) => {
+  const project = createProject(t);
+  project.write('checks/settings.json', JSON.stringify(SETTINGS));
+  const repository = new Repository(project.folder);
+  const started = [];
+  const run = async (name) => {
+    const release = await claimTurn(repository, name);
+    if (!release) return;
+    started.push(name);
+    saveBuild(repository, { ...readBuild(repository, name), state: 'done', result: PULL_REQUEST });
+    await release();
+  };
+  const call = (name) =>
+    answerTo(
+      { method: 'tools/call', params: { name: 'build', arguments: { name, task: 'Add a sum' } } },
+      { repository, agents: ['claude'], run },
+    );
+  const answers = JSON.parse(JSON.stringify(await Promise.all([call('one'), call('two')])));
+  assert.equal(started.length, 1);
+  const refused = answers.find(({ isError }) => isError);
+  assert.match(refused.content[0].text, /running|starting/);
+});
+
+test('a task that finished while the call waited is not started again', async (t) => {
+  const { repository, started, call } = scene(t);
+  const task = { name: 'sum', task: 'Add a sum', agent: 'claude', starts: 1 };
+  saveBuild(repository, { ...task, state: 'judge' });
+  const answer = call('build', { name: 'sum', task: 'Add a sum' });
+  saveBuild(repository, { ...task, state: 'done', result: PULL_REQUEST });
+  assert.match((await answer).text, /pull\/1/);
+  assert.deepEqual(started, []);
+  assert.equal(readBuild(repository, 'sum').state, 'done');
+});
+
+test('the main branch is refused before any agent is paid', async (t) => {
+  const { started, call } = scene(t);
+  assert.match((await call('build', { name: 'main', task: 'Add a sum' })).text, /protected/);
+  assert.deepEqual(started, []);
+});
+
+test('another agent for a task that has one is refused, and an old problem is not shown while it runs', async (t) => {
+  const { repository, call } = scene(t, { state: 'code', problem: 'Docker is off' });
+  const given = { name: 'sum', task: 'Add a sum' };
+  await call('build', given);
+  assert.match((await call('build', { ...given, agent: 'codex' })).text, /claude already/);
+  const seen = [];
+  const run = async () => seen.push(readBuild(repository, 'sum').problem);
+  await answerTo(
+    { method: 'tools/call', params: { name: 'build', arguments: given } },
+    { repository, agents: ['claude'], run },
+  );
+  assert.deepEqual(seen, [undefined]);
 });
 
 test('the status tells where every task is', async (t) => {

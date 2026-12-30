@@ -1,5 +1,7 @@
 import { cleanLine, lastLines } from '../../templates/shared/checks/gatekeeper/stop.mjs';
-import { allBuilds, readBuild, saveBuild, whoseTurn } from './records.mjs';
+import { isProtected } from '../../templates/shared/checks/hooks/protected-branches.mjs';
+import { allBuilds, readBuild, saveBuild } from './records.mjs';
+import { claimTurn, portOf, whoseTurn } from './turn.mjs';
 
 const NAME = /^[a-z0-9][a-z0-9-]{0,59}$/;
 const MOST_CHARACTERS = 20_000;
@@ -53,28 +55,52 @@ const describe = ({ name, state, problem, result }) =>
 
 const isFinished = ({ state }) => ['done', 'stopped'].includes(state);
 
-function demandStart(repository, known, { task }) {
+function demandStart(known, { task, agent }) {
   if (known && known.task !== task) {
     throw new Error('This name belongs to another task. Use a new name.');
+  }
+  if (known && agent && known.agent !== agent) {
+    throw new Error(`${known.agent} already works on this task. Leave out "agent" to go on.`);
   }
   if (known?.starts >= MOST_STARTS) {
     throw new Error(`${describe(known)}\nIt was started ${MOST_STARTS} times. Ask the user what to do.`);
   }
-  const other = whoseTurn(repository);
-  if (other) throw new Error(`The task ${other} is running now. Wait until it is finished.`);
+}
+
+const isAnswered = (known, { task }) => Boolean(known) && isFinished(known) && known.task === task;
+
+async function prepareStart(repository, given, usualAgent) {
+  const { name, task, agent = usualAgent } = given;
+  const release = await claimTurn(repository, name);
+  if (!release) {
+    const other = await whoseTurn(repository);
+    throw new Error(
+      other
+        ? `The task ${other} is running now. Wait until it is finished.`
+        : `Another task is starting, or the computer keeps port ${portOf(repository)} for itself. Try once more, and then tell the user.`,
+    );
+  }
+  try {
+    const known = readBuild(repository, name);
+    if (isAnswered(known, given)) return false;
+    demandStart(known, given);
+    const start = known ?? { name, task, agent, state: 'tests', starts: 0 };
+    saveBuild(repository, { ...start, starts: start.starts + 1, problem: undefined });
+    return true;
+  } finally {
+    await release();
+  }
 }
 
 async function build(given, { repository, agents, run }) {
   if (agents.length === 0) throw new Error('This tool needs a finished setup with the gatekeeper and an agent.');
   const problem = problemWith(given, agents);
   if (problem) throw new Error(problem);
-  const { name, task, agent = agents[0] } = given;
+  const { name } = given;
+  if (isProtected(repository, name)) throw new Error(`${name} is a protected branch. Use another name.`);
   const known = readBuild(repository, name);
-  if (known && isFinished(known) && known.task === task) return describe(known);
-  demandStart(repository, known, given);
-  const start = known ?? { name, task, agent, state: 'tests', starts: 0, tries: 1 };
-  saveBuild(repository, { ...start, starts: start.starts + 1 });
-  await run(name);
+  if (isAnswered(known, given)) return describe(known);
+  if (await prepareStart(repository, given, agents[0])) await run(name);
   const end = readBuild(repository, name);
   return isFinished(end) ? describe(end) : `${describe(end)}\nCall build again with the same name and task to go on.`;
 }
