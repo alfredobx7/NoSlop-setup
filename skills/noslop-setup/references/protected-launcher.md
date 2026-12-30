@@ -33,7 +33,7 @@ Install Docker Sandboxes with the user's consent. Use a committed base. For a [p
 node <skill>/scripts/flow.mjs done agent-sandbox --live --agent-test
 ```
 
-Ask before using the model. Each selected agent must write a random one-line module in its private clone after a stop and restart. Setup checks the contents without executing them. Gatekeeper also sends a read-only challenge to the configured reviewer. Each call has a two-minute limit and each Claude call has a USD 0.25 budget. A shell-only trial from an earlier installation no longer counts. Run setup again to replace that proof.
+Ask before using the model. Each selected agent must write a random one-line module in its private clone after a stop and restart. Setup checks the contents without executing them. Gatekeeper also sends a read-only challenge to the configured reviewer and its reserve. Each call has a two-minute limit and each Claude call has a USD 0.25 budget. A shell-only trial from an earlier installation no longer counts. Run setup again to replace that proof.
 
 For manual sign-in, add `--wait-for-login`. In another terminal, sign in inside the printed sandbox. For Codex use `sbx exec -it <name> codex login --device-auth`. Return to the trusted terminal and type `ready`. Never paste credentials into a task. Authenticate the separate reviewer before the trial. A later task has its own sandbox and may need a new sign-in. Use `--resume` after signing in there.
 

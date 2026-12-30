@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { draft } from './setup-draft-fixture.mjs';
 
@@ -25,7 +25,9 @@ test('a Gatekeeper draft verifies its own reviewer before any model use without 
   assert.equal(result.status, 0, result.text);
   setup.records.checks = { state: 'done' };
   save(setup);
-  done('reviewer', '--reviewer', 'missing-reviewer', '--answer', 'Use missing-reviewer');
+  done('reviewer', '--reviewer', 'missing-reviewer', '--reserve', 'second-reviewer', '--answer', 'Use both');
+  const { gatekeeper } = JSON.parse(readFileSync(join(folder, 'checks', 'settings.json'), 'utf8'));
+  assert.deepEqual(gatekeeper.reviewer, { sandbox: 'missing-reviewer', reserve: { sandbox: 'second-reviewer' } });
   repo.git('add', '--all');
   repo.git('-c', 'user.name=Test Person', '-c', 'user.email=test@example.com', 'commit', '-m', 'Install checks');
   const commit = repo.commitOf('HEAD');

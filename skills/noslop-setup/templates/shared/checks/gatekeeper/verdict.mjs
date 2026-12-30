@@ -10,7 +10,7 @@ export function newVerdict() {
     read(answer) {
       const lines = answer.split(/\r?\n/).filter((line) => line.trim() !== '');
       const isApproved = lines.at(-1) === approve && !lines.some((line) => line.includes(fix));
-      return { isApproved, needsFix: lines.at(-1) === fix };
+      return { isApproved, needsFix: lines.at(-1) === fix, saysFix: answer.includes(fix) };
     },
     hideWord: (text) => lastLines(text).join('\n').replaceAll(word, '(secret word)'),
   };

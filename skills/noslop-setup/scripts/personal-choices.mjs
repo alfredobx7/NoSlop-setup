@@ -15,7 +15,7 @@ const PERSONAL = 'personal';
 
 export const isPersonal = (consent) => consent?.choices === PERSONAL;
 
-export function readPlace({ choices = PROJECT, reviewer }, agentMode, isDraft) {
+export function readPlace({ choices = PROJECT, reviewer, reserve }, agentMode, isDraft) {
   if (![PROJECT, PERSONAL].includes(choices)) {
     throw new Error('Say where the choices are kept with --choices project or personal.');
   }
@@ -23,6 +23,9 @@ export function readPlace({ choices = PROJECT, reviewer }, agentMode, isDraft) {
     throw new Error(
       'Here --reviewer belongs to --choices personal. Otherwise the reviewer is named in checks/settings.json.',
     );
+  }
+  if (reserve && !reviewer) {
+    throw new Error('--reserve takes over when the reviewer gives no answer. Name both, with --choices personal.');
   }
   if (choices === PERSONAL && isDraft) {
     throw new Error('A private copy is already only on this computer. Leave out --choices.');
@@ -73,16 +76,19 @@ export function savePersonalSandbox(repository, sandbox, options, old = undefine
   return next;
 }
 
-function reviewerNamed(sandbox, old) {
-  return old?.sandbox === sandbox ? old : { sandbox };
-}
+const named = (sandbox, old) => (old?.sandbox === sandbox ? old : { sandbox });
 
-export function saveConsent(repository, { hooks, sandbox }, reviewer) {
+const reviewersNamed = ({ reviewer, reserve }, old) => ({
+  ...named(reviewer, old),
+  reserve: reserve && named(reserve, old?.reserve),
+});
+
+export function saveConsent(repository, { hooks, sandbox }, names) {
   const { sandbox: own, gatekeeper } = personalChoices(repository);
   savePersonal(repository, {
     hooks,
     sandbox: sandboxSettings(repository.folder, sandbox, {}, own ?? null) ?? undefined,
-    ...(reviewer ? { gatekeeper: { reviewer: reviewerNamed(reviewer, gatekeeper?.reviewer) } } : {}),
+    ...(names.reviewer ? { gatekeeper: { reviewer: reviewersNamed(names, gatekeeper?.reviewer) } } : {}),
   });
   return own ? { ownSandbox: true } : {};
 }

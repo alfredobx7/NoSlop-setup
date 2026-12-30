@@ -114,8 +114,7 @@ function finish(repository, setup, name, values) {
   if (asks === 'command') {
     checkCommand(repository, setup, name, words);
   }
-  if (name === 'reviewer')
-    return { state: 'done', words, sandbox: configureReviewer(repository, setup, values.reviewer) };
+  if (name === 'reviewer') return { state: 'done', words, sandbox: configureReviewer(repository, setup, values) };
   if (name === 'placement') {
     checkThatAllHolds(repository, setup);
     return { state: 'done', words, ...place(repository, setup, values.keep) };
@@ -137,7 +136,7 @@ function finish(repository, setup, name, values) {
       console.log(
         `Git sees ${shown.join(' and ')} again, because the project holds the choices. Tell the user, and look for keys in them before a commit.`,
       );
-    const own = isPersonal(kept) ? saveConsent(repository, { ...choice, sandbox }, values.reviewer) : {};
+    const own = isPersonal(kept) ? saveConsent(repository, { ...choice, sandbox }, values) : {};
     return { state: 'done', words, ...choice, sandbox, ...mode, ...kept, ...own };
   }
   return { state: 'done', words };

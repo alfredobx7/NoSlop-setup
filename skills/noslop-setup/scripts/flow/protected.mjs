@@ -4,7 +4,7 @@ import { createInterface } from 'node:readline';
 import { runAgent, whyItFailed } from '../../templates/shared/checks/agents/start.mjs';
 import { findSandbox } from '../../templates/shared/checks/agents/sandbox.mjs';
 import { proveClosed } from '../../templates/shared/checks/agents/proof.mjs';
-import { reviewerIn } from '../../templates/shared/checks/gatekeeper/reviewer-settings.mjs';
+import { allReviewers, reviewerIn } from '../../templates/shared/checks/gatekeeper/reviewer-settings.mjs';
 import { joinPersonal, personalChoices } from '../../templates/shared/checks/personal-settings.mjs';
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -37,15 +37,26 @@ async function verifyBase(repository, consent, local, selected = undefined) {
   }
   try {
     if (process.env.NOSLOP_SBX || process.env.NOSLOP_GH) throw new Error('Remove tool overrides.');
-    const reviewer = reviewerIn(config);
-    const sandbox = await findSandbox(reviewer.sandbox);
-    if (sandbox.agent === 'codex' && reviewer.limit !== undefined)
-      throw new Error('Remove the reviewer limit for this agent.');
-    if (await proveClosed(sandbox)) throw new Error('Reviewer isolation failed.');
+    await checkReviewers(config);
   } catch (error) {
     throw new Error(`Cannot verify the reviewer. ${error.message}`);
   }
   return main;
+}
+
+export async function checkReviewers(config, find = findSandbox, whyOpen = proveClosed) {
+  for (const { sandbox: name, limit } of allReviewers(reviewerIn(config))) {
+    const sandbox = await find(name);
+    if (sandbox.agent === 'codex' && limit !== undefined)
+      throw new Error(`Remove the limit of the reviewer "${name}", because codex has none.`);
+    if (await whyOpen(sandbox)) throw new Error(`Reviewer isolation failed in the sandbox "${name}".`);
+  }
+}
+
+export async function proveReaders(config, run = runAgent, find = findSandbox) {
+  for (const { sandbox, model } of allReviewers(reviewerIn(config))) {
+    await proveReader(await find(sandbox), run, model);
+  }
 }
 
 export async function proveAgentMode(repository, setup, live, agentTest, pause = false) {
@@ -58,8 +69,7 @@ export async function proveAgentMode(repository, setup, live, agentTest, pause =
   if (consent.agentMode === 'gatekeeper') {
     const settings = JSON.parse(repository.git('show', `${base}:checks/settings.json`));
     const config = joinPersonal(settings, personalChoices(repository));
-    const reviewer = reviewerIn(config);
-    await proveReader(await findSandbox(reviewer.sandbox), runAgent, reviewer.model);
+    await proveReaders(config);
   }
   const api = await runtime();
   const { prepareSource, execute } = api;
@@ -143,7 +153,7 @@ export async function proveReader(sandbox, run, model = undefined) {
   const work = trialWork(sandbox.agent, `Do not use tools. Return only this exact text: ${challenge}`);
   const result = await run(sandbox, { ...work, model, canOnlyRead: true });
   if (whyItFailed(result) || result.stdout.trim() !== challenge) {
-    throw new Error('The independent reviewer did not answer the live trial.');
+    throw new Error(`The independent reviewer "${sandbox.name}" did not answer the live trial.`);
   }
 }
 
