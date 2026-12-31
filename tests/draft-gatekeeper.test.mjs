@@ -28,6 +28,15 @@ test('a Gatekeeper draft verifies its own reviewer before any model use without 
   done('reviewer', '--reviewer', 'missing-reviewer', '--reserve', 'second-reviewer', '--answer', 'Use both');
   const { gatekeeper } = JSON.parse(readFileSync(join(folder, 'checks', 'settings.json'), 'utf8'));
   assert.deepEqual(gatekeeper.reviewer, { sandbox: 'missing-reviewer', reserve: { sandbox: 'second-reviewer' } });
+  const settings = JSON.parse(readFileSync(join(folder, 'checks', 'settings.json'), 'utf8'));
+  settings.gatekeeper.reviewer.reserve.limit = 1;
+  writeFileSync(join(folder, 'checks', 'settings.json'), JSON.stringify(settings));
+  const before = read();
+  delete before.records.reviewer;
+  save(before);
+  done('reviewer', '--reviewer', 'missing-reviewer', '--reserve', 'second-reviewer', '--answer', 'Use both');
+  const again = JSON.parse(readFileSync(join(folder, 'checks', 'settings.json'), 'utf8'));
+  assert.deepEqual(again.gatekeeper.reviewer.reserve, { sandbox: 'second-reviewer', limit: 1 });
   repo.git('add', '--all');
   repo.git('-c', 'user.name=Test Person', '-c', 'user.email=test@example.com', 'commit', '-m', 'Install checks');
   const commit = repo.commitOf('HEAD');

@@ -5,7 +5,7 @@ import { reviewerIn } from '../../templates/shared/checks/gatekeeper/reviewer-se
 import { Repository } from '../../templates/shared/checks/git.mjs';
 import { writeWhole } from '../../templates/shared/checks/files.mjs';
 import { nameFiles, unsavedFiles } from '../../templates/shared/checks/unsaved-files.mjs';
-import { isPersonal } from '../personal-choices.mjs';
+import { isPersonal, named } from '../personal-choices.mjs';
 import { hostRoot, requireVerifiedMode } from './agent-mode.mjs';
 import { answersOfCopy, withAnswersOf } from './carry-answers.mjs';
 import { findPath } from './find-path.mjs';
@@ -99,7 +99,7 @@ export function configureReviewer(repository, setup, { reviewer: sandbox, reserv
   const gatekeeper = config.gatekeeper ?? {};
   config.gatekeeper = {
     ...gatekeeper,
-    reviewer: { ...gatekeeper.reviewer, sandbox, reserve: reserve && { sandbox: reserve } },
+    reviewer: { ...gatekeeper.reviewer, sandbox, reserve: reserve && named(reserve, gatekeeper.reviewer?.reserve) },
   };
   reviewerIn(config);
   writeWhole(path, `${JSON.stringify(config, null, 2)}\n`);

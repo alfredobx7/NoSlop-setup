@@ -5,6 +5,7 @@ const MOST_CHARACTERS_OF_A_NAME = 200;
 const MOST_CHARACTERS = 4000;
 const MOST_CHARACTERS_OF_A_SHOWN_LINE = 9000;
 const MOST_LINES = 40;
+export const LINES_OF_TWO_REPORTS = 2 * MOST_LINES + 10;
 const TERMINAL_CODE = /\p{Cc}\[[\d;?]*[@-~]/gu;
 const UNSAFE_CHARACTERS = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+/gu;
 
@@ -31,12 +32,12 @@ export function nameFirst(paths) {
 export const cleanLine = (text, most = MOST_CHARACTERS) =>
   withoutPasswords(text.replace(TERMINAL_CODE, '').replace(UNSAFE_CHARACTERS, ' ')).slice(0, most).trimEnd();
 
-export const lastLines = (text) =>
+export const lastLines = (text, most = MOST_LINES) =>
   text
     .split('\n')
     .map((line) => cleanLine(line, MOST_CHARACTERS_OF_A_SHOWN_LINE))
     .filter(Boolean)
-    .slice(-MOST_LINES);
+    .slice(-most);
 
 export const asStop = (error) =>
   error instanceof Stop
@@ -47,7 +48,8 @@ export const asStop = (error) =>
 
 export const warn = (text) => console.error(cleanLine(text));
 
-const textOf = ({ message, output = '' }) => [cleanLine(message), ...lastLines(output)].join('\n  ');
+const textOf = ({ message, output = '' }) =>
+  [cleanLine(message), ...lastLines(output, LINES_OF_TWO_REPORTS)].join('\n  ');
 
 export async function runCommand(work) {
   try {

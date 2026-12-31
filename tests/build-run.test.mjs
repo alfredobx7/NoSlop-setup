@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { Repository } from '../checks/git.mjs';
 import { callScript } from '../skills/noslop-setup/scripts/builds/call-script.mjs';
 import { readBuild, saveBuild } from '../skills/noslop-setup/scripts/builds/records.mjs';
+import { answerTo } from '../skills/noslop-setup/scripts/builds/tools.mjs';
 import { claimTurn, portOf, whoseTurn } from '../skills/noslop-setup/scripts/builds/turn.mjs';
 import { createProject } from './temporary-project.mjs';
 
@@ -34,6 +35,18 @@ test('the output comes while the program runs, and its end is told', async (t) =
   assert.equal(exitCode, 2);
   assert.ok(seen.includes('one') && seen.includes('two'));
   assert.match(output, /one/);
+});
+
+test('two long reports go all the way to the chat', async (t) => {
+  const project = createProject(t);
+  project.write('talk.mjs', "for (let line = 1; line <= 85; line += 1) console.log('line ' + line + '.');");
+  const { output } = await callScript(`${project.folder}/talk.mjs`, [], { folder: project.folder });
+  assert.match(output, /line 1\./);
+  const repository = new Repository(project.folder);
+  saveBuild(repository, { name: 'sum', task: 'Add a sum', agent: 'claude', state: 'done', starts: 1, result: output });
+  const params = { name: 'status', arguments: {} };
+  const answer = await answerTo({ method: 'tools/call', params }, { repository, agents: ['claude'] });
+  assert.match(JSON.stringify(answer), /line 1\./);
 });
 
 test('the server answers a client, and builds nothing without a yes to the gatekeeper', async (t) => {
@@ -82,17 +95,33 @@ test('a port that another program uses is explained, and the start is not counte
   assert.equal(starts, 0);
 });
 
-test('the sandbox of a task is turned off when the work ends', async (t) => {
+const TURNED_OFF =
+  "import { appendFileSync } from 'node:fs'; appendFileSync(process.argv[2], process.argv.slice(3).join(' '));";
+
+async function runWithSandbox(t, sandboxProgram) {
   const project = createProject(t);
   project.commit('Start');
   const repository = new Repository(project.folder);
   saveBuild(repository, { name: 'sum', task: 'Add a sum', agent: 'claude', state: 'code', starts: 1, box: 'my-box' });
-  project.write(
-    'sbx.mjs',
-    "import { appendFileSync } from 'node:fs'; appendFileSync(process.argv[2], process.argv.slice(3).join(' '));",
-  );
+  project.write('sbx.mjs', sandboxProgram);
   const [program, log] = ['sbx.mjs', 'calls.txt'].map((file) => `${project.folder}/${file}`);
   const env = { ...process.env, NOSLOP_SBX: JSON.stringify([process.execPath, program, log]) };
   await once(spawn(process.execPath, [`${BUILDS}run-build.mjs`, 'sum'], { cwd: project.folder, env }), 'close');
+  return { project, repository };
+}
+
+test('the sandbox of a task is turned off when the work ends', async (t) => {
+  const { project, repository } = await runWithSandbox(t, TURNED_OFF);
   assert.equal(project.read('calls.txt'), 'stop my-box');
+  assert.equal(readBuild(repository, 'sum').note, undefined);
+});
+
+test('a sandbox that stays on is told to the user', async (t) => {
+  const { repository } = await runWithSandbox(t, 'process.exitCode = 1;');
+  const { problem, note } = readBuild(repository, 'sum');
+  assert.match(problem, /origin/);
+  assert.match(note, /at the end of the work[\s\S]*sbx ls[\s\S]*sbx stop my-box/);
+  const params = { name: 'status', arguments: {} };
+  const answer = await answerTo({ method: 'tools/call', params }, { repository, agents: ['claude'] });
+  assert.match(JSON.stringify(answer), /sbx stop my-box/);
 });

@@ -20,7 +20,7 @@ export const starterOf = (place) =>
 
 const SERVERS_WE_CANNOT_JOIN = [
   /^\s*\[?\s*["']?mcp_servers["']?\s*\.\s*["']?noslop["']?\s*[\].=]/m,
-  /^\s*\[\s*["']?mcp_servers["']?\s*\](?:(?!^\s*\[[^\],]*\]\s*$)[\s\S])*?^\s*["']?noslop["']?\s*[.=]/m,
+  /^\s*\[\s*["']?mcp_servers["']?\s*\](?:(?!^\s*\[{1,2}[^\],]*\]{1,2}\s*(?:#.*)?$)[\s\S])*?^\s*["']?noslop["']?\s*[.=]/m,
   /^\s*["']?mcp_servers["']?\s*=/m,
 ];
 

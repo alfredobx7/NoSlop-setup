@@ -12,7 +12,8 @@ const WORDS = { answer: ' --answer "<the exact answer of the user>"', text: ' --
 
 const usageOf = (name) => {
   if (name === 'agent-sandbox') return 'done agent-sandbox --live --agent-test';
-  if (name === 'reviewer') return 'done reviewer --reviewer <sandbox> --answer "<user choice>"';
+  if (name === 'reviewer')
+    return 'done reviewer --reviewer <sandbox> [--reserve <another sandbox>] --answer "<user choice>"';
   if (name === 'placement') return 'done placement --keep <private|local-main|share> --answer "<user choice>"';
   const { asks } = stepNamed(name);
   if (name === 'consent') {

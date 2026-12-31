@@ -1,9 +1,8 @@
 import '../../templates/shared/checks/installed-programs.mjs';
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
+import { LINES_OF_TWO_REPORTS } from '../../templates/shared/checks/gatekeeper/stop.mjs';
 import { cleanEnvironment } from '../../templates/shared/checks/process.mjs';
-
-const MOST_LINES = 60;
 
 export function callScript(file, args, { folder, onLine = (_line) => {} }) {
   return new Promise((resolve) => {
@@ -21,6 +20,6 @@ export function callScript(file, args, { folder, onLine = (_line) => {} }) {
     createInterface({ input: child.stdout }).on('line', keep);
     createInterface({ input: child.stderr }).on('line', keep);
     child.on('error', (error) => resolve({ exitCode: null, output: error.message }));
-    child.on('close', (exitCode) => resolve({ exitCode, output: lines.slice(-MOST_LINES).join('\n') }));
+    child.on('close', (exitCode) => resolve({ exitCode, output: lines.slice(-LINES_OF_TWO_REPORTS).join('\n') }));
   });
 }

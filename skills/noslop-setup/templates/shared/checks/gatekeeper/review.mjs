@@ -5,11 +5,12 @@ import { PERSONAL_PLACE } from '../personal-settings.mjs';
 import { SETTINGS_FILE } from '../settings.mjs';
 import { withReviewFolder } from './review-folder.mjs';
 import { allReviewers, isSameSandbox } from './reviewer-settings.mjs';
-import { NotJudged, Stop, warn } from './stop.mjs';
+import { asStop, NotJudged, Stop, warn } from './stop.mjs';
 import { newVerdict } from './verdict.mjs';
 
 const PLACES = `${SETTINGS_FILE} or ${PERSONAL_PLACE}`;
 const LIMIT_FOR_CLAUDE = 2;
+const ROLES = ['reviewer', 'reserve'];
 
 class NoAnswer extends NotJudged {}
 
@@ -19,9 +20,10 @@ function demandReviewer({ task, commit, lock, reviewer }) {
       `The task "${task}" is not approved: its checks are green. No reviewer has looked at it yet, because "gatekeeper" names no "reviewer" in ${PLACES}. Review the commit ${commit} yourself before you merge it.`,
     );
   }
-  if (allReviewers(reviewer).some((one) => isSameSandbox(one, lock))) {
+  const same = allReviewers(reviewer).findIndex((one) => isSameSandbox(one, lock));
+  if (same !== -1) {
     throw new NotJudged(
-      `No reviewer was asked: the code was made in the sandbox "${lock.sandbox}", and nobody reviews their own work. A person names another sandbox for the "reviewer" in ${PLACES}.`,
+      `No reviewer was asked: the code was made in the sandbox "${lock.sandbox}", and nobody reviews their own work. A person names another sandbox for the "${ROLES[same]}" in ${PLACES}.`,
     );
   }
 }
@@ -29,7 +31,7 @@ function demandReviewer({ task, commit, lock, reviewer }) {
 function limitFor({ agent, name }, { limit }) {
   if (agent === 'codex' && limit !== undefined) {
     throw new NotJudged(
-      `No reviewer was asked: codex in the sandbox "${name}" cannot use "limit". A person removes "limit" of the "reviewer" in ${PLACES}, and "minutes" stops it in time.`,
+      `The review could not start: codex in the sandbox "${name}" cannot use "limit". A person removes the "limit" of that sandbox in ${PLACES}, and "minutes" stops it in time.`,
     );
   }
   return agent === 'claude' ? String(limit ?? LIMIT_FOR_CLAUDE) : undefined;
@@ -66,6 +68,18 @@ async function ask(facts, reviewer, who) {
   return { approval: judgeAnswer(facts, { verdict, result, who }), isBeingJudged: false };
 }
 
+async function askReserve(facts, before) {
+  const { reserve } = facts.reviewer;
+  try {
+    const { approval, ...rest } = await ask(facts, reserve, `the reserve "${reserve.sandbox}"`);
+    return { ...rest, approval: { ...approval, output: `${approval.output}\n${before}` } };
+  } catch (error) {
+    const stop = asStop(error);
+    stop.output = `${before}\n${stop.output}`;
+    throw stop;
+  }
+}
+
 export async function askReviewer(facts) {
   demandReviewer(facts);
   const { reviewer, signal } = facts;
@@ -76,7 +90,6 @@ export async function askReviewer(facts) {
     const reserve = reviewer.reserve.sandbox;
     const note = `The reviewer "${reviewer.sandbox}" gave no answer, so the reserve "${reserve}" reviews the commit.`;
     warn(note);
-    const { approval, ...rest } = await ask(facts, reviewer.reserve, `the reserve "${reserve}"`);
-    return { ...rest, approval: { ...approval, output: `${approval.output}\n${note}` } };
+    return askReserve(facts, `${note}\n${error.output}`);
   }
 }

@@ -76,7 +76,7 @@ export function savePersonalSandbox(repository, sandbox, options, old = undefine
   return next;
 }
 
-const named = (sandbox, old) => (old?.sandbox === sandbox ? old : { sandbox });
+export const named = (sandbox, old) => (old?.sandbox === sandbox ? old : { sandbox });
 
 const reviewersNamed = ({ reviewer, reserve }, old) => ({
   ...named(reviewer, old),
