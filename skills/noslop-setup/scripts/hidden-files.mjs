@@ -15,9 +15,19 @@ const textOf = (path) => (existsSync(path) ? readFileSync(path, 'utf8') : '');
 
 const hiddenBefore = (text) => (BLOCK.exec(text)?.[1] ?? '').split('\n').filter(Boolean);
 
+const WORKTREE = 'worktree ';
+
+const worktreesOf = (repository) =>
+  repository
+    .git('worktree', 'list', '--porcelain')
+    .split('\n')
+    .filter((line) => line.startsWith(WORKTREE))
+    .map((line) => line.slice(WORKTREE.length).trimEnd());
+
 export function hideFromGit(repository, files) {
   const path = placeOf(repository);
-  const left = hiddenBefore(textOf(path)).filter((line) => existsSync(join(repository.folder, line)));
+  const folders = worktreesOf(repository);
+  const left = hiddenBefore(textOf(path)).filter((line) => folders.some((folder) => existsSync(join(folder, line))));
   const theirs = `${addLines(textOf(path).replace(BLOCK, ''), [NEVER_SHARED]).trimEnd()}\n`;
   const ours = addLines(theirs, [...new Set([...files.map((file) => `/${file}`), ...left])]).slice(theirs.length);
   writeWhole(path, ours === '' ? theirs : `${theirs}${START}\n${ours}${END}\n`);

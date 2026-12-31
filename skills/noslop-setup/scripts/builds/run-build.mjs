@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { activeBase } from '../../templates/shared/checks/agents/activation.mjs';
 import { sbx } from '../../templates/shared/checks/agents/sandbox.mjs';
+import { whyItFailed } from '../../templates/shared/checks/agents/start.mjs';
 import { fetchBase, fetchFromSandbox } from '../../templates/shared/checks/gatekeeper/fetch.mjs';
 import { readLock } from '../../templates/shared/checks/gatekeeper/lock-file.mjs';
 import { Repository } from '../../templates/shared/checks/git.mjs';
@@ -68,8 +69,14 @@ async function tellWhoHasTheTurn(name) {
   }
 }
 
-async function turnOffSandbox({ box }) {
-  if (box) await sbx(['stop', box], { mostSeconds: SECONDS_TO_TURN_OFF });
+async function turnOffSandbox(build) {
+  const { box } = build;
+  if (!box) return;
+  const isStillOn = whyItFailed(await sbx(['stop', box], { mostSeconds: SECONDS_TO_TURN_OFF })) !== null;
+  const note = isStillOn
+    ? `The sandbox could not be turned off at the end of the work. If "sbx ls" shows that it runs, use: sbx stop ${box}`
+    : undefined;
+  saveBuild(repository, { ...build, note });
 }
 
 const name = process.argv[2];

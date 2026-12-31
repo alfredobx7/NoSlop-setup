@@ -161,6 +161,15 @@ test('servers in one inline table cannot be added to, so nothing is changed', (t
   assert.equal(project.read(CODEX), text);
 });
 
+for (const header of ['[projects] # mine', '[[projects]]', '  [[ projects ]]  # mine']) {
+  test(`our name in the table ${header} is no server`, (t) => {
+    const project = createProject(t);
+    project.write(CODEX, `[mcp_servers]\nmine = { command = "mine" }\n${header}\nnoslop = "a project"\n`);
+    connect(project);
+    assert.match(project.read(CODEX), /\[mcp_servers\.noslop\]/);
+  });
+}
+
 test('our name in another place is no server', (t) => {
   const project = createProject(t);
   project.write(CODEX, '[projects."/work/noslop"]\ntrust_level = "trusted"\n');

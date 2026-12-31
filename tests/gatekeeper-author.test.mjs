@@ -25,6 +25,17 @@ test('work by the owner of the project is accepted', (t) => {
   assert.doesNotThrow(commitBy({})(t));
 });
 
+test('an owner whose name has signs that git takes away is accepted, and the agent is not', (t) => {
+  const project = createProject(t);
+  project.git('config', 'user.name', '"Test Person", Jr.,');
+  project.commit('Start');
+  const repository = new Repository(project.folder);
+  const judge = () => demandAuthor({ repository, commit: repository.commitOf('HEAD') });
+  assert.doesNotThrow(judge);
+  project.git('-c', 'user.name=agent', 'commit', '--quiet', '--allow-empty', '-m', 'Work');
+  assert.throws(judge, /reset-author/);
+});
+
 for (const [name, people] of Object.entries({
   author: { author: AGENT },
   committer: { committer: AGENT },

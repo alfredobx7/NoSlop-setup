@@ -41,6 +41,24 @@ for (const [name, first] of [
   });
 }
 
+const MORE_WORDS = 'More about this.\n'.repeat(37);
+const BROKEN = { say: `The password is written in the log.\n${MORE_WORDS}`, exit: 1 };
+const SECOND_FINDING = `The name is odd.\n${MORE_WORDS}`;
+
+for (const [name, second, code] of [
+  ['approves', { say: `${SECOND_FINDING}VERDICT {word} approve\n` }, 0],
+  ['stops the commit', { say: `${SECOND_FINDING}VERDICT {word} fix\n` }, 1],
+  ['breaks too', { say: SECOND_FINDING, exit: 1 }, 2],
+]) {
+  test(`two long reports are both shown to the end when the reserve ${name}`, (t) => {
+    const scene = reserveScene(t, BROKEN, { second });
+    const { status, output } = scene.judge();
+    assert.equal(status, code, output);
+    assert.match(output, /password is written in the log/);
+    assert.match(output, /name is odd/);
+  });
+}
+
 test('the reserve can stop the commit', (t) => {
   const scene = reserveScene(t, NO_TOKENS, { second: { say: FIX } });
   assertRefused(scene.judge(), /total is wrong/);
@@ -57,6 +75,6 @@ test('nothing is approved when the reserve gives no answer either', (t) => {
 
 test('the sandbox that made the code is never the reserve', (t) => {
   const scene = reserveScene(t, NO_TOKENS, { reserve: { sandbox: 'BOX' } });
-  assertRefused(scene.judge(), /nobody reviews their own work/, 2);
+  assertRefused(scene.judge(), /nobody reviews their own work[\s\S]*"reserve"/, 2);
   assert.deepEqual(askedIn(scene), []);
 });

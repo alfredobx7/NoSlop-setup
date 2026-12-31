@@ -1,4 +1,4 @@
-import { cleanLine, lastLines } from '../../templates/shared/checks/gatekeeper/stop.mjs';
+import { cleanLine, LINES_OF_TWO_REPORTS, lastLines } from '../../templates/shared/checks/gatekeeper/stop.mjs';
 import { isProtected } from '../../templates/shared/checks/hooks/protected-branches.mjs';
 import { allBuilds, readBuild, saveBuild } from './records.mjs';
 import { claimTurn, portOf, whoseTurn } from './turn.mjs';
@@ -50,8 +50,10 @@ function problemWith({ name, task, agent }, agents) {
   return null;
 }
 
-const describe = ({ name, state, problem, result }) =>
-  [`${name}: ${PLACES[state] ?? state}`, ...[problem, result].filter(Boolean).flatMap(lastLines)].join('\n');
+const wholeReport = (text) => lastLines(text, LINES_OF_TWO_REPORTS);
+
+const describe = ({ name, state, problem, result, note }) =>
+  [`${name}: ${PLACES[state] ?? state}`, ...[problem, result, note].filter(Boolean).flatMap(wholeReport)].join('\n');
 
 const isFinished = ({ state }) => ['done', 'stopped'].includes(state);
 

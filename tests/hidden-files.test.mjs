@@ -51,6 +51,17 @@ test('a personal file that is left when the gatekeeper is turned off is still hi
   assert.doesNotMatch(project.read(EXCLUDE), /config\.toml/);
 });
 
+test('a personal file in another worktree is still hidden', (t) => {
+  const { project, repository } = projectWith(t, '.env\n');
+  project.commit('Start');
+  const other = `${project.folder}/other`;
+  project.git('worktree', 'add', '--quiet', other);
+  project.write('other/.mcp.json', '{}');
+  hideFromGit(repository, ['.mcp.json']);
+  hideFromGit(repository, []);
+  assert.equal(project.git('-C', other, 'status', '--porcelain'), '');
+});
+
 test('personal files are hidden, and the ones that git sees again are all named', (t) => {
   const { project, repository } = projectWith(t, '.env');
   writePersonalHooks(repository, CONSENT);
