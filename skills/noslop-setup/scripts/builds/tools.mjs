@@ -87,7 +87,7 @@ async function prepareStart(repository, given, usualAgent) {
     if (isAnswered(known, given)) return false;
     demandStart(known, given);
     const start = known ?? { name, task, agent, state: 'tests', starts: 0 };
-    saveBuild(repository, { ...start, starts: start.starts + 1, problem: undefined });
+    saveBuild(repository, { ...start, starts: start.starts + 1, problem: undefined, note: undefined });
     return true;
   } finally {
     await release();

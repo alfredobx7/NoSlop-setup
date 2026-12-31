@@ -18,9 +18,17 @@ export function placeOfServer(read, server = SERVER) {
 export const starterOf = (place) =>
   `const p=require('path'),f=require('fs'),g=${JSON.stringify(place)};let d=process.cwd();while(!f.existsSync(p.resolve(d,g))&&p.dirname(d)!==d)d=p.dirname(d);import(require('url').pathToFileURL(p.resolve(d,g)))`;
 
+const PLAIN_HEADER = /[^\],]*/;
+const HEADER_WITH_QUOTES = /\s*[\w-]+\s*\.(?:"(?:\\.|[^"\\\n])*"|'[^'\n]*'|[^\],"'\n])*/;
+const NEXT_TABLE = String.raw`^\s*\[{1,2}(?:${PLAIN_HEADER.source}|${HEADER_WITH_QUOTES.source})\]{1,2}\s*(?:#.*)?$`;
+const OUR_NAME_IN_THE_TABLE = new RegExp(
+  String.raw`^\s*\[\s*["']?mcp_servers["']?\s*\](?:(?!${NEXT_TABLE})[\s\S])*?^\s*["']?noslop["']?\s*[.=]`,
+  'm',
+);
+
 const SERVERS_WE_CANNOT_JOIN = [
   /^\s*\[?\s*["']?mcp_servers["']?\s*\.\s*["']?noslop["']?\s*[\].=]/m,
-  /^\s*\[\s*["']?mcp_servers["']?\s*\](?:(?!^\s*\[{1,2}[^\],]*\]{1,2}\s*(?:#.*)?$)[\s\S])*?^\s*["']?noslop["']?\s*[.=]/m,
+  OUR_NAME_IN_THE_TABLE,
   /^\s*["']?mcp_servers["']?\s*=/m,
 ];
 

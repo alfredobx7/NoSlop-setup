@@ -74,6 +74,7 @@ function makeFolder(t, repository, base, commit) {
   return {
     folder,
     run: sh(local, [slashed(folder), base, commit]),
+    unreadWhenItFails: () => sh(`(${local}\n); cat`, [slashed(folder), base, commit]).stdout.toString(),
     removeIt: () => sh(programOf(remove.args), [slashed(folder)]),
   };
 }
@@ -124,8 +125,9 @@ test('does not hide a file with a new line in its name', (t) => {
 test('removes the folder also when the program fails', (t) => {
   const repository = standIn(t);
   const base = repository.commit([], 'Base');
-  const { folder, run, removeIt } = makeFolder(t, repository, base, '0'.repeat(40));
+  const { folder, run, unreadWhenItFails, removeIt } = makeFolder(t, repository, base, '0'.repeat(40));
   assert.notEqual(run.status, 0);
+  assert.equal(unreadWhenItFails(), '');
   assert.equal(removeIt().status, 0);
   assert.ok(!fs.existsSync(folder));
 });

@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { readAllFirst } from '../skills/noslop-setup/templates/shared/checks/agents/start.mjs';
 
 const TEMPLATE = '../skills/noslop-setup/templates/shared/checks/';
 const COMMAND = fileURLToPath(new URL(`${TEMPLATE}agents/run-agent.mjs`, import.meta.url));
@@ -136,14 +137,26 @@ testEach('the agent gets exact arguments and the task on stdin', STARTS, (t, age
   const { run, calls } = setUp(t, { entry: { agent }, agent: { stdout: 'All done.\n' } });
   const { status, stdout, output } = run(args);
   assert.equal(status, 0, output);
-  const start = ['exec', '-i', '-w', WORKING_FOLDER, 'shop', 'timeout', '--kill-after=30', seconds];
+  const start = ['exec', '-i', '-w', WORKING_FOLDER, 'shop'];
+  const limited = readAllFirst(['timeout', '--kill-after=30', seconds, ...command]);
   const given = calls().map((call) => call.args);
   assert.deepEqual(given[0], ['ls', '--json']);
-  assert.deepEqual(given.slice(1), [[...start, ...command]]);
+  assert.deepEqual(given.slice(1), [[...start, ...limited]]);
   assert.equal(calls()[1].input, TASK);
   assert.match(stdout, /All done\.[\s\S]*sbx exec shop true\s*\n\s*git fetch sandbox-shop/);
   assert.match(output, /not checked yet.*directly on (the|your) computer/is);
   assert.doesNotMatch(stdout, /not tried/i);
+});
+
+const ENDS_EARLY = [
+  ['reads everything', ['cat'], TASK, 0],
+  ['reads nothing', ['true'], '', 0],
+  ['breaks at once', ['sh', '-c', 'echo Out of tokens; exit 7'], 'Out of tokens\n', 7],
+];
+testEach('nothing of the task is left unread when the agent', ENDS_EARLY, (_t, _name, command, said, code) => {
+  const shell = ['-c', '"$@"; echo "ended with $?"; cat', 'sh', ...readAllFirst(command)];
+  const { stdout } = spawnSync('sh', shell, { encoding: 'utf8', input: TASK });
+  assert.equal(stdout, `${said}ended with ${code}\n`);
 });
 
 const ENDS = Object.entries({ 124: /time limit/i, 137: /time limit/i, 125: /could not start/i, 113: /\b113\b/ });

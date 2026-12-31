@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { realpathSync } from 'node:fs';
 import { posix } from 'node:path';
 import { installedSandbox as sbx } from './sandbox.mjs';
-import { agentCommand, checkLimit, whyItFailed } from './start.mjs';
+import { agentInTime, checkLimit, whyItFailed } from './start.mjs';
 import { Stop, withoutControlCharacters } from './stop.mjs';
 
 const SOURCE = '/run/sandbox/source';
@@ -112,8 +112,7 @@ export async function runTask(host, task, work, install = []) {
     await verifyTask(host, task);
   }
   work.signal?.throwIfAborted();
-  const timeout = ['timeout', '--kill-after=30', String(work.seconds)];
-  const args = ['exec', '-i', '-w', folder, name, ...timeout, ...agentCommand(agent, work)];
+  const args = ['exec', '-i', '-w', folder, name, ...agentInTime(agent, work)];
   const result = await execute(args, { input: work.task, mostSeconds: work.seconds + 60, signal: work.signal });
   const problem = whyItFailed(result);
   if (problem) throw new Stop(problem);
