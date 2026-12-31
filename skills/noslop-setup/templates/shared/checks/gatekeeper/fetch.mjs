@@ -1,5 +1,6 @@
 import { verifyRegistered } from '../agents/registered.mjs';
 import { sbx } from '../agents/sandbox.mjs';
+import { Stop } from '../agents/stop.mjs';
 import { dockerSandboxes } from '../environment/sandbox/running/kinds/docker-sandboxes.mjs';
 import { activeBase } from '../agents/activation.mjs';
 import { readBaseSettings } from './base-settings.mjs';
@@ -47,10 +48,9 @@ export async function fetchFromSandbox(facts, { sandbox, branch }, name) {
   let verified;
   try {
     verified = await verifyRegistered(facts.repository, sandbox);
-  } catch {
-    throw new NotJudged(
-      'Gatekeeper requires a verified registered private task. Check setup and the sandbox identity.',
-    );
+  } catch (error) {
+    const reason = error instanceof Stop ? error.message : 'Check setup and the sandbox identity.';
+    throw new NotJudged(`Gatekeeper requires a verified registered private task. ${reason}`);
   }
   if (!verified) await wake(sandbox, facts.signal);
   demandRemote(

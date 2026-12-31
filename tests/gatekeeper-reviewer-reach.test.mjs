@@ -82,7 +82,7 @@ test('removes the folder also when the reviewer says fix or fails', async (t) =>
 
 test('asks no reviewer when its folder cannot be made', (t) => {
   const scene = reviewScene(t, { otherExit: 1 });
-  assertRefused(scene.judge(), /./, 2);
+  assertRefused(scene.judge(), /Nothing was reviewed in the sandbox "judge-box"/, 2);
   assert.deepEqual(agentRuns(scene), []);
 });
 

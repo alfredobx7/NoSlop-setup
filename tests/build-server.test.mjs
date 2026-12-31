@@ -9,8 +9,8 @@ import { createProject } from './temporary-project.mjs';
 const SETTINGS = { base: 'origin/main', tools: ['biome'], tests: { all: 'node --test', file: ['node', '--test'] } };
 const PULL_REQUEST = 'https://example.test/pull/1';
 
-function scene(t, { state = 'done', problem = '' } = {}) {
-  const end = { state, problem, result: problem ? undefined : PULL_REQUEST };
+function scene(t, { state = 'done', problem = '', note = '' } = {}) {
+  const end = { state, problem, note, result: problem ? undefined : PULL_REQUEST };
   const project = createProject(t);
   project.write('checks/settings.json', JSON.stringify(SETTINGS));
   const repository = new Repository(project.folder);
@@ -137,18 +137,21 @@ test('the main branch is refused before any agent is paid', async (t) => {
   assert.deepEqual(started, []);
 });
 
-test('another agent for a task that has one is refused, and an old problem is not shown while it runs', async (t) => {
-  const { repository, call } = scene(t, { state: 'code', problem: 'Docker is off' });
+test('another agent for a task that has one is refused, and an old problem or note is not shown while it runs', async (t) => {
+  const { repository, call } = scene(t, { state: 'code', problem: 'Docker is off', note: 'It is still on' });
   const given = { name: 'sum', task: 'Add a sum' };
   await call('build', given);
   assert.match((await call('build', { ...given, agent: 'codex' })).text, /claude already/);
   const seen = [];
-  const run = async () => seen.push(readBuild(repository, 'sum').problem);
+  const run = async () => {
+    const { problem, note } = readBuild(repository, 'sum');
+    seen.push(problem, note);
+  };
   await answerTo(
     { method: 'tools/call', params: { name: 'build', arguments: given } },
     { repository, agents: ['claude'], run },
   );
-  assert.deepEqual(seen, [undefined]);
+  assert.deepEqual(seen, [undefined, undefined]);
 });
 
 test('the status tells where every task is', async (t) => {

@@ -143,6 +143,7 @@ for (const [name, text] of Object.entries({
   'an inline table': 'mcp_servers = { noslop = { command = "other" } }\n',
   'a table in the table': '[mcp_servers]\nnoslop = { command = "other" }\n',
   'a table after a list': '[mcp_servers]\nmine = { args = ["x"] }\nnoslop = { command = "other" }\n',
+  'a table after a list of lists': '[mcp_servers]\nmine = { args = [\n["a,b"]\n] }\nnoslop = { command = "other" }\n',
   'a dotted key': 'mcp_servers.noslop.command = "other"\n',
 })) {
   test(`a server with our name is seen when it is written with ${name}`, (t) => {
@@ -161,7 +162,13 @@ test('servers in one inline table cannot be added to, so nothing is changed', (t
   assert.equal(project.read(CODEX), text);
 });
 
-for (const header of ['[projects] # mine', '[[projects]]', '  [[ projects ]]  # mine']) {
+for (const header of [
+  '[projects] # mine',
+  '[[projects]]',
+  '  [[ projects ]]  # mine',
+  '[projects."/a,b"]',
+  "[projects.'/a]b'] # mine",
+]) {
   test(`our name in the table ${header} is no server`, (t) => {
     const project = createProject(t);
     project.write(CODEX, `[mcp_servers]\nmine = { command = "mine" }\n${header}\nnoslop = "a project"\n`);

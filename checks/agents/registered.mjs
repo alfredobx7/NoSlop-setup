@@ -55,7 +55,10 @@ export async function verifyRegistered(repository, name) {
   if (proof?.state !== 'done' || !/^[0-9a-f-]{36}$/.test(proof.id) || process.env.NOSLOP_SBX || process.env.NOSLOP_GH)
     throw new Stop('Missing protected setup.');
   const receipt = JSON.parse(readFileSync(join(root, `verified-${proof.id}.json`), 'utf8'));
-  if (!isDeepStrictEqual(receipt, expected)) throw new Stop('Invalid protected setup.');
+  if (!isDeepStrictEqual(receipt, expected))
+    throw new Stop(
+      'The agents, the sandbox or the reviewer are not the ones that the setup proved. A person changes them back, or runs the step agent-sandbox of the setup again.',
+    );
   const load = (file) => import(new URL(`./${file}.mjs`, import.meta.url).href);
   const { readTask } = await load('host-state');
   const { task, mode } = readTask(root, repository.folder, name);

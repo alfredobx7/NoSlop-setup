@@ -9,10 +9,11 @@ const BRIEF = new URL('brief.md', import.meta.url);
 
 const FILL_FOLDER = `set -eu
 umask 077
+brief=$(cat)
 folder=$1 base=$2 commit=$3
 mkdir "$folder" "$folder/code"
 cd "$folder"
-cat > brief.md
+printf '%s\\n' "$brief" > brief.md
 export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_NO_REPLACE_OBJECTS=1
 export GIT_ALTERNATE_OBJECT_DIRECTORIES=/run/sandbox/source/.git/objects
 export GIT_DIR="$folder/git" GIT_WORK_TREE="$folder/code"
@@ -36,7 +37,7 @@ async function fillFolder({ mainCommit, commit, signal }, sandbox, folder) {
   const result = await sbx(['exec', '-i', sandbox.name, ...command], limits);
   if (result.exitCode !== 0 || result.startError) {
     throw new NotJudged(
-      `No reviewer was asked: the files could not be put in the sandbox "${sandbox.name}". Look at the output, check that the sandbox can start and has git, and run the command again.`,
+      `Nothing was reviewed in the sandbox "${sandbox.name}": the files could not be put there. Look at the output, check that the sandbox can start and has git, and run the command again.`,
       outputOf(result),
     );
   }

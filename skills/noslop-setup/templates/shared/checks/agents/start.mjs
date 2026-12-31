@@ -14,7 +14,14 @@ const CAN_ONLY_READ = {
   codex: ['--sandbox', 'read-only', '--ephemeral', '--skip-git-repo-check'],
 };
 
-export function agentCommand(agent, { limit, model, canOnlyRead = false }) {
+const READ_ALL_FIRST = 'given=$(cat); printf "%s\\n" "$given" | "$@"';
+
+export const readAllFirst = (command) => ['sh', '-c', READ_ALL_FIRST, 'sh', ...command];
+
+export const agentInTime = (agent, work) =>
+  readAllFirst(['timeout', '--kill-after=30', String(work.seconds), ...agentCommand(agent, work)]);
+
+function agentCommand(agent, { limit, model, canOnlyRead = false }) {
   const permissions = (canOnlyRead ? CAN_ONLY_READ : CAN_DO_EVERYTHING)[agent];
   const chosenModel = model ? ['--model', model] : [];
   if (agent === 'codex') {
@@ -44,8 +51,7 @@ export function whyItFailed({ exitCode, startError, isTooSlow }) {
 
 export function runAgent({ name, agent, folder }, work) {
   const { task, seconds, signal = null } = work;
-  const inTime = ['timeout', '--kill-after=30', String(seconds)];
-  const args = ['exec', '-i', '-w', folder, name, ...inTime, ...agentCommand(agent, work)];
+  const args = ['exec', '-i', '-w', folder, name, ...agentInTime(agent, work)];
   return sbx(args, { mostSeconds: seconds + EXTRA_SECONDS, input: task, signal });
 }
 

@@ -135,13 +135,13 @@ test('protected lock rejects an unexpected source remote restored on wake', (t) 
 
 test('protected lock never wakes a replacement sandbox', (t) => {
   const { scene, lock } = registeredScene(t, { currentId: 'replacement' });
-  assertRefused(lock(), /registered private task/, 2);
+  assertRefused(lock(), /registered private task[\s\S]*has been replaced/, 2);
   assert.equal(scene.sbxCalls(), 'policy\npolicy\npolicy\npolicy\nls\n');
 });
 
 test('protected lock refuses a stale agent trial before contacting Docker', (t) => {
   const { scene, lock } = registeredScene(t, { agentTrial: null });
-  assertRefused(lock(), /registered private task/, 2);
+  assertRefused(lock(), /registered private task[\s\S]*not the ones that the setup proved[\s\S]*agent-sandbox/, 2);
   assert.equal(scene.sbxCalls(), '');
 });
 
