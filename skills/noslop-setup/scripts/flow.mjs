@@ -21,7 +21,8 @@ Keeps the setup in order. A step that can be proven is proven here, and cannot b
                                      Start there. --again starts over in the project.
   draft [--from <older copy>]        Start in a private local copy of main, without publishing.
                                      --from keeps the answers of an older copy, and proves everything again.
-  done reviewer --reviewer <sandbox> --answer <words>
+  done reviewer --reviewer <sandbox> [--reserve <sandbox>] --answer <words>
+                                     The reserve reviews only when the reviewer gives no answer.
   done placement --keep <private|local-main|share> --answer <words>
   start [--again] [--main <branch>]  Choose the path from what the project holds. --again starts over.
                                      --main names the main branch when it cannot be found.
@@ -35,7 +36,7 @@ Keeps the setup in order. A step that can be proven is proven here, and cannot b
   decline <step> --answer "<words>"  The user said no to an optional step.
   done consent --hooks <names, all or none> --agents <claude, codex, all or none>
                --sandbox <docker, podman or none> [--agent-mode <local, sandbox or gatekeeper>] --answer "<words>"
-               [--choices <project or personal> [--reviewer <sandbox>]]
+               [--choices <project or personal> [--reviewer <sandbox> [--reserve <sandbox>]]]
                                      One yes to the whole list, without what the user said no to.
                                      With personal, the choices stay on this computer and git never sends them.
   hooks                              Show every hook, what it does and the risk without it.
@@ -89,6 +90,7 @@ async function main() {
     allowPositionals: true,
     options: {
       reviewer: { type: 'string' },
+      reserve: { type: 'string' },
       choices: { type: 'string' },
       keep: { type: 'string' },
       again: { type: 'boolean' },

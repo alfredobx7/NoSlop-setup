@@ -18,8 +18,9 @@ if (args[0] === 'ls') {
   process.stdout.write(JSON.stringify(answers.sandboxes));
 } else if (args.includes('claude') || args.includes('codex')) {
   const word = input.match(/VERDICT ([\\w-]+) approve/)?.[1] ?? 'no-word-was-given';
-  process.stdout.write(answers.say.replaceAll('{word}', word));
-  process.exitCode = answers.exit;
+  const { say, exit } = { ...answers, ...answers.only[args[args.indexOf('-w') + 2]] };
+  process.stdout.write(say.replaceAll('{word}', word));
+  process.exitCode = exit;
 } else if (args[1] === 'box' && args.at(-1) === 'true') {
   const address = ['-C', join(root, 'project'), 'config', 'remote.sandbox-box.url', join(root, 'sandbox')];
   execFileSync('git', address);
@@ -41,9 +42,9 @@ export function sandboxEntry(scene, name, more = {}) {
   };
 }
 
-export function answer(scene, { say = APPROVE, exit = 0, otherExit = 0, entry = {} } = {}) {
-  const sandboxes = [sandboxEntry(scene, 'box'), sandboxEntry(scene, REVIEWER, entry)];
-  scene.write('answers.json', JSON.stringify({ say, exit, otherExit, sandboxes }));
+export function answer(scene, { say = APPROVE, exit = 0, otherExit = 0, entry = {}, only = {}, others = [] } = {}) {
+  const sandboxes = [sandboxEntry(scene, 'box'), sandboxEntry(scene, REVIEWER, entry), ...others];
+  scene.write('answers.json', JSON.stringify({ say, exit, otherExit, sandboxes, only }));
   scene.write('reviewer-calls.jsonl', null);
 }
 
@@ -76,3 +77,16 @@ export const isAgent = ({ args }) => args.includes('claude') || args.includes('c
 export const agentRuns = (scene) => sbxRuns(scene).filter(isAgent);
 export const textOf = (runs) => runs.map(({ args, input }) => `${args.join(' ')}\n${input}`).join('\n');
 export const folderOf = ({ args }) => args[args.indexOf('-w') + 1];
+
+export const RESERVE = 'reserve-box';
+export const NO_TOKENS = { say: 'You have reached your usage limit.\n', exit: 1 };
+
+const boxOf = ({ args }) => args[args.indexOf('-w') + 2];
+export const askedIn = (scene) => agentRuns(scene).map(boxOf);
+
+export function reserveScene(t, first, more = {}) {
+  const reserve = { sandbox: RESERVE, ...more.reserve };
+  const scene = reviewScene(t, { attempts: 2, reviewer: { reserve } });
+  answer(scene, { ...more.second, only: { [REVIEWER]: first }, others: [sandboxEntry(scene, RESERVE)] });
+  return scene;
+}

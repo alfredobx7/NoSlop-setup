@@ -90,14 +90,17 @@ export function requireChangeable(repository, setup) {
   }
 }
 
-export function configureReviewer(repository, setup, sandbox) {
+export function configureReviewer(repository, setup, { reviewer: sandbox, reserve }) {
   verifyDraft(repository, setup);
   if (!sandbox) throw new Error('Choose a separate reviewer with --reviewer <sandbox>.');
   const path = join(repository.folder, 'checks', 'settings.json');
   if (canonical(path) !== join(setup.draft.folder, 'checks', 'settings.json')) throw new Error('Unsafe settings path.');
   const config = JSON.parse(readFileSync(path, 'utf8'));
   const gatekeeper = config.gatekeeper ?? {};
-  config.gatekeeper = { ...gatekeeper, reviewer: { ...gatekeeper.reviewer, sandbox } };
+  config.gatekeeper = {
+    ...gatekeeper,
+    reviewer: { ...gatekeeper.reviewer, sandbox, reserve: reserve && { sandbox: reserve } },
+  };
   reviewerIn(config);
   writeWhole(path, `${JSON.stringify(config, null, 2)}\n`);
   return sandbox;
