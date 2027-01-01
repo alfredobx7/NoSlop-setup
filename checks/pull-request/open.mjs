@@ -11,6 +11,7 @@ import { compose } from './compose.mjs';
 import { fileWithNewDesign } from './design-changes.mjs';
 import { problemsIn, problemsInText } from './description.mjs';
 import { canUseGh, linkFor, openWithGh, projectOn } from './github.mjs';
+import { saveFindings } from './findings-issue.mjs';
 import { readRow, readVideo, saveImages } from './images.mjs';
 import { readLastTime, saveForNextTime } from './last-time.mjs';
 import { pushSafely } from './push.mjs';
@@ -127,7 +128,12 @@ export async function openPullRequest(repository, options) {
   );
   writeWhole(bodyFile, body);
   const request = { project, base: target, branch, title: text.title, body, bodyFile };
-  return (await canUseGh(repository.folder))
-    ? { url: await openWithGh(repository.folder, request) }
-    : { ...linkFor(request), bodyFile };
+  if (!(await canUseGh(repository.folder))) return { ...linkFor(request), bodyFile };
+  const url = await openWithGh(repository.folder, request);
+  if (settings.findingsIssue !== true) return { url };
+  const issueFile = bodyFile.replace(/\.md$/, '-issue.md');
+  return {
+    url,
+    ...(await saveFindings(repository.folder, { project, url, findings: remaining, bodyFile: issueFile })),
+  };
 }

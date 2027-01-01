@@ -33,9 +33,14 @@ async function main() {
     console.log(HELP);
     return;
   }
-  const { url, link, hasBody, bodyFile } = await openPullRequest(new Repository(process.cwd()), values);
+  const { url, link, hasBody, bodyFile, issue, issueProblem } = await openPullRequest(
+    new Repository(process.cwd()),
+    values,
+  );
   if (url) {
     console.log(`The pull request is ready: ${url}\nOnly the user merges it.`);
+    if (issue) console.log(`The minor findings that remain are saved in ${issue}`);
+    if (issueProblem) console.log(`The pull request is ready, but the issue is not saved: ${issueProblem}`);
     return;
   }
   console.log(
