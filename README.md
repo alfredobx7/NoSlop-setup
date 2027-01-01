@@ -2,125 +2,126 @@
 
 # NoSlop-setup
 
-**Checks that a coding agent has to pass before its code reaches your main branch.**
+**Describe a task in chat. Get a pull request that is tested, checked and reviewed. You merge.**
 
-[Installation](#installation) · [How it works](#how-it-works) · [Gatekeeper](#gatekeeper) · [Hooks](#hooks) · [Commands](#commands) · [Update](#update) · [Limits](#limits) · [Contributing](#contributing)
+[What it does](#what-it-does) · [What it solves](#what-it-solves) · [Compatibility](#compatibility) · [What you need](#what-you-need) · [Get started](#get-started) · [Daily use](#daily-use) · [Hooks](#hooks) · [Commands](#commands) · [Update](#update)
 
-NoSlop-setup is a skill for Claude Code and Codex. It sets up linting, tests, git hooks, independent review and sandboxes in your repository. You choose each part, and you are the one who merges.
+NoSlop-setup is a skill for Claude Code and Codex. It sets up an environment where an agent writes code in a closed sandbox, and where the code leaves the sandbox only after it has passed every step.
 
-## Why
+## What it does
 
-Coding agents write code faster than anyone can review it. They also skip tests, weaken a test until it passes, and say that work is done when it is not. Written instructions do not prevent that, because an agent can ignore them.
+```mermaid
+flowchart LR
+  A[You describe<br>the task] --> B[The agent retells it<br>and you approve]
+  B --> C[Tests are written<br>and locked]
+  C --> D[Code is written<br>in a sandbox]
+  D --> E[Checks and tests]
+  E --> F[Independent<br>review]
+  F --> G[Pull request]
+  G --> H[You merge]
+  E -- fix --> D
+  F -- fix --> D
+```
 
-NoSlop-setup moves the rules out of the prompt and into programs that stop the work:
+1. **You agree on the task.** The agent retells it in its own words: what, why, what is not included and when it is done. Nothing is built before your yes.
+2. **Tests come first.** An agent writes the tests in a sandbox. They are then locked, so the code has to follow the tests.
+3. **The code is written in a sandbox.** The agent works in its own copy of the project, away from your files and your GitHub account.
+4. **The gatekeeper judges the result.** It runs on your computer, outside the agent's reach. It stops changed tests, checks and settings, and runs the lint, the types, the build and the tests in a container.
+5. **Another agent reviews it.** The reviewer has a sandbox of its own, and compares the change with the task you approved.
+6. **You get a pull request.** Minor remarks that remain are listed in it. Only you merge.
 
-- **Tests that prove something.** Changed tests also run against the old code, to show that they catch the difference.
-- **A result tied to the code.** A push needs a green check for exactly that content. Change one line and you need a new check.
-- **A second opinion.** Another agent reviews what an agent has written before it is committed.
-- **Isolation.** Tests can run in a container without internet access or your files. The agent itself can work in a separate sandbox.
-- **A record.** A local dashboard shows every run, failure and decision.
+A change that is stopped goes back with the reason. After three attempts the work is saved, and you decide what happens next.
 
-## Who it is for
+## What it solves
 
-Developers and teams who let agents write production code and want to control what gets in.
+| Problem                                                  | How it is solved                                                                                                             |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| The agent builds something other than you meant          | You approve its own description first, and the reviewer compares the result with it.                                         |
+| Tests are skipped, or changed until they pass            | Tests are written first and locked. New tests also run against the old code, to prove that they test the change.             |
+| The agent says that it is done when it is not            | Only a green result for exactly that commit counts.                                                                          |
+| The agent weakens the checks                             | A change of a protected file waits for your approval, and is judged by the checks that you already had.                      |
+| The agent reads secrets or changes files on the computer | Code is written and run in sandboxes, without your files and without a key to GitHub.                                        |
+| One pull request does too many things                    | A large task is divided into parts that each do one thing and can be reverted alone.                                         |
+| You have to sit and watch                                | Approved tasks wait in a queue and run one at a time. You get one report, with the pull requests in the order to merge them. |
 
-You should be comfortable with git, branches, pull requests and the terminal, and know how your project is built and tested. NoSlop-setup explains its recommendations, but it does not teach these basics. The sandboxes also require some knowledge of Docker.
+## Compatibility
 
-It is probably not for you if you are new to programming, or want a tool that builds the app for you.
+| Area       | Works with                                   |
+| ---------- | -------------------------------------------- |
+| Agents     | Claude Code, Codex, or both                  |
+| Systems    | Windows and Linux                            |
+| Languages  | JavaScript, TypeScript, CSS, HTML and Python |
+| Projects   | New and existing ones                        |
+| Containers | Docker or Podman for the tests               |
+| Hosting    | GitHub                                       |
 
-## Support
+Tools that your project already uses, such as its own linter and test runner, are kept. Another tool can be added as a command.
 
-| Area                              | Support                                                                        |
-| --------------------------------- | ------------------------------------------------------------------------------ |
-| Agents                            | Claude Code and Codex                                                          |
-| Systems                           | Windows and Linux. macOS is not supported yet.                                 |
-| Languages                         | JavaScript, TypeScript, CSS and Python. Other tools can be added as a command. |
-| Sandbox for the agent, gatekeeper | Experimental. Read the result yourself before you rely on it.                  |
+## What you need
 
-## Choose where the agent works
+- [Git](https://git-scm.com) and [Node.js](https://nodejs.org) 22 or newer
+- Claude Code or Codex, with a plan or an API key. Reviews use it too.
+- A project on GitHub, and the [GitHub CLI](https://cli.github.com) to open pull requests by itself
+- Docker or Podman, where the tests run
+- [Docker Sandboxes](https://docs.docker.com/ai/sandboxes/), where the agents work, with a free Docker account
 
-The [protected launcher](skills/noslop-setup/references/protected-launcher.md) separates coding in Docker Sandboxes from running tests in containers. A trusted operator launches each task. Existing desktop sessions keep their own operating system permissions.
+You should know git, pull requests and the terminal. The setup looks at your computer, shows what is missing, and installs it after your yes.
 
-## Installation
+You can also set up only the checks and the git hooks, without a sandbox for an agent. Then you need git, Node.js, and Claude Code or Codex to run the setup.
 
-### Requirements
-
-- [Git](https://git-scm.com)
-- [Node.js](https://nodejs.org) 22 or newer
-- Claude Code or Codex
-- Optional: Docker or Podman to run the tests in a container
-- Optional: [Docker Sandboxes](https://docs.docker.com/ai/sandboxes/) for the agent sandbox and the gatekeeper. It needs a free Docker account.
+## Get started
 
 ### 1. Add the skill
 
 Run the command for your agent in the top folder of your project.
 
-Claude Code:
-
 ```bash
 npx github:alfredobx7/NoSlop-setup --agents claude
 ```
-
-Codex:
 
 ```bash
 npx github:alfredobx7/NoSlop-setup --agents codex
 ```
 
-This only adds the skill, in `.claude/skills/noslop-setup` or `.agents/skills/noslop-setup`. No hooks, tools or settings are changed. Add `--list` to see the files first without writing anything.
+This only adds the skill, in `.claude/skills/noslop-setup` or `.agents/skills/noslop-setup`. Add `--list` to see the files first without writing anything.
 
 ### 2. Start the setup
 
-Open your agent in the same folder and write:
-
-| Agent       | Command         |
-| ----------- | --------------- |
-| Claude Code | `/noslop-setup` |
-| Codex       | `$noslop-setup` |
+Open your agent in the same folder and write `/noslop-setup` in Claude Code, or `$noslop-setup` in Codex.
 
 ### 3. Choose what you want
 
-The agent looks at your project and shows one list of recommended tools and hooks, with the reason for each and the risk of leaving it out. Remove what you do not want. Tools that you already use and that work are kept. Nothing is installed before you approve the list.
+The agent looks at your project and shows one list of tools and hooks, with the reason for each and the risk of leaving it out. Remove what you do not want. Nothing is installed before you approve the list. You also choose where the setup is kept: shared in the project, only on your computer, or in a separate copy. In the project, you merge the checks to the main branch before the agents start. In a copy, a finished task becomes a local branch instead of a pull request.
 
-### 4. See that it works
+### 4. See it work
 
-The setup makes deliberate mistakes in a temporary copy of your project and confirms that each tool you chose stops them. It is not finished until they do.
+The setup makes deliberate mistakes in a temporary copy of your project, and is finished only when each tool you chose has stopped them.
 
-**Codex:** run `/hooks`, read and trust the hooks of the project, and start a new session. The agent hooks do not run before that.
+In Codex, run `/hooks`, read and trust the hooks of the project, and start a new session.
 
-## How it works
+### 5. Protect the main branch
 
-![The agent writes a failing test, implements the change and requests a review. Local checks run before commit and push. GitHub checks the pull request before you merge. Failed checks send the change back for a fix.](assets/workflow.png)
+Turn on branch protection on GitHub. If you chose the checks on GitHub, make them required, and require branches to be up to date before merging. Then nothing reaches the main branch without them.
 
-This is the recommended workflow. Each step only applies if you turned it on.
+## Daily use
 
-| When            | What happens                                                                                                                                                                |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Before a commit | Fast checks for lint, formatting, types and secrets. A commit from an agent also needs a review of exactly that change by another agent.                                    |
-| Before a push   | The full checks run on a clean copy of the commit. Without a green result, the push is stopped.                                                                             |
-| On GitHub       | Lint, types, secrets, build and tests run again. Very large pull requests are stopped. Make the checks required in your branch rules, or a red check will not stop a merge. |
-| Merge           | You decide.                                                                                                                                                                 |
+| You want to                           | Write in chat, for example                                     |
+| ------------------------------------- | -------------------------------------------------------------- |
+| Build something                       | "Add a search field to the list of customers."                 |
+| Build several things during the night | "Divide this into parts and build them. You have eight hours." |
+| Know how it goes                      | "Show the report."                                             |
+| Go on with a stopped task             | "Give it a new round."                                         |
+| Take a task out of the queue          | "Cancel the search field."                                     |
 
-### Gatekeeper
-
-Optional, for longer tasks without supervision. One agent writes the tests and they are locked. Another agent writes the code in a sandbox. The gatekeeper runs on your computer, outside the agent's reach:
-
-1. It fetches the commit and stops it if the tests, the checks or the settings were changed.
-2. It runs the checks, with the tests in a container.
-3. It asks a reviewer agent in a separate sandbox.
-4. If everything is approved, it pushes the commit and opens the pull request. Without the GitHub CLI, `gh`, you get a link to open it yourself.
-
-It needs a project on GitHub, Docker or Podman for the tests, and Docker Sandboxes for the agents. A task has three attempts by default. The gatekeeper never merges. Read the [guide](skills/noslop-setup/references/gatekeeper.md).
-
-## Limits
-
-- Local git hooks can be bypassed by anyone with access to the computer. Protect your main branch on GitHub as well.
-- A reviewer agent can miss mistakes. Read the change before you merge it.
-- Green checks show that the tests pass, not that the tests cover everything.
-- Reviews and extra agents use your Claude or Codex plan.
-- The full checks take time, and more in a large project.
+A local dashboard shows every check, every failure and every decision. It runs on your computer only. Read more about [the path from chat to pull request](skills/noslop-setup/references/protected-launcher.md) and [the gatekeeper](skills/noslop-setup/references/gatekeeper.md).
 
 ## Hooks
+
+The gatekeeper runs every step also without hooks. The hooks help with work that you do yourself in the project, and each one is optional. To change one later, run this in your terminal, with `--off` or `--on`:
+
+```bash
+node .claude/skills/noslop-setup/scripts/flow.mjs hooks --off dashboard --answer "Turn it off"
+```
 
 <details>
 <summary>All 11 hooks</summary>
@@ -133,18 +134,16 @@ It needs a project on GitHub, Docker or Podman for the tests, and Docker Sandbox
 | `review`       | Stops a commit from an agent until another agent has reviewed it. |
 | `ai-names`     | Stops commits, branches and pull requests that name an AI tool.   |
 
-| Agent hook      | What it does                                                                      |
-| --------------- | --------------------------------------------------------------------------------- |
-| `tests-first`   | Stops code edits on a branch until a test has been added or changed.              |
-| `no-bypass`     | Stops commands that skip the git hooks.                                           |
-| `finish-green`  | Stops the agent from finishing while new commits have no green check.             |
+| Agent hook      | What it does                                                                       |
+| --------------- | ---------------------------------------------------------------------------------- |
+| `tests-first`   | Stops code edits on a branch until a test has been added or changed.               |
+| `no-bypass`     | Stops commands that skip the git hooks.                                            |
+| `finish-green`  | Stops the agent from finishing while new commits have no green check.              |
 | `pull-requests` | Makes the agent use the project's pull request command, and stops it from merging. |
-| `dashboard`     | Starts the dashboard with each session.                                           |
-| `pstack`        | Makes the agent read the poteto-mode workflow, if pstack is installed.            |
+| `dashboard`     | Starts the dashboard with each session.                                            |
+| `pstack`        | Makes the agent read the poteto-mode workflow, if pstack is installed.             |
 
 </details>
-
-To change a hook later, ask your agent, for example: "Turn off the dashboard at startup."
 
 ## Commands
 
@@ -163,13 +162,19 @@ Run these in your project after the setup.
 ## Update
 
 1. Run the installation command again. It lists what is new, and asks before it overwrites or removes anything.
-2. Start the skill and ask it to update the checks. The files in `checks/` are copies, so they are updated separately.
+2. The files in `checks/` are copies, so they are updated separately. Make a branch, and run this in your terminal. It shows a list and changes nothing.
 
-If you changed our files, you can keep your versions or replace them. A replaced file is saved in `.checks/updates`.
+   ```bash
+   node .claude/skills/noslop-setup/scripts/update-checks.mjs
+   ```
+
+3. Run it again with `--keep` to keep the files that you have changed, or with `--replace` to get ours. A replaced file is saved in `.checks/updates`.
+
+With Codex, the skill is in `.agents/skills/noslop-setup`. The [guide](skills/noslop-setup/references/update.md) has every step.
 
 ## Remove
 
-Start the skill and ask it to remove the checks. It shows the list of files first.
+The [guide](skills/noslop-setup/references/update.md#remove) has the steps. You first take away the protection yourself, because an agent cannot do that. Then the agent can do the rest, and shows you the list of files first.
 
 ## Contributing
 
