@@ -1,6 +1,6 @@
 # The gatekeeper
 
-A program on the user's computer that stands between the agent and GitHub. It fetches one commit from the [sandbox of the agent](agent-sandbox.md), sees that the tests are unchanged, runs the checks, and asks another agent to review it. The reviewer stops a commit only for errors that matter in practice, and reports all of them at once. Rare cases that do not harm security or data are remarks, and do not stop it. Only an approved commit leaves the computer, exactly as it was judged. Only a person merges.
+A program on the user's computer that stands between the agent and GitHub. It fetches one commit from the [sandbox of the agent](agent-sandbox.md), sees that the tests are unchanged, runs the checks, and asks another agent to review it. The reviewer stops a commit only for errors that matter in practice, and reports all of them at once. Rare cases that do not harm security or data are minor remarks. They are sent back once to be corrected, and do not stop the commit after that. What remains is listed in the pull request. Only an approved commit leaves the computer, exactly as it was judged. Only a person merges.
 
 ## Offer it
 

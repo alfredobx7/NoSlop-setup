@@ -4,7 +4,10 @@ const AGREEMENT =
 const ONLY_RELATED_TESTS =
   'Do not run the whole test suite. The gatekeeper runs every test, the linter and the other checks after you, outside this sandbox.';
 
-const withAdvice = (advice) => (advice ? `\n\nThe work was sent back. Correct this first:\n${advice}` : '');
+const withAdvice = (advice) =>
+  advice
+    ? `\n\nThe work was sent back. Correct every finding here, also the minor ones. Leave remarks about the locked tests alone:\n${advice}`
+    : '';
 
 export const testsPrompt = ({ name, task, advice }) => `${AGREEMENT}
 

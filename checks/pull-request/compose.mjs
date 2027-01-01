@@ -1,3 +1,6 @@
+import { aiMentionsIn } from '../hooks/ai-mentions.mjs';
+import { REMAINING } from './description.mjs';
+
 const STATES = { passed: 'passed', warned: 'look at this', skipped: 'did not run' };
 const MOST_TO_LOOK_AT = 5;
 
@@ -22,6 +25,27 @@ function lookAtLines(lookAt) {
     ...(more > 0 ? [`- and ${more} more`] : []),
   ];
 }
+
+const replaceAiNames = (text) => aiMentionsIn(text).reduce((now, name) => now.replaceAll(name, 'the agent'), text);
+
+function withoutAiNames(text) {
+  const replaced = replaceAiNames(text);
+  return aiMentionsIn(replaced).length === 0 ? replaced : replaceAiNames(replaced.replace(/[*_]/g, ''));
+}
+
+const asCode = (text) => `\`${withoutAiNames(plain(text).replaceAll('`', "'"))}\``;
+
+const remainingLines = (remaining) =>
+  remaining.length === 0
+    ? []
+    : [
+        '',
+        `## ${REMAINING}`,
+        '',
+        'The review found nothing serious. These did not stop the change:',
+        '',
+        ...remaining.map((finding) => `- ${asCode(finding)}`),
+      ];
 
 const cell = (text) => plain(text).replaceAll('|', '\\|');
 const image = (name, commit) =>
@@ -54,7 +78,7 @@ function screenshotLines({ commit, rows, videos, reason }) {
       ];
 }
 
-export const compose = (body, receipt, screenshots) =>
+export const compose = (body, receipt, screenshots, remaining = []) =>
   [
     body.trim(),
     '',
@@ -62,6 +86,7 @@ export const compose = (body, receipt, screenshots) =>
     '',
     ...receipt.checks.map(testLine),
     ...lookAtLines(receipt.lookAt),
+    ...remainingLines(remaining),
     ...screenshotLines(screenshots),
     '',
   ].join('\n');

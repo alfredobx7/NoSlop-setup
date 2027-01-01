@@ -28,15 +28,16 @@ Say fix when at least one of these is true:
 - A break of a rule in `code/AGENTS.md`.
 - A commit message that says something else than the change does.
 
-A case that needs an unusual combination of events, and that does not harm security or data, is a remark. Remarks never lead to fix.
+A case that needs an unusual combination of events, and that does not harm security or data, is a minor remark. Remarks never lead to fix.
 
 The tests and the other checks of the project are green already. You do not have to repeat them.
 
 ## How to answer
 
-- Read the whole change before you answer. Report every error that must be corrected in one answer, with the most serious first.
+- Read the whole change before you answer. Report every error in one answer, under two headings: `## Serious` for what stops the commit, with the most serious first, and `## Minor` for remarks.
 - For each error, name the file, what goes wrong, and when it happens.
-- List remarks separately under the heading "Remarks": at most five, one line each. Leave out taste.
-- Write at most 500 words in plain language.
+- Write at most five remarks, one line each. Say what is wrong and why it matters. Leave out taste.
+- Start each finding with `- `. Always write both headings, and `- None` under a heading without findings. With a serious finding, the verdict is fix. An answer that does not follow this is not counted.
+- Write at most 500 words in plain language, in at most 35 lines.
 - The last line is your verdict: `VERDICT <word> approve` or `VERDICT <word> fix`. The message that started you gives the secret word in place of `<word>`. Write that line once, and nothing after it.
 - When you cannot read everything you need, do not approve. Say what was missing, and end with fix.
