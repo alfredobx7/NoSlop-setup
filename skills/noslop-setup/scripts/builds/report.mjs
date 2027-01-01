@@ -24,6 +24,10 @@ const PARTS = [
   { title: 'Ready. Merge those that are still open, in this order:', has: ({ state }) => state === 'done' },
   { title: 'Stopped. The user decides:', has: ({ state }) => state === 'stopped' },
   { title: 'Working on it now:', has: ({ name }, running) => name === running },
+  {
+    title: 'Waits for the user to approve files. The other tasks go on. After the approval, call build with the name:',
+    has: ({ waitsForUser }) => waitsForUser,
+  },
   { title: 'Interrupted. Look at the reason:', has: () => true },
 ];
 

@@ -32,6 +32,13 @@ const PARTS = [
     say: () => 'Waits for you',
   },
   {
+    id: 'questions',
+    title: 'Waits for your approval',
+    shape: 'warned',
+    about: 'The other tasks go on. Approve the files as the reason says, and ask the agent to go on.',
+    say: () => 'Read the files',
+  },
+  {
     id: 'interrupted',
     title: 'Interrupted',
     shape: 'warned',
@@ -81,9 +88,9 @@ function rowOf({ shape, say }, task) {
 `;
 }
 
-function verdict({ ready, stopped, interrupted }) {
-  const text = `${plural(ready.length, 'task')} ready, ${stopped.length} stopped, ${interrupted.length} interrupted`;
-  return html`<p class="verdict" role="status">${icon(stopped.length + interrupted.length > 0 ? 'red' : 'green')}<b>${text}</b></p>`;
+function verdict({ ready, stopped, questions, interrupted }) {
+  const text = `${plural(ready.length, 'task')} ready, ${stopped.length} stopped, ${questions.length} for you to approve, ${interrupted.length} interrupted`;
+  return html`<p class="verdict" role="status">${icon(stopped.length + questions.length + interrupted.length > 0 ? 'red' : 'green')}<b>${text}</b></p>`;
 }
 
 export function renderTasks(project, tasks, { runs, local }) {

@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { Repository } from '../checks/git.mjs';
+import { goOnWithQueue } from '../skills/noslop-setup/scripts/builds/go-on.mjs';
 import { addToQueue, waitingTasks } from '../skills/noslop-setup/scripts/builds/queue.mjs';
 import { readBuild, saveBuild } from '../skills/noslop-setup/scripts/builds/records.mjs';
 import { startNext } from '../skills/noslop-setup/scripts/builds/start.mjs';
@@ -204,6 +205,47 @@ test('a problem on the computer pauses the queue, and every task keeps its place
   await call('build', { name: 'one' });
   await queueIsEmpty;
   assert.deepEqual(started, ['one', 'two', 'three']);
+});
+
+const WAITING = {
+  ...PARTS[0],
+  approval: APPROVAL,
+  agent: 'claude',
+  state: 'judge',
+  starts: 5,
+  waitsForUser: true,
+  problem: 'The user approves package.json in a terminal',
+};
+
+test('a task that waits for an approval does not hold up the next', async (t) => {
+  const { repository, call, waiting } = scene(t);
+  const started = [];
+  saveBuild(repository, WAITING);
+  addToQueue(repository, { ...PARTS[1], approval: APPROVAL, agent: 'claude' });
+  await goOnWithQueue(repository, 'one', () => startNext(repository, (name) => started.push(name)));
+  assert.deepEqual(started, ['two']);
+  assert.deepEqual(waiting(), []);
+  assert.deepEqual(readBuild(repository, 'one'), WAITING);
+  assert.match((await call('status')).text, /Waits for the user to approve files[\s\S]*approves package\.json/);
+});
+
+test('a task goes on after an approval, however many times it was asked about', async (t) => {
+  const { repository, call, started } = scene(t, { endOf: () => 'judge' });
+  saveBuild(repository, WAITING);
+  await call('build', { name: 'one' });
+  assert.deepEqual(started, ['one']);
+  const { starts, waitsForUser, problem } = readBuild(repository, 'one');
+  assert.deepEqual([starts, waitsForUser, problem], [5, undefined, undefined]);
+  assert.match((await call('build', { name: 'one' })).text, /started 5 times/);
+});
+
+test('a begun task that leaves the queue is not called unbuilt', async (t) => {
+  const { repository, call } = await busyScene(t);
+  saveBuild(repository, { ...WAITING, waitsForUser: undefined });
+  addToQueue(repository, { ...PARTS[0], approval: APPROVAL, agent: 'claude' });
+  const { text } = await call('cancel', { name: 'one' });
+  assert.match(text, /one was removed[\s\S]*saved/);
+  assert.doesNotMatch(text, /Nothing/);
 });
 
 test('no new task starts when the time is over, and more hours let the queue go on', async (t) => {

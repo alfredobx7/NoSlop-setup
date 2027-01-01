@@ -6,6 +6,7 @@ import { claimTurn, portOf, whoseTurn } from './turn.mjs';
 
 const MOST_CHARACTERS_OF_APPROVAL = 2000;
 const MOST_STARTS = 5;
+const NOTHING_TO_SAY = { problem: undefined, note: undefined, waitsForUser: undefined };
 export const RETELL =
   'Before a new task, retell it to the user in your own words: what, why, what is not included and when it is done. Ask all your questions in the same answer, and wait for a yes. A few sentences are enough for a small task. Show a large task as a list of parts that each do one thing and can be reverted alone, and get one yes to the whole list. Ask first when it cannot be divided like that. Suggest other corrections as tasks of their own.';
 
@@ -32,7 +33,7 @@ export function demandStart(known, given) {
   if (known && agent && known.agent !== agent) {
     throw new Error(`${known.agent} already works on this task. Leave out "agent" to go on.`);
   }
-  if (!given.continue && known?.starts >= MOST_STARTS) {
+  if (!given.continue && !known?.waitsForUser && known?.starts >= MOST_STARTS) {
     throw new Error(`${describe(known)}\nIt was started ${MOST_STARTS} times. Ask the user what to do.`);
   }
 }
@@ -58,7 +59,8 @@ export async function prepareStart(repository, given) {
     if (given.continue) await giveNewRound(repository, name);
     const fresh = { name, task, approval, agent, state: 'tests', starts: 0 };
     const start = given.continue ? inNewRound(known) : (known ?? fresh);
-    saveBuild(repository, { ...start, until, starts: start.starts + 1, problem: undefined, note: undefined });
+    const starts = start.waitsForUser ? start.starts : start.starts + 1;
+    saveBuild(repository, { ...start, until, starts, ...NOTHING_TO_SAY });
     return 'started';
   } finally {
     await release();

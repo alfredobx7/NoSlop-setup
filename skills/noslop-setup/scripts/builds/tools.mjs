@@ -232,7 +232,8 @@ function cancel({ name }, { repository }) {
     throw new Error(`No task with the name ${cleanLine(String(name))} waits in the queue, so nothing was removed.`);
   }
   removeFromQueue(repository, name);
-  return `${name} was removed from the queue. Nothing of it was built.`;
+  const isBegun = readBuild(repository, name) !== null;
+  return `${name} was removed from the queue. ${isBegun ? 'What was built so far is saved.' : 'Nothing of it was built.'}`;
 }
 
 async function status({ recheck = false }, context) {

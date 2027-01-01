@@ -9,9 +9,9 @@ import { Repository } from '../../templates/shared/checks/git.mjs';
 import { comparedBranch } from '../flow/continue-task.mjs';
 import { callScript } from './call-script.mjs';
 import { runChain } from './chain.mjs';
-import { isFinished } from './describe.mjs';
 import { startPrograms } from './programs.mjs';
-import { putFirstInQueue, waitingTasks } from './queue.mjs';
+import { goOnWithQueue } from './go-on.mjs';
+import { putFirstInQueue } from './queue.mjs';
 import { readBuild, saveBuild } from './records.mjs';
 import { startInBackground } from './run-in-background.mjs';
 import { startNext } from './start.mjs';
@@ -80,18 +80,6 @@ async function tellWhoHasTheTurn(name) {
   }
 }
 
-async function goOnWithQueue(name) {
-  if (waitingTasks(repository).length === 0) return;
-  const build = readBuild(repository, name);
-  if (isFinished(build)) {
-    await startWaiting();
-    return;
-  }
-  const problem = `${build.problem ?? 'The work was interrupted.'}\nThe queue is paused, because the next task would probably meet the same problem. Nothing is lost. Call build with the name ${name} to go on.`;
-  saveBuild(repository, { ...build, problem });
-  putFirstInQueue(repository, build);
-}
-
 async function turnOffSandbox({ box }) {
   if (!box) return undefined;
   const isStillOn = whyItFailed(await sbx(['stop', box], { mostSeconds: SECONDS_TO_TURN_OFF })) !== null;
@@ -121,7 +109,7 @@ if (release) {
     await turnOff(stopPrograms);
     await release();
   }
-  await goOnWithQueue(name);
+  await goOnWithQueue(repository, name, startWaiting);
 } else {
   await tellWhoHasTheTurn(name);
 }
