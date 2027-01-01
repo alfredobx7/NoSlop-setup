@@ -262,8 +262,8 @@ test('while another task runs, nothing goes on and no new round is used up', asy
   const release = await claimTurn(repositoryOf(scene), 'other');
   t.after(release);
   const { text, isError } = await goOn(scene);
-  assert.equal(isError, true);
-  assert.match(text, /other/);
+  assert.equal(isError, false);
+  assert.match(text, /other is running now, so sum waits/);
   assert.equal(recordOf(scene).state, 'stopped');
   assert.equal(agentCalls(scene).length, 0);
   await release();

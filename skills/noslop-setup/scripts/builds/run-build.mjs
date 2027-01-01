@@ -9,8 +9,12 @@ import { Repository } from '../../templates/shared/checks/git.mjs';
 import { comparedBranch } from '../flow/continue-task.mjs';
 import { callScript } from './call-script.mjs';
 import { runChain } from './chain.mjs';
+import { isFinished } from './describe.mjs';
 import { startPrograms } from './programs.mjs';
+import { putFirstInQueue, waitingTasks } from './queue.mjs';
 import { readBuild, saveBuild } from './records.mjs';
+import { startInBackground } from './run-in-background.mjs';
+import { startNext } from './start.mjs';
 import { stepsFor } from './steps.mjs';
 import { claimTurn, whoseTurn } from './turn.mjs';
 
@@ -58,16 +62,34 @@ function realSteps() {
   });
 }
 
+const startWaiting = () => startNext(repository, (next) => startInBackground(repository, next));
+
 async function tellWhoHasTheTurn(name) {
   const build = readBuild(repository, name);
-  const save = (problem) => saveBuild(repository, { ...build, starts: build.starts - 1, problem });
+  const putBack = (problem) => {
+    saveBuild(repository, { ...build, starts: build.starts - 1, problem });
+    putFirstInQueue(repository, build);
+  };
   try {
     const other = await whoseTurn(repository);
-    if (other !== name)
-      save(`The task ${other ?? 'before this one'} had the turn. Start this one again when it is done.`);
+    if (other === name) return;
+    putBack(`The task ${other ?? 'before this one'} had the turn. This one waits, and starts by itself.`);
+    await startWaiting();
   } catch (error) {
-    save(error.message);
+    putBack(error.message);
   }
+}
+
+async function goOnWithQueue(name) {
+  if (waitingTasks(repository).length === 0) return;
+  const build = readBuild(repository, name);
+  if (isFinished(build)) {
+    await startWaiting();
+    return;
+  }
+  const problem = `${build.problem ?? 'The work was interrupted.'}\nThe queue is paused, because the next task would probably meet the same problem. Nothing is lost. Call build with the name ${name} to go on.`;
+  saveBuild(repository, { ...build, problem });
+  putFirstInQueue(repository, build);
 }
 
 async function turnOffSandbox({ box }) {
@@ -99,6 +121,7 @@ if (release) {
     await turnOff(stopPrograms);
     await release();
   }
+  await goOnWithQueue(name);
 } else {
   await tellWhoHasTheTurn(name);
 }

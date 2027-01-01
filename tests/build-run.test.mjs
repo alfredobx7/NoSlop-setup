@@ -7,6 +7,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { Repository } from '../checks/git.mjs';
 import { callScript } from '../skills/noslop-setup/scripts/builds/call-script.mjs';
+import { waitingTasks } from '../skills/noslop-setup/scripts/builds/queue.mjs';
 import { readBuild, saveBuild } from '../skills/noslop-setup/scripts/builds/records.mjs';
 import { answerTo } from '../skills/noslop-setup/scripts/builds/tools.mjs';
 import { claimTurn, portOf, whoseTurn } from '../skills/noslop-setup/scripts/builds/turn.mjs';
@@ -79,6 +80,10 @@ test('a task that lost the turn to another says so, and the start is not counted
   const { problem, starts } = readBuild(repository, 'sum');
   assert.match(problem, /other/);
   assert.equal(starts, 0);
+  assert.deepEqual(
+    waitingTasks(repository).map(({ name }) => name),
+    ['sum'],
+  );
 });
 
 test('a port that another program uses is explained, and the start is not counted', async (t) => {
