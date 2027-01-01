@@ -13,6 +13,7 @@ import { createProject } from './temporary-project.mjs';
 const CLAUDE = '.mcp.json';
 const CODEX = '.codex/config.toml';
 const BUILD = 'mcp__noslop__build';
+const OTHER_TOOLS = ['mcp__noslop__queue', 'mcp__noslop__cancel', 'mcp__noslop__status'];
 
 function connect(project, { agents = ['claude', 'codex'], agentMode = 'gatekeeper', choices = 'personal' } = {}) {
   const read = (file) => (existsSync(join(project.folder, file)) ? project.read(file) : null);
@@ -82,20 +83,21 @@ test('another server with our name is never replaced', (t) => {
   assert.throws(() => connect(second), /noslop/);
 });
 
-test('the guard lets the agent read and use the tool, and nothing else', (t) => {
+test('the guard lets the agent read and use the tool, and no other server', (t) => {
   const project = createProject(t);
   connect(project);
   for (const file of ['.claude/settings.local.json', '.codex/hooks.json']) {
     const command = guardOf(project, file);
     const isStopped = (tool) => {
-      const input = JSON.stringify({ hook_event_name: 'PreToolUse', tool_name: tool });
+      const given = { pattern: '*', type: tool === 'Grep' ? 'js' : undefined };
+      const input = JSON.stringify({ hook_event_name: 'PreToolUse', tool_name: tool, tool_input: given });
       const { status, stdout } = spawnSync(command, { cwd: project.folder, input, shell: true, encoding: 'utf8' });
       assert.equal(status, 0);
       return stdout.includes('"deny"');
     };
-    for (const tool of ['Read', 'Grep', 'Glob', 'ToolSearch', BUILD, 'mcp__noslop__status'])
+    for (const tool of ['Read', 'Grep', 'Glob', 'ToolSearch', 'WebFetch', BUILD, ...OTHER_TOOLS])
       assert.equal(isStopped(tool), false, tool);
-    for (const tool of ['Bash', 'Write', 'apply_patch', 'mcp__noslop__shell', `x${BUILD}`, `${BUILD}x`, 'WebFetch'])
+    for (const tool of ['Bash', 'Write', 'apply_patch', 'mcp__noslop__shell', `x${BUILD}`, `${BUILD}x`])
       assert.equal(isStopped(tool), true, tool);
   }
 });
