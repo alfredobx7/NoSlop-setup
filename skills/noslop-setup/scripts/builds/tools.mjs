@@ -2,17 +2,27 @@ import { cleanLine, warn } from '../../templates/shared/checks/gatekeeper/stop.m
 import { isProtected } from '../../templates/shared/checks/hooks/protected-branches.mjs';
 import { describe, isFinished } from './describe.mjs';
 import { addToQueue, removeFromQueue, waitingTasks } from './queue.mjs';
-import { allBuilds, readBuild } from './records.mjs';
-import { demandStart, isAnswered, prepareStart, RETELL, runningTask, startNext, whyNotContinued } from './start.mjs';
+import { readBuild } from './records.mjs';
+import { describeWaiting, reportOf, TIME_IS_OVER } from './report.mjs';
+import {
+  demandStart,
+  isAnswered,
+  isApproval,
+  isTimeOver,
+  prepareStart,
+  RETELL,
+  runningTask,
+  startNext,
+  whyNotContinued,
+} from './start.mjs';
 import { whoseTurn } from './turn.mjs';
 
 const NAME = /^[a-z0-9][a-z0-9-]{0,59}$/;
 const MOST_CHARACTERS = 20_000;
 const text = (description) => ({ type: 'string', description });
 
-const STARTS_BY_ITSELF = 'They run one at a time, and start by themselves, also when this chat is closed.';
-const STANDS_STILL =
-  'Nothing is running. To go on, call build with only the name of the task that was interrupted, or of the first one that waits.';
+const MOST_HOURS = 24;
+const MILLISECONDS_PER_HOUR = 3_600_000;
 const NAME_OF_A_TASK = 'A short name in English, with small letters, digits and -. It is also the name of the branch.';
 const APPROVED_TEXT =
   'The description that the user approved: what, why, what is not included and when it is done. The agent in the sandbox sees nothing else of the chat.';
@@ -57,13 +67,18 @@ const toolsFor = (agents) => [
           items: {
             type: 'object',
             properties: { name: text(NAME_OF_A_TASK), task: text(APPROVED_TEXT), agent: agentAmong(agents) },
-            required: ['name', 'task'],
+            required: ['name'],
             additionalProperties: false,
           },
         },
         approval: text(WORDS_OF_THE_USER),
+        hours: {
+          type: 'number',
+          description:
+            'For how many hours new tasks may start. Ask the user when they have not said it. A task that runs is always finished.',
+        },
       },
-      required: ['tasks', 'approval'],
+      required: ['tasks', 'approval', 'hours'],
       additionalProperties: false,
     },
   },
@@ -80,7 +95,8 @@ const toolsFor = (agents) => [
   },
   {
     name: 'status',
-    description: 'Shows every task and where it is.',
+    description:
+      'The report for the user: pull requests in the order to merge them, stopped tasks with the reason, what runs and what waits. Show it in chat after a long run.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
   },
 ];
@@ -98,27 +114,37 @@ function problemWith(given, agents, known) {
 
 const isName = (name) => typeof name === 'string' && NAME.test(name);
 
-function checkedTask(asked, { repository, agents }) {
+const FIELDS_OF_A_TASK = ['name', 'task', 'approval', 'agent', 'continue'];
+const onlyKnownFields = (given) =>
+  Object.fromEntries(
+    FIELDS_OF_A_TASK.filter((field) => given[field] !== undefined).map((field) => [field, given[field]]),
+  );
+
+function checkedTask(given, { repository, agents }) {
+  const asked = onlyKnownFields(given);
   if (agents.length === 0) throw new Error('This tool needs a finished setup with the gatekeeper and an agent.');
   const saved = isName(asked.name) ? readBuild(repository, asked.name) : null;
   const waiting = waitingTasks(repository).find(({ name }) => name === asked.name);
-  const given = { ...asked, task: asked.task ?? saved?.task ?? waiting?.task };
-  const problem = problemWith(given, agents, saved);
+  const complete = { ...asked, task: asked.task ?? saved?.task ?? waiting?.task };
+  const problem = problemWith(complete, agents, saved);
   if (problem) throw new Error(problem);
-  if (isProtected(repository, given.name)) throw new Error(`${given.name} is a protected branch. Use another name.`);
-  if (waiting && waiting.task !== given.task) throw new Error('This name belongs to another task. Use a new name.');
-  const task = { ...waiting, ...given, agent: given.agent ?? saved?.agent ?? waiting?.agent ?? agents[0] };
+  if (isProtected(repository, complete.name)) {
+    throw new Error(`${complete.name} is a protected branch. Use another name.`);
+  }
+  if (waiting && waiting.task !== complete.task) throw new Error('This name belongs to another task. Use a new name.');
+  const approval = waiting?.approval ?? complete.approval;
+  const task = {
+    ...waiting,
+    ...complete,
+    approval,
+    agent: complete.agent ?? saved?.agent ?? waiting?.agent ?? agents[0],
+  };
   if (!isAnswered(saved, task)) demandStart(saved, task);
   return task;
 }
 
-function describeWaiting(repository, whatHappens) {
-  const names = waitingTasks(repository).map(({ name }) => name);
-  return names.length === 0 ? '' : `Waiting, in this order: ${names.join(', ')}. ${whatHappens}`;
-}
-
 function startQueue({ repository, start }) {
-  const answer = describeWaiting(repository, STARTS_BY_ITSELF);
+  const answer = describeWaiting(repository, true);
   startNext(repository, start).catch((error) => warn(error.message));
   return answer;
 }
@@ -139,9 +165,11 @@ async function buildNow(name, { repository, run }) {
 
 async function build(asked, context) {
   const { repository } = context;
-  const task = checkedTask(asked, context);
+  const checked = checkedTask(asked, context);
+  const task = isApproval(asked.approval) ? { ...checked, until: undefined } : checked;
   const known = readBuild(repository, task.name);
   if (isAnswered(known, task)) return describe(known);
+  if (!known && isTimeOver(task) && !isApproval(asked.approval)) throw new Error(TIME_IS_OVER);
   let outcome = 'refused';
   try {
     outcome = await prepareStart(repository, task);
@@ -152,10 +180,21 @@ async function build(asked, context) {
   return outcome === 'started' ? buildNow(task.name, context) : describe(readBuild(repository, task.name));
 }
 
-async function queue({ tasks, approval }, context) {
+function demandHours(hours) {
+  if (typeof hours === 'number' && hours > 0 && hours <= MOST_HOURS) return;
+  throw new Error(
+    `Nothing was saved. Ask the user for how many hours new tasks may start, at most ${MOST_HOURS}, and give the answer in "hours".`,
+  );
+}
+
+async function queue({ tasks, approval, hours }, context) {
   const { repository } = context;
   if (!Array.isArray(tasks) || tasks.length === 0) throw new Error('Give the approved parts in "tasks", in order.');
-  const checked = tasks.map((task) => checkedTask({ ...task, approval }, context));
+  demandHours(hours);
+  if (!isApproval(approval))
+    throw new Error(`Nothing was saved, because the user has not approved this list. ${RETELL}`);
+  const until = Date.now() + hours * MILLISECONDS_PER_HOUR;
+  const checked = tasks.map((task) => ({ ...checkedTask({ ...task, approval }, context), until }));
   if (new Set(checked.map(({ name }) => name)).size < checked.length) throw new Error('Two tasks have the same name.');
   const running = await runningTask(repository);
   if (checked.some(({ name }) => name === running))
@@ -172,11 +211,7 @@ function cancel({ name }, { repository }) {
   return `${name} was removed from the queue. Nothing of it was built.`;
 }
 
-async function status(_given, { repository }) {
-  const tasks = allBuilds(repository).map(describe);
-  const whatHappens = (await whoseTurn(repository)) ? STARTS_BY_ITSELF : STANDS_STILL;
-  return [...tasks, describeWaiting(repository, whatHappens)].filter(Boolean).join('\n\n') || 'There is no task yet.';
-}
+const status = async (_given, { repository }) => reportOf(repository, await whoseTurn(repository));
 
 const WORK = { build, queue, cancel, status };
 

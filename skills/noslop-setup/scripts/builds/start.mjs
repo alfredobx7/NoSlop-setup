@@ -16,7 +16,7 @@ export function whyNotContinued(known, { name, continue: goesOn = false }) {
   return known.state === 'stopped' ? null : `Only a stopped task can be continued.\n${describe(known)}`;
 }
 
-const isApproval = (words) =>
+export const isApproval = (words) =>
   typeof words === 'string' && words.trim() !== '' && words.length <= MOST_CHARACTERS_OF_APPROVAL;
 
 export function demandStart(known, given) {
@@ -48,7 +48,7 @@ const inNewRound = ({ refused, problem, ...known }) => ({
 });
 
 export async function prepareStart(repository, given) {
-  const { name, task, approval, agent } = given;
+  const { name, task, approval, agent, until } = given;
   const release = await claimTurn(repository, name);
   if (!release) return 'taken';
   try {
@@ -58,7 +58,7 @@ export async function prepareStart(repository, given) {
     if (given.continue) await giveNewRound(repository, name);
     const fresh = { name, task, approval, agent, state: 'tests', starts: 0 };
     const start = given.continue ? inNewRound(known) : (known ?? fresh);
-    saveBuild(repository, { ...start, starts: start.starts + 1, problem: undefined, note: undefined });
+    saveBuild(repository, { ...start, until, starts: start.starts + 1, problem: undefined, note: undefined });
     return 'started';
   } finally {
     await release();
@@ -84,8 +84,12 @@ async function startOne(repository, next) {
   }
 }
 
+export const isTimeOver = ({ until }) => until !== undefined && Date.now() >= until;
+
+const nextInTime = (repository) => waitingTasks(repository).find((task) => !isTimeOver(task));
+
 export async function startNext(repository, start) {
-  for (let [next] = waitingTasks(repository); next; [next] = waitingTasks(repository)) {
+  for (let next = nextInTime(repository); next; next = nextInTime(repository)) {
     const outcome = await startOne(repository, next);
     if (outcome === 'taken') return;
     removeFromQueue(repository, next.name);

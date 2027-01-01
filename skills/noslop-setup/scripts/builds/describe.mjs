@@ -10,7 +10,7 @@ const PLACES = {
     'Stopped. The user decides what happens next. To go on with a new round of tries, call build with the same name and continue: true.',
 };
 
-const wholeReport = (text) => lastLines(text, LINES_OF_TWO_REPORTS);
+const wholeReport = (text) => lastLines(text, LINES_OF_TWO_REPORTS).map((line) => `  ${line}`);
 
 export const describe = ({ name, state, problem, result, note }) =>
   [`${name}: ${PLACES[state] ?? state}`, ...[problem, result, note].filter(Boolean).flatMap(wholeReport)].join('\n');

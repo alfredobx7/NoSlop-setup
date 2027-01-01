@@ -103,7 +103,7 @@ async function turnOffSandbox({ box }) {
 async function turnOff(stopPrograms) {
   const build = readBuild(repository, name);
   const notes = [await turnOffSandbox(build), await stopPrograms()].filter(Boolean);
-  saveBuild(repository, { ...build, note: notes.join('\n') || undefined });
+  saveBuild(repository, { ...build, ended: Date.now(), note: notes.join('\n') || undefined });
 }
 
 const name = process.argv[2];

@@ -23,7 +23,7 @@ export function addToQueue(repository, given) {
   save(repository, given, known?.place ?? (waiting.at(-1)?.place ?? 0) + 1);
 }
 
-export const putFirstInQueue = (repository, { name, task, agent }) =>
-  save(repository, { name, task, agent }, (waitingTasks(repository)[0]?.place ?? 0) - 1);
+export const putFirstInQueue = (repository, { name, task, agent, until }) =>
+  save(repository, { name, task, agent, until }, (waitingTasks(repository)[0]?.place ?? 0) - 1);
 
 export const removeFromQueue = (repository, name) => rmSync(fileOf(repository, name), { force: true });
