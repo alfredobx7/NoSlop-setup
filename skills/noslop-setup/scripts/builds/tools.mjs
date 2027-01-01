@@ -1,5 +1,6 @@
 import { cleanLine, LINES_OF_TWO_REPORTS, lastLines } from '../../templates/shared/checks/gatekeeper/stop.mjs';
 import { isProtected } from '../../templates/shared/checks/hooks/protected-branches.mjs';
+import { giveNewRound } from './new-round.mjs';
 import { allBuilds, readBuild, saveBuild } from './records.mjs';
 import { claimTurn, portOf, whoseTurn } from './turn.mjs';
 
@@ -15,7 +16,8 @@ const PLACES = {
   code: 'An agent writes the code.',
   judge: 'The checks and the independent review are running.',
   done: 'Finished. Only the user merges.',
-  stopped: 'Stopped. The user decides what happens next.',
+  stopped:
+    'Stopped. The user decides what happens next. To go on with a new round of tries, call build with the same name and continue: true.',
 };
 
 const text = (description) => ({ type: 'string', description });
@@ -33,6 +35,11 @@ const toolsFor = (agents) => [
         ),
         approval: text('The exact words that the user approved the description with. Never write them yourself.'),
         agent: { type: 'string', enum: agents, description: 'Who writes the code. Leave it out for the usual one.' },
+        continue: {
+          type: 'boolean',
+          description:
+            'Use true only when the user has asked to go on with a stopped task. It gives the task one new round of tries.',
+        },
       },
       required: ['name'],
       additionalProperties: false,
@@ -45,8 +52,11 @@ const toolsFor = (agents) => [
   },
 ];
 
-function problemWith({ name, task, agent }, agents) {
+function problemWith(given, agents, known) {
+  const { name, task, agent } = given;
   if (!isName(name)) return 'Give a name with small letters, digits and -.';
+  const whyNot = whyNotContinued(known, given);
+  if (whyNot) return whyNot;
   if (typeof task !== 'string' || !task.trim()) return 'Say what to build in "task".';
   if (task.length > MOST_CHARACTERS) return 'The task is too long. Divide it into smaller ones.';
   if (agent !== undefined && !agents.includes(agent)) return `The user said yes to these agents: ${agents.join(', ')}.`;
@@ -58,9 +68,19 @@ const wholeReport = (text) => lastLines(text, LINES_OF_TWO_REPORTS);
 const describe = ({ name, state, problem, result, note }) =>
   [`${name}: ${PLACES[state] ?? state}`, ...[problem, result, note].filter(Boolean).flatMap(wholeReport)].join('\n');
 
+function whyNotContinued(known, { name, continue: goesOn = false }) {
+  if (typeof goesOn !== 'boolean') return '"continue" must be true or false.';
+  if (!goesOn) return null;
+  if (!known) return `There is no task ${name}, so it cannot be continued.`;
+  return known.state === 'stopped' ? null : `Only a stopped task can be continued.\n${describe(known)}`;
+}
+
 const isFinished = ({ state }) => ['done', 'stopped'].includes(state);
 
-function demandStart(known, { task, agent, approval }) {
+function demandStart(known, given) {
+  const { task, agent, approval } = given;
+  const whyNot = whyNotContinued(known, given);
+  if (whyNot) throw new Error(whyNot);
   if (!known && !isApproval(approval)) {
     throw new Error(`Nothing was started, because the user has not approved this task. ${RETELL}`);
   }
@@ -70,12 +90,20 @@ function demandStart(known, { task, agent, approval }) {
   if (known && agent && known.agent !== agent) {
     throw new Error(`${known.agent} already works on this task. Leave out "agent" to go on.`);
   }
-  if (known?.starts >= MOST_STARTS) {
+  if (!given.continue && known?.starts >= MOST_STARTS) {
     throw new Error(`${describe(known)}\nIt was started ${MOST_STARTS} times. Ask the user what to do.`);
   }
 }
 
-const isAnswered = (known, { task }) => Boolean(known) && isFinished(known) && known.task === task;
+const isAnswered = (known, { task, continue: goesOn }) =>
+  !goesOn && Boolean(known) && isFinished(known) && known.task === task;
+
+const inNewRound = ({ refused, problem, ...known }) => ({
+  ...known,
+  state: refused?.code ? 'code' : 'tests',
+  advice: problem,
+  starts: 0,
+});
 
 async function prepareStart(repository, given, usualAgent) {
   const { name, task, approval, agent = usualAgent } = given;
@@ -92,7 +120,9 @@ async function prepareStart(repository, given, usualAgent) {
     const known = readBuild(repository, name);
     if (isAnswered(known, given)) return false;
     demandStart(known, given);
-    const start = known ?? { name, task, approval, agent, state: 'tests', starts: 0 };
+    if (given.continue) await giveNewRound(repository, name);
+    const fresh = { name, task, approval, agent, state: 'tests', starts: 0 };
+    const start = given.continue ? inNewRound(known) : (known ?? fresh);
     saveBuild(repository, { ...start, starts: start.starts + 1, problem: undefined, note: undefined });
     return true;
   } finally {
@@ -109,7 +139,7 @@ async function build(asked, { repository, agents, run }) {
   if (agents.length === 0) throw new Error('This tool needs a finished setup with the gatekeeper and an agent.');
   const saved = isName(asked.name) ? readBuild(repository, asked.name) : null;
   const given = { ...asked, task: asked.task ?? saved?.task };
-  const problem = problemWith(given, agents);
+  const problem = problemWith(given, agents, saved);
   if (problem) throw new Error(problem);
   const { name } = given;
   if (isProtected(repository, name)) throw new Error(`${name} is a protected branch. Use another name.`);

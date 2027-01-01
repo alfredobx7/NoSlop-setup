@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawn, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -106,8 +106,8 @@ test('the connected program starts from a folder inside the project too', async 
   const inside = join(project.folder, 'src', 'deep');
   mkdirSync(inside, { recursive: true });
   const { command, args } = JSON.parse(project.read(CLAUDE)).mcpServers.noslop;
-  const child = spawn(command === 'node' ? process.execPath : command, args, { cwd: inside });
-  t.after(() => child.kill());
+  assert.equal(command, 'node');
+  const child = project.startInside(args, inside);
   child.stdin.write(`${JSON.stringify({ id: 1, method: 'tools/list' })}\n`);
   const [line] = await once(createInterface({ input: child.stdout }), 'line');
   assert.equal(JSON.parse(line).result.tools[0].name, 'build');

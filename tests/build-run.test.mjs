@@ -51,8 +51,7 @@ test('two long reports go all the way to the chat', async (t) => {
 
 test('the server answers a client, and builds nothing without a yes to the gatekeeper', async (t) => {
   const project = createProject(t);
-  const child = spawn(process.execPath, [`${BUILDS}server.mjs`], { cwd: project.folder });
-  t.after(() => child.kill());
+  const child = project.startInside([`${BUILDS}server.mjs`]);
   const lines = createInterface({ input: child.stdout });
   const ask = async (message) => {
     child.stdin.write(`${typeof message === 'string' ? message : JSON.stringify(message)}\n`);

@@ -22,6 +22,8 @@ export function protectedRecords(repository) {
   return records;
 }
 
+export const isAgentLocked = (repository) => protectedRecords(repository)?.['agent-hooks']?.state === 'done';
+
 export function requireLauncher(folder) {
   let parent = folder;
   while (!existsSync(join(parent, '.git'))) {

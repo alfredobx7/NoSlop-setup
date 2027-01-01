@@ -1,5 +1,6 @@
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { once } from 'node:events';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -24,9 +25,25 @@ function cleanVariables() {
   return { ...Object.fromEntries(kept), NOSLOP_HAS_TURN: 'yes' };
 }
 
+async function stopAndWait(child) {
+  if (child.exitCode !== null || child.signalCode !== null) return;
+  const ended = once(child, 'exit');
+  child.kill();
+  await ended;
+}
+
 export function createProject(test, files = {}) {
   const folder = mkdtempSync(join(tmpdir(), 'noslop-test-'));
-  test.after(() => rmSync(folder, { recursive: true, force: true }));
+  const started = [];
+  test.after(async () => {
+    await Promise.all(started.map(stopAndWait));
+    rmSync(folder, { recursive: true, force: true });
+  });
+  const startInside = (args, inside = folder) => {
+    const child = spawn(process.execPath, args, { cwd: inside });
+    started.push(child);
+    return child;
+  };
   const env = cleanVariables();
   const gitWith = (variables, ...args) =>
     execFileSync('git', args, { cwd: folder, encoding: 'utf8', env: { ...env, ...variables }, stdio: 'pipe' }).trim();
@@ -79,6 +96,7 @@ export function createProject(test, files = {}) {
   }
   return {
     folder,
+    startInside,
     git,
     gitWith,
     tryGit,

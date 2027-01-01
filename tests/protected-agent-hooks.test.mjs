@@ -91,8 +91,28 @@ for (const mode of ['sandbox', 'gatekeeper']) {
   });
 }
 
+function finishAgentHooks(project) {
+  const setup = JSON.parse(project.read(setupFile));
+  setup.records['agent-hooks'] = { state: 'done' };
+  project.write(setupFile, JSON.stringify(setup));
+}
+
+test('hooks from an earlier setup let the agent finish the setup, and lock when the step agent-hooks is done', (t) => {
+  const { project } = install(t, 'gatekeeper', 'no-bypass');
+  const isStopped = (tool) => /"deny"/.test(project.runHook(input(tool)));
+  assert.equal(isStopped('Bash'), false);
+  assert.match(
+    project.runHook({ ...input('Bash'), tool_input: { command: 'git commit --no-verify' } }),
+    /goes around the git hooks/,
+  );
+  finishAgentHooks(project);
+  assert.equal(isStopped('Bash'), true);
+  assert.equal(isStopped('Write'), true);
+});
+
 test('direct edit and command hooks stop for protected and damaged setup records', (t) => {
   const { project } = install(t, 'sandbox', 'no-bypass');
+  finishAgentHooks(project);
   for (const tool of ['Bash', 'PowerShell', 'apply_patch', 'Write', 'Edit', 'NotebookEdit']) {
     assert.match(project.runHook(input(tool)), /"deny"/);
   }
