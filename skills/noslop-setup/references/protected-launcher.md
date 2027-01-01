@@ -58,7 +58,7 @@ With the gatekeeper, the step `agent-hooks` connects the tool `build` to Claude 
 - Personal files are hidden between two marks in `.git/info/exclude`. When the choices move to the project, that block is taken away, and so is the line `/.codex/hooks.json`, which older versions wrote without marks.
 - The tool `status` shows where every task is. The records are in `noslop/builds` in the git folder.
 - Each run of Claude Code in the sandbox may use USD 2, and every run at most 30 minutes. Tell the user before the first task.
-- The guard opens reading, searching the web, skills, other agents under the same guard, documents (`.md` and `.rst`), `build`, `status` and a few fixed git commands such as `git status`. Code, files with secrets, and instructions to agents stay closed. A document that `AGENTS.md` or `CLAUDE.md` names is an instruction. The agent cannot change the locked tests, the reviewer, the limits or the guard.
+- The guard opens reading, searching the web, skills, other agents under the same guard, documents (`.md` and `.rst`), the tools `build`, `queue`, `cancel`, `status` and `terminal` of this setup, and a few fixed git commands such as `git status`. Code, files with secrets, and instructions to agents stay closed. A document that `AGENTS.md` or `CLAUDE.md` names is an instruction. The agent cannot change the locked tests, the reviewer, the limits or the guard.
 - Claude Code and Codex read the connection when a session starts, so start a new one after the setup. Codex reads `.codex/config.toml` only in a folder that the user trusts.
 
 The operator can still do each step by hand, as below.
