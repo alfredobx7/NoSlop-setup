@@ -81,7 +81,7 @@ With the tool `build`, [all of this happens by itself](protected-launcher.md#fro
 
    Without `--publish`, it only judges, and nothing is pushed. Leave it out when the project has another `pre-push` hook than the one that `checks/hooks/turn-on.mjs` writes, or a `core.hooksPath` that is not a full path.
 
-5. After a no, give the reason to the agent that builds, and judge again. There are at most 3 attempts, unless the settings say something else. Then the user decides.
+5. After a no, give the reason to the agent that builds, and judge again. There are at most 3 attempts, unless the settings say something else. Then the task is stopped, and [the user decides](#when-no-attempt-is-left).
 6. The user reads the report and the pull request, and merges.
 
 A branch that is already on this computer with another commit is never moved. A branch whose name cannot exist next to the new one, such as `work` next to `work/fix`, also stops it. A person removes or renames that branch first.
@@ -95,6 +95,12 @@ A branch that is already on this computer with another commit is never moved. A 
 | 2    | Not judged, or approved but not published, such as without internet. The attempt is given back. | Correct what the message says, and run it again.           |
 
 Every run writes one line in `.git/noslop/gatekeeper/log.jsonl`. After 10 runs that started the checks or the reviewer without a judgement, the task stops, and the user decides. A run that was approved but not published does not count.
+
+## When no attempt is left
+
+The user can choose a clearer or smaller task with a new name, or a new round for the same task. Only when the user asks to go on, call `build` with the same name and `continue: true`. It runs `node checks/gatekeeper/new-round.mjs <task>`, which gives the number of attempts in the settings once more. An ordinary judgement never starts a new round.
+
+The records of earlier attempts stay, and `log.jsonl` gets a line that says that a new round was started. A round is given only when the attempts of the last one are used up. While attempts are left, the command changes nothing and the task goes on with those. The line in the log is what gives the round, so a round that is not in the log does not exist. Keep the log: without its lines, the task is back in an earlier round that is used up.
 
 ## Protect main on GitHub
 
