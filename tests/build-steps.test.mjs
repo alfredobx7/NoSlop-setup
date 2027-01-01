@@ -137,3 +137,14 @@ test('text from the sandbox cannot give the task another sandbox', async () => {
     assert.deepEqual(saved, expected);
   }
 });
+
+test('the agents run only the tests of their change, because the gatekeeper runs all of them', async () => {
+  for (const step of ['tests', 'code']) {
+    const { calls, steps } = scene();
+    await steps[step](BUILD, () => {});
+    const { text } = workOf(calls);
+    assert.match(text, /do not run the whole test suite/i, step);
+    assert.match(text, /gatekeeper runs every test/i, step);
+    assert.doesNotMatch(text, /every test of the project/, step);
+  }
+});
