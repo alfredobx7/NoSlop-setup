@@ -12,8 +12,13 @@ function withoutPlace(name, record) {
   return consent;
 }
 
+const isStillOffered = (name, { agents = [], agentMode }) =>
+  name !== 'consent' || agents.length === 0 || agentMode === 'gatekeeper';
+
 export function withAnswersOf(from, to) {
-  const wanted = stepsFor({ ...to, records: {} }).filter((name) => ANSWERS.includes(name) && from.records[name]);
+  const wanted = stepsFor({ ...to, records: {} }).filter(
+    (name) => ANSWERS.includes(name) && from.records[name] && isStillOffered(name, from.records[name]),
+  );
   return { ...to, records: Object.fromEntries(wanted.map((name) => [name, withoutPlace(name, from.records[name])])) };
 }
 

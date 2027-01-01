@@ -8,7 +8,7 @@ Offer it with the other choices, or when the user wants an agent to work alone. 
 
 - **Every agent:** offer and recommend it in the same way for Claude Code and Codex. `--prove` shows on this computer that the sandbox is closed. When the proof fails, say what failed and do not use the sandbox.
 - **"You decide"** means our recommendation: make one. Afterwards, list what was done.
-- **A no** is written to `docs/project.md`, and the setup is still ready. Say the risk once: the agent then works directly on the computer, and only hooks and permissions stop it.
+- **A no** is written to `docs/project.md`, and the setup is still ready. Choose `--agents none`. Say once that the checks then do not separate an agent from the computer.
 
 ## What is needed
 
@@ -19,7 +19,7 @@ Offer it with the other choices, or when the user wants an agent to work alone. 
 
 The user runs `sbx login` for Docker. Before consent, explain [agent sign-in and account scope](protected-launcher.md#sign-in-before-setup). New sandboxes can require a separate login. The agent never handles credentials.
 
-For a protected setup, follow [the protected launcher](protected-launcher.md) instead of the manual commands below. The launcher creates a fresh private source and checks isolation before each coding task.
+The sandbox of a coding task is made by [the protected launcher](protected-launcher.md), never by hand. Use the commands below for the sandbox of the reviewer. The launcher creates a fresh private source and checks isolation before each coding task.
 
 ## Make one
 

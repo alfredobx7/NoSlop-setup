@@ -9,7 +9,7 @@ import { createProject } from './temporary-project.mjs';
 
 const SCRIPT = fileURLToPath(new URL('../skills/noslop-setup/scripts/flow.mjs', import.meta.url));
 const WORDS = ['--answer', 'My own words'];
-const CONSENT = ['done', 'consent', '--hooks', 'all', '--agents', 'claude', '--sandbox', 'none', ...WORDS];
+const CONSENT = ['done', 'consent', '--hooks', 'review', '--agents', 'none', '--sandbox', 'none', ...WORDS];
 const setupIn = (folder) => JSON.parse(readFileSync(join(folder, '.git/noslop/setup.json'), 'utf8'));
 const isStarted = (folder) => existsSync(join(folder, '.git/noslop/setup.json'));
 const copyIn = (output) => output.match(/^Private setup: (.+)$/m)?.[1];
@@ -164,3 +164,17 @@ test('a damaged setup can be started over in the place that the user chooses', (
   assert.equal(flow('where', '--use', 'personal', '--again', ...WORDS).status, 0);
   assert.equal(setupIn(folder).where.use, 'personal');
 });
+
+for (const place of ['shared', 'personal']) {
+  test(`an agent never writes code on the computer with the place ${place}`, (t) => {
+    const { folder, flow, answerFirst } = scene(t);
+    assert.equal(flow('where', '--use', place, ...WORDS).status, 0);
+    answerFirst();
+    for (const more of [[], ['--agent-mode', 'local']]) {
+      const options = ['--hooks', 'all', '--agents', 'claude', '--sandbox', 'none', ...more, ...WORDS];
+      const { status, output } = flow('done', 'consent', ...options);
+      assert.notEqual(status, 0, output);
+      assert.equal(setupIn(folder).records.consent, undefined);
+    }
+  });
+}

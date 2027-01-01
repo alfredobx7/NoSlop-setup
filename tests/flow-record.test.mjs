@@ -8,6 +8,7 @@ import {
   createExistingProject,
   createNewProject,
   flow,
+  consentOfEarlierSetup,
 } from './walk-the-flow.mjs';
 
 test('refuses the main branch of the project, whatever its name is', (t) => {
@@ -79,7 +80,7 @@ test('sees that an update has not been made', (t) => {
   assert.match(flow(project, 'start').output, /already has the NoSlop checks/);
   flow(project, 'done', 'retell', '--text', 'A page for neighbours');
   flow(project, 'done', 'confirm', '--answer', 'Yes');
-  flow(project, 'done', 'consent', '--answer', 'Yes', '--hooks', 'all', '--agents', 'codex', '--sandbox', 'none');
+  consentOfEarlierSetup(project, { hooks: 'all', agents: 'codex' });
   project.git('switch', '--quiet', '--create', 'update');
   flow(project, 'done', 'branch');
   const { status, output } = flow(project, 'done', 'checks');

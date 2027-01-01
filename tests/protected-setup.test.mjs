@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { answerUntil, createNewProject, flow } from './walk-the-flow.mjs';
+import { answerUntil, createNewProject, flow, putChecksOnMain } from './walk-the-flow.mjs';
 
-function choose(t, mode) {
+function choose(t, agents = 'codex') {
   const project = createNewProject(t);
+  putChecksOnMain(project);
   answerUntil(project, 'choices');
-  const options = ['--agents', 'codex', '--hooks', 'none', '--agent-mode', mode, '--sandbox', 'docker'];
+  const options = ['--agents', agents, '--hooks', 'none', '--sandbox', 'docker'];
   const result = flow(project, 'done', 'consent', ...options, '--answer', 'Use the protected launcher');
   assert.equal(result.status, 0, result.output);
   project.git('switch', '--create', 'setup');
@@ -13,17 +14,18 @@ function choose(t, mode) {
   return project;
 }
 
-test('the setup offers separate choices for coding and running tests', (t) => {
+test('the setup explains where an agent writes code and where the tests run', (t) => {
   const project = createNewProject(t);
   answerUntil(project, 'choices');
   const text = flow(project, 'status').output;
-  assert.match(text, /--agent-mode/);
-  assert.match(text, /local, sandbox or gatekeeper/);
+  assert.match(text, /--agents/);
+  assert.match(text, /only in a sandbox behind the gatekeeper/);
+  assert.doesNotMatch(text, /--agent-mode/);
   assert.match(text, /--sandbox/);
 });
 
 test('protected setup requires a deliberate live trial and never accepts a text assertion', (t) => {
-  const project = choose(t, 'sandbox');
+  const project = choose(t);
   const result = flow(project, 'done', 'agent-sandbox', '--answer', 'Passed');
   assert.equal(result.status, 1);
   assert.match(result.output, /--live/);
@@ -31,37 +33,37 @@ test('protected setup requires a deliberate live trial and never accepts a text 
 });
 
 test('Gatekeeper cannot activate without an independent reviewer configured on the trusted base', (t) => {
-  const project = choose(t, 'gatekeeper');
+  const project = choose(t);
   const result = flow(project, 'done', 'agent-sandbox', '--live');
   assert.equal(result.status, 1);
   assert.match(result.output, /reviewer/);
   assert.doesNotMatch(result.output, /environment is ready/);
 });
 
-test('the local choice requires no agent sandbox', (t) => {
-  const project = choose(t, 'local');
+test('a setup without an agent requires no agent sandbox', (t) => {
+  const project = choose(t, 'none');
   const result = flow(project, 'status');
   assert.doesNotMatch(result.output, /agent-sandbox/);
   assert.match(result.output, /Next: checks/);
 });
 
 test('the launcher refuses an unverified setup before reading the work request', (t) => {
-  const project = choose(t, 'sandbox');
+  const project = choose(t);
   const result = project.runScript('work.mjs', '--agent', 'codex', '--task', 'missing.txt');
   assert.equal(result.status, 1);
   assert.match(result.output, /not verified/);
   assert.doesNotMatch(result.output, /missing.txt/);
 });
 
-test('the launcher refuses a local setup instead of running code on the host', (t) => {
-  const project = choose(t, 'local');
+test('the launcher refuses a setup without an agent instead of running code on the host', (t) => {
+  const project = choose(t, 'none');
   const result = project.runScript('work.mjs', '--agent', 'codex', '--task', 'missing.txt');
   assert.equal(result.status, 1);
   assert.match(result.output, /protected launcher/);
 });
 
 test('rejects a project-only claim that isolation passed', (t) => {
-  const project = choose(t, 'sandbox');
+  const project = choose(t);
   const path = '.git/noslop/setup.json';
   const setup = JSON.parse(project.read(path));
   setup.records['agent-sandbox'] = { state: 'done', id: '00000000-0000-0000-0000-000000000000' };

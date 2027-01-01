@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { addChecks, answerUntil, createNewProject, flow } from './walk-the-flow.mjs';
+import { addChecks, answerUntil, createNewProject, flow, consentOfEarlierSetup } from './walk-the-flow.mjs';
 
 const PERSONAL = '.git/noslop/settings.json';
 const CODEX = '.codex/hooks.json';
@@ -18,9 +18,7 @@ function personalProject(t, { hooks = 'protect-main', agents = 'none', sandbox =
   const project = createNewProject(t);
   answerUntil(project, 'choices');
   if (before) project.write(PERSONAL, JSON.stringify(before));
-  const chosen = ['--hooks', hooks, '--agents', agents, '--sandbox', sandbox];
-  const result = flow(project, 'done', 'consent', ...chosen, '--choices', 'personal', '--answer', 'Yes');
-  assert.equal(result.status, 0, result.output);
+  consentOfEarlierSetup(project, { hooks, agents, sandbox, more: ['--choices', 'personal'] });
   project.git('switch', '--quiet', '--create', 'setup');
   assert.equal(flow(project, 'done', 'branch').status, 0);
   addChecks(project);

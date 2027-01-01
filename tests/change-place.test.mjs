@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { receiptFor } from '../skills/noslop-setup/scripts/flow/agent-mode.mjs';
-import { addChecks, answerUntil, createNewProject, flow } from './walk-the-flow.mjs';
+import { addChecks, answerUntil, consentOfEarlierSetup, createNewProject, flow } from './walk-the-flow.mjs';
 
 const PERSONAL = '.git/noslop/settings.json';
 const REVIEWER = { sandbox: 'my-reviewer', model: 'my-model', limit: 2 };
@@ -13,8 +13,8 @@ const personalConsent = (project, ...options) =>
 test('hooks for Codex can be shared again after they were personal', (t) => {
   const project = createNewProject(t);
   answerUntil(project, 'choices');
-  const options = ['--hooks', 'review,dashboard', '--agents', 'codex', '--sandbox', 'none'];
-  assert.equal(personalConsent(project, ...options).status, 0);
+  const choice = { hooks: 'review,dashboard', agents: 'codex' };
+  consentOfEarlierSetup(project, { ...choice, more: ['--choices', 'personal'] });
   project.git('switch', '--quiet', '--create', 'setup');
   assert.equal(flow(project, 'done', 'branch').status, 0);
   addChecks(project);
@@ -26,7 +26,7 @@ test('hooks for Codex can be shared again after they were personal', (t) => {
   assert.equal(project.tryGit(['check-ignore', '.codex/hooks.json']).status, 0);
   assert.equal(flow(project, 'where', '--use', 'shared', '--again', '--answer', 'For everyone').status, 0);
   answerUntil(project, 'choices');
-  assert.equal(flow(project, 'done', 'consent', ...options, '--answer', 'Yes').status, 0);
+  consentOfEarlierSetup(project, choice);
   assert.notEqual(project.tryGit(['check-ignore', '.codex/hooks.json']).status, 0);
   assert.equal(project.tryGit(['check-ignore', '.claude/settings.local.json']).status, 0);
 });

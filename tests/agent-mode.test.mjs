@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { answerUntil, createNewProject, flow } from './walk-the-flow.mjs';
+import { withAnswersOf } from '../skills/noslop-setup/scripts/flow/carry-answers.mjs';
+import { answerUntil, createNewProject, flow, putChecksOnMain } from './walk-the-flow.mjs';
 
 function choose(t, mode, sandbox, agents = 'codex') {
   const project = createNewProject(t);
+  putChecksOnMain(project);
   answerUntil(project, 'choices');
   const args = ['--answer', 'Use my selection', '--hooks', 'protect-main', '--agents', agents, '--sandbox', sandbox];
   if (mode !== undefined) args.push('--agent-mode', mode);
@@ -12,28 +14,29 @@ function choose(t, mode, sandbox, agents = 'codex') {
   return { ...result, project, consent: records.consent };
 }
 
-for (const mode of ['local', 'sandbox', 'gatekeeper']) {
-  test(`records ${mode} separately from hooks and test isolation`, (t) => {
-    const sandbox = mode === 'gatekeeper' ? 'podman' : 'none';
-    const { status, output, consent } = choose(t, mode, sandbox);
+for (const mode of ['gatekeeper', undefined]) {
+  test(`an agent always gets the gatekeeper, with the mode ${mode}`, (t) => {
+    const { status, output, consent } = choose(t, mode, 'podman');
     assert.equal(status, 0, output);
-    assert.equal(consent.agentMode, mode);
+    assert.equal(consent.agentMode, 'gatekeeper');
     assert.deepEqual(consent.hooks, ['protect-main']);
     assert.deepEqual(consent.agents, ['codex']);
-    assert.equal(consent.sandbox, sandbox);
+    assert.equal(consent.sandbox, 'podman');
   });
 }
 
-test('older commands leave the execution mode unspecified', (t) => {
-  const { status, output, consent } = choose(t, undefined, 'docker');
+test('the checks can be set up without an agent', (t) => {
+  const { status, output, consent } = choose(t, undefined, 'none', 'none');
   assert.equal(status, 0, output);
   assert.equal(Object.hasOwn(consent, 'agentMode'), false);
 });
 
 for (const { mode, sandbox, agents, reason } of [
   { mode: 'gatekeeper', sandbox: 'none', agents: 'all', reason: /isolated tests/ },
-  { mode: 'sandbox', sandbox: 'docker', agents: 'none', reason: /select an agent/i },
-  { mode: 'unknown', sandbox: 'docker', agents: 'all', reason: /local, sandbox or gatekeeper/ },
+  { mode: undefined, sandbox: 'none', agents: 'all', reason: /isolated tests/ },
+  { mode: 'gatekeeper', sandbox: 'docker', agents: 'none', reason: /select an agent/i },
+  { mode: 'local', sandbox: 'docker', agents: 'all', reason: /only in a sandbox behind the gatekeeper/ },
+  { mode: 'sandbox', sandbox: 'docker', agents: 'all', reason: /only in a sandbox behind the gatekeeper/ },
 ]) {
   test(`rejects ${mode} with ${sandbox} and ${agents} before saving`, (t) => {
     const { status, output, consent } = choose(t, mode, sandbox, agents);
@@ -44,7 +47,7 @@ for (const { mode, sandbox, agents, reason } of [
 }
 
 test('changing hooks cannot remove every sandbox agent', (t) => {
-  const { project, consent } = choose(t, 'sandbox', 'none');
+  const { project, consent } = choose(t, 'gatekeeper', 'docker');
   const changed = flow(project, 'hooks', '--off', 'protect-main', '--agents', 'none', '--answer', 'Remove agents');
   assert.equal(changed.status, 1);
   assert.match(changed.output, /select an agent/i);
@@ -62,7 +65,7 @@ test('changing test isolation cannot turn off the gatekeeper prerequisite', (t) 
 });
 
 test('the setup cannot report a requested sandbox as verified by consent alone', (t) => {
-  const { project } = choose(t, 'sandbox', 'none');
+  const { project } = choose(t, 'gatekeeper', 'docker');
   project.git('switch', '--create', 'setup');
   const result = flow(project, 'done', 'branch');
   assert.equal(result.status, 0, result.output);
@@ -73,7 +76,7 @@ test('the setup cannot report a requested sandbox as verified by consent alone',
 });
 
 test('pending isolation blocks the installer even outside the setup flow', (t) => {
-  const { project } = choose(t, 'sandbox', 'none');
+  const { project } = choose(t, 'gatekeeper', 'docker');
   const result = project.runScript(
     'add-checks.mjs',
     '--for',
@@ -113,7 +116,7 @@ for (const [command, ...args] of [
 }
 
 test('an isolation request on a hook change cannot be silently ignored', (t) => {
-  const { project, consent } = choose(t, 'local', 'none');
+  const { project, consent } = choose(t, 'gatekeeper', 'docker');
   const result = flow(
     project,
     'hooks',
@@ -128,3 +131,34 @@ test('an isolation request on a hook change cannot be silently ignored', (t) => 
   assert.match(result.output, /done consent/);
   assert.deepEqual(JSON.parse(project.read('.git/noslop/setup.json')).records.consent, consent);
 });
+
+test('an agent cannot be added later without the gatekeeper', (t) => {
+  const { project, consent } = choose(t, undefined, 'none', 'none');
+  const added = flow(project, 'hooks', '--on', 'review,dashboard', '--agents', 'claude', '--answer', 'Add it');
+  assert.equal(added.status, 1);
+  assert.match(added.output, /Run the setup again to add an agent/);
+  assert.deepEqual(JSON.parse(project.read('.git/noslop/setup.json')).records.consent, consent);
+});
+
+test('a shared gatekeeper is refused at once when main on GitHub has no checks', (t) => {
+  const project = createNewProject(t);
+  answerUntil(project, 'choices');
+  const options = ['--hooks', 'none', '--agents', 'codex', '--sandbox', 'docker', '--answer', 'Yes'];
+  const { status, output } = flow(project, 'done', 'consent', ...options);
+  assert.equal(status, 1);
+  assert.match(output, /where --use personal --again/);
+  assert.equal(JSON.parse(project.read('.git/noslop/setup.json')).records.consent, undefined);
+});
+
+for (const [agentMode, isKept] of [
+  ['gatekeeper', true],
+  ['sandbox', false],
+  ['local', false],
+  [undefined, false],
+]) {
+  test(`a new copy ${isKept ? 'keeps' : 'asks again for'} a choice with the mode ${agentMode}`, () => {
+    const consent = { state: 'done', agents: ['codex'], hooks: [], sandbox: 'docker', agentMode };
+    const { records } = withAnswersOf({ records: { consent } }, { path: 'new', draft: {}, records: {} });
+    assert.equal(Object.hasOwn(records, 'consent'), isKept);
+  });
+}

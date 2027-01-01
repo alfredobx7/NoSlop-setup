@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { stepsFor } from '../skills/noslop-setup/scripts/flow/steps.mjs';
-import { addChecks, answerUntil, createNewProject, flow } from './walk-the-flow.mjs';
+import { addChecks, answerUntil, createNewProject, flow, consentOfEarlierSetup } from './walk-the-flow.mjs';
 
 const PERSONAL = '.git/noslop/settings.json';
 const CLAUDE = '.claude/settings.local.json';
@@ -13,11 +13,10 @@ const GUARD = /Direct host tools are blocked by NoSlop/;
 const consent = (project, ...more) =>
   flow(project, 'done', 'consent', '--answer', 'Only on this computer', '--choices', 'personal', ...more);
 
-function personalProject(t, { hooks = 'all', agents = 'all', sandbox = 'none', more = [] } = {}) {
+function personalProject(t, { hooks = 'all', agents = 'all', sandbox = 'none', agentMode, more = [] } = {}) {
   const project = createNewProject(t);
   answerUntil(project, 'choices');
-  const result = consent(project, '--hooks', hooks, '--agents', agents, '--sandbox', sandbox, ...more);
-  assert.equal(result.status, 0, result.output);
+  consentOfEarlierSetup(project, { hooks, agents, agentMode, sandbox, more: ['--choices', 'personal', ...more] });
   project.git('switch', '--quiet', '--create', 'setup');
   assert.equal(flow(project, 'done', 'branch').status, 0);
   return project;
@@ -119,8 +118,7 @@ test('a personal gatekeeper needs a reviewer, and names it only on this computer
 });
 
 test('the agent is not shut out of the computer before its own setup is finished', (t) => {
-  const more = ['--agent-mode', 'sandbox'];
-  const project = personalProject(t, { more });
+  const project = personalProject(t, { agentMode: 'gatekeeper' });
   const steps = stepsFor(json(project, '.git/noslop/setup.json'));
   assert.deepEqual(steps.slice(-3), ['agent-sandbox', 'report', 'agent-hooks']);
   addChecks(project);
@@ -171,8 +169,8 @@ test('a wrong hook name and a wrong list are explained with the file on this com
 });
 
 test('an update of an older personal gatekeeper connects the tool, and git sees none of it', (t) => {
-  const more = ['--agent-mode', 'gatekeeper', '--reviewer', 'my-reviewer'];
-  const project = personalProject(t, { sandbox: 'docker', more });
+  const more = ['--reviewer', 'my-reviewer'];
+  const project = personalProject(t, { sandbox: 'docker', agentMode: 'gatekeeper', more });
   addChecks(project);
   recordAll(project, ['checks', 'git-hooks', 'agent-hooks']);
   project.git('add', '--all');

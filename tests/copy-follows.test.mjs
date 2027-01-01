@@ -2,12 +2,12 @@ import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
-import { bothPlaces, FILE, setupIn, WORDS } from './both-places.mjs';
+import { bothPlaces, FILE, setupIn, WORDS, GIT_HOOKS } from './both-places.mjs';
 
 test('new answers in the project reach a copy that has not gone further', (t) => {
   const { copy, flow, answer, consent } = bothPlaces(t);
   answer('confirm', 'stack', 'choices');
-  assert.equal(consent('all').status, 0);
+  assert.equal(consent(GIT_HOOKS).status, 0);
   assert.equal(flow('start', '--again').status, 0);
   answer('confirm', 'stack', 'choices');
   assert.equal(consent('review').status, 0);
@@ -17,7 +17,7 @@ test('new answers in the project reach a copy that has not gone further', (t) =>
 test('the user is told when a copy that has gone further keeps other choices', (t) => {
   const { copy, flow, flowIn, answer, consent } = bothPlaces(t);
   answer('confirm', 'stack', 'choices');
-  assert.equal(consent('all').status, 0);
+  assert.equal(consent(GIT_HOOKS).status, 0);
   assert.equal(flowIn(copy, 'done', 'branch').status, 0);
   assert.equal(flow('start', '--again').status, 0);
   answer('confirm', 'stack', 'choices');
@@ -49,11 +49,11 @@ test('a damaged copy does not lose the answers in the project', (t) => {
 test('a hook that was turned off in the copy is never turned on again in silence', (t) => {
   const { copy, flow, flowIn, answer, consent } = bothPlaces(t);
   answer('confirm', 'stack', 'choices');
-  assert.equal(consent('all').status, 0);
-  const off = flowIn(copy, 'hooks', '--off', 'dashboard', ...WORDS);
+  assert.equal(consent(GIT_HOOKS).status, 0);
+  const off = flowIn(copy, 'hooks', '--off', 'protect-main', ...WORDS);
   assert.equal(off.status, 0, off.output);
   assert.equal(flow('start', '--again').status, 0);
   answer('confirm', 'stack', 'choices');
-  assert.match(consent('all').output, /copy keeps its own choices/);
-  assert.equal(setupIn(copy).records.consent.hooks.includes('dashboard'), false);
+  assert.match(consent(GIT_HOOKS).output, /copy keeps its own choices/);
+  assert.equal(setupIn(copy).records.consent.hooks.includes('protect-main'), false);
 });

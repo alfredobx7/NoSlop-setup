@@ -1,12 +1,8 @@
 # Choose where the coding agent runs
 
-Ask once during consent. Keep the existing hooks and test commands the user chose. The test sandbox uses `--sandbox`. The coding agent uses `--agent-mode`.
+An agent writes code only in a Docker Sandbox, in a private clone for each task, and the gatekeeper judges the result. It needs isolated tests, `--sandbox docker` or `--sandbox podman`, and a separate reviewer. Reviews use the plan of the user. Keep the hooks and test commands that the user chose.
 
-| Choice       | What happens                                                                                                                                                                     |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `local`      | Keep the local workflow. A coding agent can use the computer's permissions.                                                                                                      |
-| `sandbox`    | Use a separate Docker Sandbox and a private clone for each task. The operator decides what to bring back.                                                                        |
-| `gatekeeper` | Recommended when an independent reviewer is available. Require isolated tests, a separate reviewer and approval before local handoff or publication. Reviews consume plan usage. |
+When the user does not want this, choose `--agents none` and name only git hooks in `--hooks`. The checks and the git hooks are then set up without an agent. Never let an agent write code directly on the computer instead.
 
 Explain the boundary before asking. Only the trusted operator runs the launcher. Keep the installed skill, original checkout, host state and publication credentials out of the coding agent's reach. A desktop agent with host write access could act outside this workflow. If the user needs system-wide enforcement and the host cannot provide these restrictions, stop. Do not offer a guarantee based on hooks alone.
 
@@ -14,7 +10,7 @@ The launcher asks Docker to block direct GitHub connections. It still needs acce
 
 ## Sign-in before setup
 
-Explain this to the user before they choose Sandbox or Gatekeeper. Docker sign-in, a desktop agent session and model access inside a private sandbox are separate. A successful setup trial proves access in that instance only. Each new task uses a new private sandbox. A resumed task uses the same one. If you enable shared sign-in after creating a sandbox, an older task may still need separate sign-in. Test a new task before relying on shared sign-in. Keep unfinished tasks until you have recovered their work.
+Explain this to the user before they choose an agent. Docker sign-in, a desktop agent session and model access inside a private sandbox are separate. A successful setup trial proves access in that instance only. Each new task uses a new private sandbox. A resumed task uses the same one. If you enable shared sign-in after creating a sandbox, an older task may still need separate sign-in. Test a new task before relying on shared sign-in. Keep unfinished tasks until you have recovered their work.
 
 Ask which scope the user wants. Do not set or replace credentials for them. Shared access allows other sandboxes to make requests using the account and can consume quota or incur charges. Use separate sign-in for projects with different trust levels. Never ask for passwords, keys or device codes in chat.
 
@@ -37,7 +33,7 @@ Ask before using the model. Each selected agent must write a random one-line mod
 
 For manual sign-in, add `--wait-for-login`. In another terminal, sign in inside the printed sandbox. For Codex use `sbx exec -it <name> codex login --device-auth`. Return to the trusted terminal and type `ready`. Never paste credentials into a task. Authenticate the separate reviewer before the trial. A later task has its own sandbox and may need a new sign-in. Use `--resume` after signing in there.
 
-Both protected modes install a tool guard even when optional hooks are off. Enable and trust the hooks in every selected client. The guard blocks direct commands and edits in the host project. A client that ignores hooks or an account with independent host access is outside this protection. Use OS permissions and a separate trusted operator to enforce that boundary. Run the launcher from the trusted terminal outside the coding agent.
+The setup installs a tool guard even when optional hooks are off. Enable and trust the hooks in every selected client. The guard blocks direct commands and edits in the host project. A client that ignores hooks or an account with independent host access is outside this protection. Use OS permissions and a separate trusted operator to enforce that boundary. Run the launcher from the trusted terminal outside the coding agent.
 
 Record the printed sandbox names and source paths. Stop and remove only disposable trial sandboxes after checking their identity. A failed trial stops setup. Keep the user's existing tools and run the failed step again after correcting the cause. Users who want different agents or isolation must run setup again.
 

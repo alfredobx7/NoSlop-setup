@@ -10,6 +10,7 @@ import {
   createGreenProject,
   createNewProject,
   flow,
+  consentOfEarlierSetup,
 } from './walk-the-flow.mjs';
 
 const OPTIONS = ['--for', 'web', '--tools', 'gitleaks', '--tests', 'node --test', '--test-file', 'node --test'];
@@ -113,7 +114,7 @@ test('respects a no when the project already has the hooks', (t) => {
     flow(project, 'start');
     flow(project, 'done', 'retell', '--text', 'A page for neighbours');
     flow(project, 'done', 'confirm', '--answer', 'Yes');
-    flow(project, 'done', 'consent', '--answer', 'Yes', '--hooks', hooks, '--agents', agents, '--sandbox', 'none');
+    consentOfEarlierSetup(project, { hooks, agents });
     flow(project, 'done', 'branch');
   };
   project.git('switch', '--quiet', '--create', 'update');
