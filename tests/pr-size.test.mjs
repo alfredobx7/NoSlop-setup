@@ -21,7 +21,7 @@ function sizeOf(t, lines, variables = {}) {
 }
 
 test('a large pull request gives a warning with its largest files, and is not stopped', (t) => {
-  const { status, output } = sizeOf(t, 11);
+  const { status, output } = sizeOf(t, 11, { GITHUB_ACTIONS: undefined });
   assert.equal(status, 0, output);
   assert.match(output, /changes 11 lines of code/);
   assert.match(output, /11 {2}src\/large\.js/);
