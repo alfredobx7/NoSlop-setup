@@ -8,6 +8,7 @@ import { createProject } from './temporary-project.mjs';
 
 const SETTINGS = { base: 'origin/main', tools: ['biome'], tests: { all: 'node --test', file: ['node', '--test'] } };
 const PULL_REQUEST = 'https://example.test/pull/1';
+const APPROVAL = 'Yes, build it';
 
 function scene(t, { state = 'done', problem = '', note = '' } = {}) {
   const end = { state, problem, note, result: problem ? undefined : PULL_REQUEST };
@@ -21,11 +22,12 @@ function scene(t, { state = 'done', problem = '', note = '' } = {}) {
   };
   const ask = async (method, params) =>
     JSON.parse(JSON.stringify(await answerTo({ method, params }, { repository, agents: ['claude', 'codex'], run })));
-  const call = async (name, given) => {
+  const callAsIs = async (name, given) => {
     const { content, isError } = await ask('tools/call', { name, arguments: given });
     return { text: content[0].text, isError: Boolean(isError) };
   };
-  return { repository, started, ask, call };
+  const call = (name, given) => callAsIs(name, { approval: APPROVAL, ...given });
+  return { repository, started, ask, call, callAsIs };
 }
 
 test('the tools are only to build and to see how it goes', async (t) => {
@@ -103,7 +105,7 @@ test('two calls at the same moment never run two tasks at once', async (t) => {
   };
   const call = (name) =>
     answerTo(
-      { method: 'tools/call', params: { name: 'build', arguments: { name, task: 'Add a sum' } } },
+      { method: 'tools/call', params: { name: 'build', arguments: { name, task: 'Add a sum', approval: APPROVAL } } },
       { repository, agents: ['claude'], run },
     );
   const answers = JSON.parse(JSON.stringify(await Promise.all([call('one'), call('two')])));
@@ -164,4 +166,33 @@ test('the status tells where every task is', async (t) => {
 test('an unknown method is refused', async (t) => {
   await assert.rejects(scene(t).ask('files/write', {}), /files\/write/);
   assert.equal((await scene(t).call('shell', { command: 'ls' })).isError, true);
+});
+
+test('a new task starts only with the words that the user approved it with', async (t) => {
+  const { repository, started, callAsIs } = scene(t);
+  for (const approval of [undefined, '', '  ', 7, 'x'.repeat(2001)]) {
+    const { text, isError } = await callAsIs('build', { name: 'sum', task: 'Add a sum', approval });
+    assert.equal(isError, true);
+    assert.match(text, /retell/i);
+  }
+  assert.deepEqual(started, []);
+  assert.equal(readBuild(repository, 'sum'), null);
+  await callAsIs('build', { name: 'sum', task: 'Add a sum', approval: APPROVAL });
+  assert.equal(readBuild(repository, 'sum').approval, APPROVAL);
+});
+
+test('a task that is already approved goes on without a new approval', async (t) => {
+  const { started, callAsIs } = scene(t, { state: 'code' });
+  await callAsIs('build', { name: 'sum', task: 'Add a sum', approval: APPROVAL });
+  await callAsIs('build', { name: 'sum' });
+  assert.deepEqual(started, ['sum', 'sum']);
+});
+
+test('the agent in chat reads how a task is retold before it calls the tool', async (t) => {
+  const { tools } = await scene(t).ask('tools/list');
+  const { description, inputSchema } = tools.find(({ name }) => name === 'build');
+  for (const part of [/own words/, /what/i, /why/, /not included/, /when it is done/, /questions/, /list of parts/]) {
+    assert.match(description, part);
+  }
+  assert.match(inputSchema.properties.approval.description, /user/);
 });
