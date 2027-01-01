@@ -52,6 +52,7 @@ With the gatekeeper, the step `agent-hooks` connects the tool `build` to Claude 
 5. The approved commit becomes a pull request. In a private copy it becomes a local branch. Only the user merges.
 
 - Write the task so that it can be understood without the chat: what the user wants, why, and when it is done. Divide large work into several tasks. Only one runs at a time.
+- The tool starts Docker or Podman when it is off, and sees that Docker Sandboxes answers, before any agent starts. At the end it stops only what it started itself.
 - The tool answers when it is finished. After an interruption, call it again with only the same name. After five starts the user decides.
 - A task stops when all its tries are refused. The user decides what happens next. When the user asks to go on, call `build` with the same name and `continue: true`. The task gets one new round, with as many tries as the settings allow and five new starts. It goes on in the same sandbox with the same task, agent, locked tests and code, at the step that was refused, and the agent gets the last reason. After an interruption in the new round, call `build` with only the name. When the new round is used up, the task stops again.
 - Older checks in the project cannot give a new round. `build` says so and starts nothing. [Update the checks](update.md) first.
