@@ -9,6 +9,7 @@ import { Repository } from '../../templates/shared/checks/git.mjs';
 import { comparedBranch } from '../flow/continue-task.mjs';
 import { callScript } from './call-script.mjs';
 import { runChain } from './chain.mjs';
+import { startPrograms } from './programs.mjs';
 import { readBuild, saveBuild } from './records.mjs';
 import { stepsFor } from './steps.mjs';
 import { claimTurn, whoseTurn } from './turn.mjs';
@@ -69,27 +70,33 @@ async function tellWhoHasTheTurn(name) {
   }
 }
 
-async function turnOffSandbox(build) {
-  const { box } = build;
-  if (!box) return;
+async function turnOffSandbox({ box }) {
+  if (!box) return undefined;
   const isStillOn = whyItFailed(await sbx(['stop', box], { mostSeconds: SECONDS_TO_TURN_OFF })) !== null;
-  const note = isStillOn
+  return isStillOn
     ? `The sandbox could not be turned off at the end of the work. If "sbx ls" shows that it runs, use: sbx stop ${box}`
     : undefined;
-  saveBuild(repository, { ...build, note });
+}
+
+async function turnOff(stopPrograms) {
+  const build = readBuild(repository, name);
+  const notes = [await turnOffSandbox(build), await stopPrograms()].filter(Boolean);
+  saveBuild(repository, { ...build, note: notes.join('\n') || undefined });
 }
 
 const name = process.argv[2];
 const release = await claimTurn(repository, name);
 if (release) {
   const save = (build) => saveBuild(repository, build);
+  let stopPrograms = async () => undefined;
   try {
-    const { attempts } = fetchBase(factsOf({ name }));
+    const { attempts, settings } = fetchBase(factsOf({ name }));
+    if (settings.sandbox) stopPrograms = await startPrograms(settings.sandbox.program);
     await runChain(readBuild(repository, name), realSteps(), { save, mostTries: attempts });
   } catch (error) {
     save({ ...readBuild(repository, name), problem: error.message });
   } finally {
-    await turnOffSandbox(readBuild(repository, name));
+    await turnOff(stopPrograms);
     await release();
   }
 } else {

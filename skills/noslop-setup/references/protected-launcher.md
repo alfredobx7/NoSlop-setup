@@ -52,6 +52,7 @@ With the gatekeeper, the step `agent-hooks` connects the tool `build` to Claude 
 5. The approved commit becomes a pull request. In a private copy it becomes a local branch. Only the user merges.
 
 - Write the task so that it can be understood without the chat: what the user wants, why, and when it is done. Divide large work into several tasks. Only one runs at a time.
+- The tool starts Docker or Podman when it is off, and sees that Docker Sandboxes answers, before any agent starts. At the end it stops only what it started itself.
 - The tool answers when it is finished. After an interruption, call it again with only the same name. After five starts the user decides.
 - The commit has the name and email that `git config` gives in this project. The gatekeeper stops a commit with another author or committer, so no agent is seen in the history.
 - The sandbox of a task is turned off when the work ends, and it starts again when the task goes on.
