@@ -5,7 +5,7 @@ import { readSettings, SETTINGS_FILE, SettingsError } from './settings.mjs';
 
 const HELP = `Usage: node checks/pr-size.mjs [--base <branch>]
 
-Stops a pull request that changes too many lines of code. Tests, documentation, lint and lock files do not count.
+Warns about a pull request that changes many lines of code. Tests, documentation, lint and lock files do not count.
 
   --base <branch>  The branch the pull request goes to. The default is "base" in checks/settings.json.
   --help           Show this help.`;
@@ -33,7 +33,7 @@ function changedLines(repository, base) {
 }
 
 function tooLarge(count, most) {
-  return `This pull request changes ${count} lines of code, and at most ${most} are allowed. Added and removed lines count. Tests, documentation, lint and lock files do not. Split it into smaller pull requests that each do one thing and work on their own.`;
+  return `This pull request changes ${count} lines of code, which is more than ${most}. Added and removed lines count. Tests, documentation, lint and lock files do not. Nothing is stopped. Look if it does more than one thing, and split it then.`;
 }
 
 const nameOf = (file) => file.replace(/\p{Cc}/gu, '?');
@@ -67,14 +67,14 @@ function checkSize(wanted) {
   const count = files.reduce((total, { lines }) => total + lines, 0);
   if (count <= settings.mostCodeLines) {
     console.log(
-      `This pull request changes ${plural(count, 'line')} of code. At most ${settings.mostCodeLines} are allowed.`,
+      `This pull request changes ${plural(count, 'line')} of code. The warning comes above ${settings.mostCodeLines}.`,
     );
     return 0;
   }
   console.log(
-    `${process.env.GITHUB_ACTIONS ? '::error title=Too many lines of code::' : ''}${tooLarge(count, settings.mostCodeLines)}\n\n${listOf(files)}`,
+    `${process.env.GITHUB_ACTIONS ? '::warning title=Many lines of code::' : ''}${tooLarge(count, settings.mostCodeLines)}\n\n${listOf(files)}`,
   );
-  return 1;
+  return 0;
 }
 
 try {

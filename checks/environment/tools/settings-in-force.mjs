@@ -7,7 +7,7 @@ const SETTINGS = {
   build: ['Build', 'The command that builds the project'],
   sandbox: ['Sandbox', 'The closed container that lint, types, the build, the own checks and the tests run in'],
   mostMinutes: ['Longest time', 'How many minutes one command may run'],
-  mostCodeLines: ['Largest pull request', 'How many lines of code a pull request may change'],
+  mostCodeLines: ['Largest pull request', 'How many lines of code a pull request may change before it gets a warning'],
   screenshots: ['Screenshots', 'A pull request that changes the look must have them'],
   pullRequestLanguage: ['Language of pull requests', 'The language of the description'],
   openLog: ['Open the dashboard', 'The dashboard opens by itself in the browser'],

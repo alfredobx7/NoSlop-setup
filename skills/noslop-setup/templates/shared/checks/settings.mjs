@@ -129,7 +129,7 @@ export function readSettings(text) {
   }
   if (!Number.isInteger(settings.mostCodeLines) || settings.mostCodeLines < 1) {
     throw new SettingsError(
-      `"mostCodeLines" in ${SETTINGS_FILE} is how many lines of code a pull request may change. It must be a whole number from 1.`,
+      `"mostCodeLines" in ${SETTINGS_FILE} is how many lines of code a pull request may change before it gets a warning. It must be a whole number from 1.`,
     );
   }
   if (![ENGLISH, ANY_LANGUAGE].includes(settings.pullRequestLanguage)) {

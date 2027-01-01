@@ -25,7 +25,7 @@ It adds only the hooks and agents that the user said yes to in the step "consent
   --build <command>       Builds the project.
   --project <folder>      The default is the current folder.
   --base <branch>         What changes are compared with. The default is origin/main.
-  --github                Also check every pull request on GitHub: at most 400 lines of code, lint and tests. Ask the user first.
+  --github                Also check every pull request on GitHub: lint, tests, and a warning above 400 lines of code. Ask the user first.
   --tools <names>         Only the tools the user said yes to: biome, typescript, ruff, pyright, ast-grep, gitleaks,
                           biome-format, ruff-format, or none.
                           Without it, every tool for --for is added.
