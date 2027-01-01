@@ -4,7 +4,13 @@ export function mayUseOnHost(input, fs, path) {
   const open = [
     ...['ToolSearch', 'WebSearch', 'WebFetch', 'Skill', 'AskUserQuestion', 'EnterPlanMode', 'ExitPlanMode'],
     ...['TodoWrite', 'TaskCreate', 'TaskUpdate', 'TaskList', 'TaskGet', 'TaskOutput', 'TaskStop'],
-    ...['mcp__noslop__build', 'mcp__noslop__queue', 'mcp__noslop__cancel', 'mcp__noslop__status'],
+    ...[
+      'mcp__noslop__build',
+      'mcp__noslop__queue',
+      'mcp__noslop__cancel',
+      'mcp__noslop__status',
+      'mcp__noslop__terminal',
+    ],
   ];
   const commands = [
     ...['git status', 'git diff', 'git diff --stat', 'git branch'],

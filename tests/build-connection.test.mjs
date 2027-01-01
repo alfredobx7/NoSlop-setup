@@ -13,7 +13,7 @@ import { createProject } from './temporary-project.mjs';
 const CLAUDE = '.mcp.json';
 const CODEX = '.codex/config.toml';
 const BUILD = 'mcp__noslop__build';
-const OTHER_TOOLS = ['mcp__noslop__queue', 'mcp__noslop__cancel', 'mcp__noslop__status'];
+const OTHER_TOOLS = ['mcp__noslop__queue', 'mcp__noslop__cancel', 'mcp__noslop__status', 'mcp__noslop__terminal'];
 
 function connect(project, { agents = ['claude', 'codex'], agentMode = 'gatekeeper', choices = 'personal' } = {}) {
   const read = (file) => (existsSync(join(project.folder, file)) ? project.read(file) : null);
