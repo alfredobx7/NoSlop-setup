@@ -2,7 +2,7 @@ import { AREAS } from '../environment/tools/known-tools.mjs';
 import { changesBetween, isInside, readTree } from './git-data.mjs';
 import { nameOnWindows } from './path-names.mjs';
 import { areApproved, isFirstTime, isNeverByAnAgent, saveRequest } from './protected-files.mjs';
-import { nameFirst, NotJudged, Stop } from './stop.mjs';
+import { nameFirst, Stop, WaitsForUser } from './stop.mjs';
 import { programsOfTheTests } from './test-programs.mjs';
 
 const GUARDED_PATHS = [
@@ -29,7 +29,7 @@ function demandApproval(facts, paths) {
       `The commit is sent back: it changes protected files (${nameFirst(paths)}), and only a person can approve that. Leave them out. If the task cannot be done without them, keep only the ones it needs, and the user is asked.`,
     );
   }
-  throw new NotJudged(
+  throw new WaitsForUser(
     `The task "${task}" waits for the user: it changes protected files (${nameFirst(paths)}), and only a person can approve that. The user reads and approves them in a terminal: node checks/gatekeeper/approve-files.mjs ${task}`,
   );
 }
@@ -52,7 +52,7 @@ export function stopGuardedFiles(facts) {
       `The commit is stopped: it changes protected files (${nameFirst(protectedFiles)}), and "toolsOnComputer" lets tools read them outside the sandbox. Leave these files out. A person makes such a change on main.`,
     );
   }
-  if (protectedFiles.length > 0) demandApproval(facts, protectedFiles);
+  if (protectedFiles.length > 0) demandApproval({ ...facts, mainTree }, protectedFiles);
   const hasOtherCode = changes.some((path) => !protectedFiles.includes(path) && !isLocked(path));
   return { mainTree, protectedFiles, rules: hasOtherCode ? protectedFiles : [] };
 }

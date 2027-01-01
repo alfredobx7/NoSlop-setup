@@ -30,6 +30,13 @@ function scene(changes = {}) {
   };
 }
 
+test('a task that waited for the user does not wait any more when it goes on', async () => {
+  const { saved, run } = scene();
+  await run({ ...NEW, state: 'judge', waitsForUser: true, problem: 'Approve the files' });
+  const { state, waitsForUser, problem } = saved.at(-1);
+  assert.deepEqual([state, waitsForUser, problem], ['done', undefined, undefined]);
+});
+
 test('a task goes from tests to a judged pull request without anybody in between', async () => {
   const { calls, saved, run } = scene();
   const end = await run();

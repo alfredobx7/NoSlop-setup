@@ -1,5 +1,5 @@
 export async function runChain(build, steps, { save, mostTries }) {
-  let now = { ...build, problem: undefined };
+  let now = { ...build, problem: undefined, waitsForUser: undefined };
   const change = (changes) => {
     now = { ...now, ...changes };
     save(now);

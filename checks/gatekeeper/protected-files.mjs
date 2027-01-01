@@ -19,8 +19,14 @@ const contentOf = (tree, path) => (tree.has(path) ? `${tree.get(path).mode} ${tr
 
 export const readRequest = (facts) => readJson(fileOf(facts, 'request'));
 
+const changeOf = ({ mainTree, tree }, path) => ({
+  path,
+  before: contentOf(mainTree, path),
+  content: contentOf(tree, path),
+});
+
 export function saveRequest(facts, paths) {
-  const files = paths.map((path) => ({ path, content: contentOf(facts.tree, path) }));
+  const files = paths.map((path) => changeOf(facts, path));
   const { commit, mainCommit } = facts;
   writeWhole(fileOf(facts, 'request'), `${JSON.stringify({ commit, mainCommit, files }, null, 2)}\n`);
 }
@@ -30,8 +36,8 @@ export const saveApproval = (facts, { files }) =>
 
 export function areApproved(facts, paths) {
   const files = readJson(fileOf(facts, 'approved'))?.files ?? [];
-  const approved = new Map(files.map(({ path, content }) => [path, content]));
-  return paths.every((path) => approved.get(path) === contentOf(facts.tree, path));
+  const isSame = (one, other) => ['path', 'before', 'content'].every((name) => one[name] === other[name]);
+  return paths.every((path) => files.some((file) => isSame(file, changeOf(facts, path))));
 }
 
 export const isFirstTime = (facts) =>
