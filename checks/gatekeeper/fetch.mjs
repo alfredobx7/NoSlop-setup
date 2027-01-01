@@ -38,6 +38,14 @@ function fetchRef({ repository, task }, remote, source, name) {
   return repository.commitOf(ref);
 }
 
+export function fetchPublished(facts, branch) {
+  demandRemote(facts.repository, 'origin', 'Add the remote with git remote add origin <address>.');
+  const source = `refs/heads/${branch}`;
+  const problem = 'Git could not ask "origin" about the branch. Check the connection and the git remote.';
+  const found = readGit(facts.repository, ['ls-remote', '--', 'origin', source], problem).toString();
+  return found.trim() === '' ? null : fetchRef(facts, 'origin', source, 'published');
+}
+
 function fetchFromOrigin(facts, source) {
   demandRemote(facts.repository, 'origin', 'Correct the name, or add the remote with git remote add origin <address>.');
   return fetchRef(facts, 'origin', source, 'main');
