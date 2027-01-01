@@ -112,8 +112,9 @@ Turn on branch protection on GitHub. If you chose the checks on GitHub, make the
 | Know how it goes                      | "Show the report."                                             |
 | Go on with a stopped task             | "Give it a new round."                                         |
 | Take a task out of the queue          | "Cancel the search field."                                     |
+| Be sure after a merge                 | "Check the open pull requests again."                          |
 
-A local dashboard shows every check, every failure and every decision. It runs on your computer only. Read more about [the path from chat to pull request](skills/noslop-setup/references/protected-launcher.md) and [the gatekeeper](skills/noslop-setup/references/gatekeeper.md).
+A local dashboard shows every check, every failure, every decision, and the tasks that are ready, stopped or waiting. It runs on your computer only. Read more about [the path from chat to pull request](skills/noslop-setup/references/protected-launcher.md) and [the gatekeeper](skills/noslop-setup/references/gatekeeper.md).
 
 ## Hooks
 
