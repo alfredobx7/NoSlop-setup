@@ -92,6 +92,7 @@ export class Scene {
 
   build(files = {}, executable = []) {
     rmSync(this.memory('attempts'), { recursive: true, force: true });
+    rmSync(this.memory('protected-files'), { recursive: true, force: true });
     this.git('sandbox', ['reset', '--quiet', '--hard', 'origin/main']);
     return this.commit('sandbox', { ...TESTS, ...files }, executable);
   }

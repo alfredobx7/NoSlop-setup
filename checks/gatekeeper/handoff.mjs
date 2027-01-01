@@ -1,6 +1,7 @@
 import { saveReview } from '../hooks/reviews.mjs';
 import { hasReceipt } from '../receipt.mjs';
 import { fetchBase, fetchFromSandbox } from './fetch.mjs';
+import { warningFor } from './protected-files.mjs';
 import { checkLocalBranch, makeBranch } from './publish-branch.mjs';
 import { NotJudged } from './stop.mjs';
 
@@ -17,10 +18,10 @@ export async function confirmApproval(facts) {
 }
 
 export function keepLocal(facts) {
-  const { repository, approval, commit, lock } = facts;
+  const { repository, approval, commit, lock, protectedFiles } = facts;
   checkLocalBranch(facts);
   makeBranch(facts);
   saveReview(repository, repository.treeOf(commit), approval.output);
-  const message = `The local branch "${lock.branch}" points to the approved commit ${commit}. Nothing was pushed.`;
+  const message = `The local branch "${lock.branch}" points to the approved commit ${commit}. Nothing was pushed.${warningFor(protectedFiles)}`;
   return { approval: { ...approval, message } };
 }

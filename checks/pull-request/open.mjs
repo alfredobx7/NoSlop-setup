@@ -116,9 +116,11 @@ export async function openPullRequest(repository, options) {
     { commit: repository.commitOf('HEAD'), ref: `refs/heads/${branch}` },
     ...(images ? [images] : []),
   ]);
-  saveForNextTime(repository, { target, ...text, remaining });
+  const { title, body: words } = text;
+  const protectedFiles = (options.protected ?? last.protectedFiles ?? []).filter(Boolean);
+  saveForNextTime(repository, { target, title, body: words, remaining, protectedFiles });
   const screens = { commit: images?.commit, rows: images?.rows ?? [], videos: images?.videos ?? [], reason };
-  const body = compose(text.body, receipt, screens, remaining);
+  const body = compose(text.body, receipt, screens, { remaining, protectedFiles });
   const bodyFile = join(
     repository.mainFolder,
     '.checks',

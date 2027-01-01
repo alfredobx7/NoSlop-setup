@@ -15,6 +15,7 @@ The title and text come from the first commit on the branch, and stay the same u
   --video <row>            "<what to look at> | <file.mp4, .webm, .mov or .gif>". Can be given several times.
   --no-screenshot <why>    Why there are no images of a visible change.
   --remaining <finding>    A minor finding of the review that was not corrected. Can be given several times, and empty to clear the list.
+  --protected <file>       A protected file that the user approved a change of. Can be given several times, and empty to clear the list.
   --help                   Show this help.`;
 
 async function main() {
@@ -26,6 +27,7 @@ async function main() {
       video: { type: 'string', multiple: true },
       'no-screenshot': { type: 'string' },
       remaining: { type: 'string', multiple: true },
+      protected: { type: 'string', multiple: true },
       help: { type: 'boolean', short: 'h' },
     },
   });

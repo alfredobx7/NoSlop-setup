@@ -1,5 +1,5 @@
 import { aiMentionsIn } from '../hooks/ai-mentions.mjs';
-import { REMAINING } from './description.mjs';
+import { PROTECTED, REMAINING } from './description.mjs';
 
 const STATES = { passed: 'passed', warned: 'look at this', skipped: 'did not run' };
 const MOST_TO_LOOK_AT = 5;
@@ -47,6 +47,18 @@ const remainingLines = (remaining) =>
         ...remaining.map((finding) => `- ${asCode(finding)}`),
       ];
 
+const protectedLines = (files) =>
+  files.length === 0
+    ? []
+    : [
+        `## ${PROTECTED}`,
+        '',
+        'Warning: look at these files yourself before you merge. They decide what is installed, what an agent is told or what judges the code. The user approved this content. Any other code also passes the checks without these changes:',
+        '',
+        ...files.map((file) => `- \`${plain(file).replaceAll('`', "'")}\``),
+        '',
+      ];
+
 const cell = (text) => plain(text).replaceAll('|', '\\|');
 const image = (name, commit) =>
   name
@@ -78,10 +90,11 @@ function screenshotLines({ commit, rows, videos, reason }) {
       ];
 }
 
-export const compose = (body, receipt, screenshots, remaining = []) =>
+export const compose = (body, receipt, screenshots, { remaining = [], protectedFiles = [] } = {}) =>
   [
     body.trim(),
     '',
+    ...protectedLines(protectedFiles),
     '## Tests run',
     '',
     ...receipt.checks.map(testLine),
