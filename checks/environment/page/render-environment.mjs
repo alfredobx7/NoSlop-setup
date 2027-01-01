@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { release, type } from 'node:os';
 import { property } from '../../log-page/about-check/about-check.mjs';
 import { listBranches } from '../../log-page/branch-list.mjs';
-import { environmentLink, navigation } from '../../log-page/navigation/navigation.mjs';
+import { ENVIRONMENT, navigation, servedLinks } from '../../log-page/navigation/navigation.mjs';
 import { headOf } from '../../log-page/page.mjs';
 import { Html, html, plural } from '../../log-page/shared/html.mjs';
 import { icon } from '../../log-page/shared/icons.mjs';
@@ -58,7 +58,7 @@ export function renderEnvironment(environment, { runs, local }) {
 ${headOf(`${environment.project}: ${TITLE}`, { style: STYLE })}
 <body>
 <div class="page">
-${navigation(environment.project, listBranches(runs, local), null, '/runs/', environmentLink(true))}
+${navigation(environment.project, listBranches(runs, local), null, '/runs/', servedLinks(ENVIRONMENT))}
 <main>
 ${toolbar(jumps, { filter: 'Only what needs attention', search: 'Search this page' })}
 <div class="content environment">
