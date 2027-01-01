@@ -96,7 +96,10 @@ const saveRecord = (scene, changes) =>
   });
 
 const settingsFor = (attempts) =>
-  settingsWith({ gatekeeper: { ...(attempts ? { attempts } : {}), reviewer: { sandbox: REVIEWER } } });
+  settingsWith({
+    sandbox: undefined,
+    gatekeeper: { ...(attempts ? { attempts } : {}), reviewer: { sandbox: REVIEWER } },
+  });
 
 const judged = (scene) =>
   readLog(scene).filter(({ task, step, result }) => task === NAME && step === 'locked tests' && result === 'stopped');
