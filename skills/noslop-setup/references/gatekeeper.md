@@ -79,6 +79,8 @@ With the tool `build`, [all of this happens by itself](protected-launcher.md#fro
    node checks/gatekeeper/judge.mjs <task> --publish
    ```
 
+   Add `--asked <file>` with the description that the user approved, and the reviewer compares the change with it. The tool `build` does that by itself.
+
    Without `--publish`, it only judges, and nothing is pushed. Leave it out when the project has another `pre-push` hook than the one that `checks/hooks/turn-on.mjs` writes, or a `core.hooksPath` that is not a full path.
 
 5. After a no, give the reason to the agent that builds, and judge again. There are at most 3 attempts, unless the settings say something else. Then the task is stopped, and [the user decides](#when-no-attempt-is-left).

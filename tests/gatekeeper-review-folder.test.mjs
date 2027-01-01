@@ -60,9 +60,10 @@ function standIn(t) {
   };
   return { root, source, marker, env, git, commit, trap };
 }
-function makeFolder(t, repository, base, commit) {
+function makeFolder(t, repository, base, commit, task = null) {
   const scene = reviewScene(t);
-  scene.judge();
+  if (task !== null) scene.write('task.txt', task);
+  scene.judge({}, ...(task === null ? [] : ['--asked', scene.at('task.txt')]));
   const runs = sbxRuns(scene).filter(({ args }) => args.includes('-c'));
   const { args, input } = runs.find(({ args }) => args.includes('-i'));
   const remove = runs.find((run) => !run.args.includes('-i') && run.args.at(-1) === args.at(-3));
@@ -131,3 +132,25 @@ test('removes the folder also when the program fails', (t) => {
   assert.equal(removeIt().status, 0);
   assert.ok(!fs.existsSync(folder));
 });
+
+const BRIEF = new URL('../skills/noslop-setup/templates/shared/checks/gatekeeper/brief.md', import.meta.url);
+
+for (const { name, task, shown } of [
+  {
+    name: 'what the user approved',
+    task: 'Add a sum.\n\n# Not included\nGrüße $(whoami)\n',
+    shown: /^Add a sum\.[\s\S]*Grüße \$\(whoami\)\n$/,
+  },
+  { name: 'that nobody gave a description', task: null, shown: /no description/i },
+]) {
+  test(`the reviewer reads ${name}, apart from the whole brief`, (t) => {
+    const repository = standIn(t);
+    const base = repository.commit([], 'Base');
+    const commit = repository.commit([{ path: 'a', content: 'a\n' }], 'Add');
+    const { folder, run } = makeFolder(t, repository, base, commit, task);
+    assert.equal(run.status, 0, String(run.stderr));
+    assert.match(fs.readFileSync(join(folder, 'task.md'), 'utf8'), shown);
+    assert.equal(fs.readFileSync(join(folder, 'brief.md'), 'utf8'), fs.readFileSync(BRIEF, 'utf8'));
+    assert.deepEqual(filesIn(folder), ['brief.md', 'change.diff', 'code/a', 'message.txt', 'task.md']);
+  });
+}

@@ -9,7 +9,7 @@ const BUILD = { name: 'sum', task: 'Add a sum; $(whoami)', agent: 'claude', box:
 function scene({ answer = {}, tests = ['tests/sum.test.js'], isLocked = false, isPrivate = false } = {}) {
   const calls = [];
   const call = async (script, args, onLine) => {
-    const at = args.indexOf('--task');
+    const at = args.findIndex((arg) => ['--task', '--asked'].includes(arg));
     calls.push({ script, args, text: at < 0 ? null : readFileSync(args[at + 1], 'utf8') });
     if (script === 'work') onLine(`Private task: ${BOX}. Continue with --resume ${BOX}.`);
     return { exitCode: 0, output: 'Fine', ...answer };
@@ -107,10 +107,14 @@ test('tests that are locked already are not locked again', async () => {
 test('an approved task is published, and a private copy only gets a local branch', async () => {
   const open = scene({ answer: { output: 'https://example.test/pull/1' } });
   assert.deepEqual(await open.steps.judge(BUILD), { state: 'done', result: 'https://example.test/pull/1' });
-  assert.deepEqual(open.calls[0].args, ['sum', '--publish']);
+  assert.deepEqual(open.calls[0].args.slice(0, 2), ['sum', '--publish']);
   const closed = scene({ isPrivate: true });
   await closed.steps.judge(BUILD);
-  assert.deepEqual(closed.calls[0].args, ['sum', '--local']);
+  assert.deepEqual(closed.calls[0].args.slice(0, 2), ['sum', '--local']);
+  for (const { args, text } of [...open.calls, ...closed.calls]) {
+    assert.equal(args[2], '--asked');
+    assert.equal(text, BUILD.task);
+  }
 });
 
 test('a no goes back to the agent, and no judgement stops the work', async () => {
