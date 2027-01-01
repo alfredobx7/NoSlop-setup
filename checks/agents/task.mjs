@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { realpathSync } from 'node:fs';
 import { posix } from 'node:path';
+import { answerOf, tellLastSteps } from './agent-steps.mjs';
 import { installedSandbox as sbx } from './sandbox.mjs';
 import { agentInTime, checkLimit, whyItFailed } from './start.mjs';
 import { Stop, withoutControlCharacters } from './stop.mjs';
@@ -112,10 +113,10 @@ export async function runTask(host, task, work, install = []) {
     await verifyTask(host, task);
   }
   work.signal?.throwIfAborted();
-  const args = ['exec', '-i', '-w', folder, name, ...agentInTime(agent, work)];
+  const args = ['exec', '-i', '-w', folder, name, ...agentInTime(agent, { ...work, showsSteps: true })];
   const result = await execute(args, { input: work.task, mostSeconds: work.seconds + 60, signal: work.signal });
   const problem = whyItFailed(result);
-  if (problem) throw new Stop(problem);
+  if (problem) throw new Stop([problem, ...tellLastSteps(agent, result)].join('\n'));
   await verifyIdentity(host, task, true);
-  return result.stdout;
+  return answerOf(agent, result);
 }

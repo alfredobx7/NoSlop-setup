@@ -21,13 +21,23 @@ export const readAllFirst = (command) => ['sh', '-c', READ_ALL_FIRST, 'sh', ...c
 export const agentInTime = (agent, work) =>
   readAllFirst(['timeout', '--kill-after=30', String(work.seconds), ...agentCommand(agent, work)]);
 
-function agentCommand(agent, { limit, model, canOnlyRead = false }) {
+const SHOWS_STEPS = ['--output-format', 'stream-json', '--verbose'];
+
+function agentCommand(agent, { limit, model, canOnlyRead = false, showsSteps = false }) {
   const permissions = (canOnlyRead ? CAN_ONLY_READ : CAN_DO_EVERYTHING)[agent];
   const chosenModel = model ? ['--model', model] : [];
   if (agent === 'codex') {
     return ['codex', 'exec', ...permissions, ...chosenModel, '-'];
   }
-  return ['claude', '-p', ...permissions, '--max-budget-usd', limit, ...chosenModel];
+  return [
+    'claude',
+    '-p',
+    ...permissions,
+    '--max-budget-usd',
+    limit,
+    ...chosenModel,
+    ...(showsSteps ? SHOWS_STEPS : []),
+  ];
 }
 
 export function checkLimit(agent, limit) {

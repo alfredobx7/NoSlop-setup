@@ -142,3 +142,33 @@ test('an aborted task cannot start dependency installation', async (t) => {
     false,
   );
 });
+
+test('an agent that runs out of time leaves its last steps in the reason', async (t) => {
+  const step = { type: 'tool_use', name: 'Bash', input: { command: 'node --test' } };
+  const host = scene(t, ({ box, args, result }) => {
+    box.agent = 'claude';
+    if (!args.includes('timeout')) return;
+    result.stdout = JSON.stringify({ type: 'assistant', message: { content: [step] } });
+    result.exitCode = 124;
+  });
+  host.agent = 'claude';
+  const task = await createTask(host);
+  await assert.rejects(runTask(host, task, { ...work, limit: '2' }), ({ message }) => {
+    assert.match(message, /time limit/);
+    assert.match(message, /^- Bash: node --test$/m);
+    return true;
+  });
+  assert.ok(host.calls.some(({ args }) => args.includes('stream-json')));
+});
+
+test('the reason of the time limit also comes without any step', async (t) => {
+  const host = scene(t, ({ args, result }) => {
+    if (args.includes('timeout')) result.exitCode = 124;
+  });
+  const task = await createTask(host);
+  await assert.rejects(runTask(host, task, work), ({ message }) => {
+    assert.match(message, /time limit/);
+    assert.doesNotMatch(message, /last steps/);
+    return true;
+  });
+});
