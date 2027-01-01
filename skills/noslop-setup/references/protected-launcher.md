@@ -43,7 +43,7 @@ Record the printed sandbox names and source paths. Stop and remove only disposab
 
 ## From chat to pull request
 
-With the gatekeeper, the step `agent-hooks` connects the tool `build` to Claude Code and Codex. The user says what they want in chat. The agent calls `build` with a name and the whole task, and the tool does the rest:
+With the gatekeeper, the step `agent-hooks` connects the tool `build` to Claude Code and Codex. The user says what they want in chat. The agent calls `build` with a name and the whole task, and the tool does the rest. The agents in the sandbox run only the tests of their change. The gatekeeper always runs every test and check:
 
 1. An agent writes only the tests in a new sandbox.
 2. The tests are locked.
