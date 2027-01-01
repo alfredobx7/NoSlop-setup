@@ -16,6 +16,7 @@ import {
   startNext,
   whyNotContinued,
 } from './start.mjs';
+import { runInTerminal } from './terminal.mjs';
 import { whoseTurn } from './turn.mjs';
 
 const NAME = /^[a-z0-9][a-z0-9-]{0,59}$/;
@@ -95,6 +96,17 @@ const toolsFor = (agents) => [
     },
   },
   {
+    name: 'terminal',
+    description:
+      'Runs one shell command in a closed sandbox with a copy of the last commit, such as a test, a search or a script that looks at the code. It has no network, no secrets and no way to the computer. Every call starts with a new copy and keeps nothing, so join commands that need each other with &&. To change the project, use build.',
+    inputSchema: {
+      type: 'object',
+      properties: { command: text('The command for sh, in the folder of the project.') },
+      required: ['command'],
+      additionalProperties: false,
+    },
+  },
+  {
     name: 'status',
     description:
       'The report for the user: pull requests in the order to merge them, stopped tasks with the reason, what runs and what waits. Show it in chat after a long run.',
@@ -125,6 +137,7 @@ function problemWith(given, agents, known) {
 
 const isName = (name) => typeof name === 'string' && NAME.test(name);
 
+const NEEDS_SETUP = 'This tool needs a finished setup with the gatekeeper and an agent.';
 const FIELDS_OF_A_TASK = ['name', 'task', 'approval', 'agent', 'continue'];
 const onlyKnownFields = (given) =>
   Object.fromEntries(
@@ -133,7 +146,7 @@ const onlyKnownFields = (given) =>
 
 function checkedTask(given, { repository, agents }) {
   const asked = onlyKnownFields(given);
-  if (agents.length === 0) throw new Error('This tool needs a finished setup with the gatekeeper and an agent.');
+  if (agents.length === 0) throw new Error(NEEDS_SETUP);
   const saved = isName(asked.name) ? readBuild(repository, asked.name) : null;
   const waiting = waitingTasks(repository).find(({ name }) => name === asked.name);
   const complete = { ...asked, task: asked.task ?? saved?.task ?? waiting?.task };
@@ -236,7 +249,12 @@ async function status({ recheck = false }, context) {
   }
 }
 
-const WORK = { build, queue, cancel, status };
+function terminal({ command }, context) {
+  if (context.agents.length === 0) throw new Error(NEEDS_SETUP);
+  return runInTerminal(context.repository, command, context);
+}
+
+const WORK = { build, queue, cancel, status, terminal };
 
 async function callTool({ name, arguments: given = {} }, context) {
   const answer = (message, isError) => ({

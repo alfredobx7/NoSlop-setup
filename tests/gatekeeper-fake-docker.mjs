@@ -57,6 +57,11 @@ const COMMANDS = {
       mkdirSync(dirname(sentCode), { recursive: true });
       writeFileSync(sentCode, await readInput());
     }
+    if (rest.at(-1) === 'write without end') while (true) writeSync(1, 'more and more\n'.repeat(1000));
+    if (rest.at(-1) === 'break the engine') {
+      writeSync(2, 'Error response from daemon: API_TOKEN=hunter2 \u001b[31mit broke\u001b[0m\n');
+      return 1;
+    }
     return rest.at(-1) === 'run the tests' ? runTests(sentCode) : 0;
   },
 };

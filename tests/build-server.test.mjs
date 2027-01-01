@@ -36,7 +36,7 @@ test('the tools are only to build and to see how it goes', async (t) => {
   const { tools } = await scene(t).ask('tools/list');
   assert.deepEqual(
     tools.map(({ name }) => name),
-    ['build', 'queue', 'cancel', 'status'],
+    ['build', 'queue', 'cancel', 'terminal', 'status'],
   );
 });
 
@@ -198,4 +198,12 @@ test('the agent in chat reads how a task is retold before it calls the tool', as
     assert.match(description, part);
   }
   assert.match(inputSchema.properties.approval.description, /user/);
+});
+
+test('the terminal needs a finished setup', async (t) => {
+  const { repository } = scene(t);
+  const request = { method: 'tools/call', params: { name: 'terminal', arguments: { command: 'ls' } } };
+  const { content, isError } = await answerTo(request, { repository, agents: [] });
+  assert.equal(isError, true);
+  assert.match(content[0].text, /needs a finished setup/);
 });
