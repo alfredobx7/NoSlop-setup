@@ -34,6 +34,12 @@ const hasOurAttribution = (text, defaults) =>
 export const agentsWithOurHooks = (read) => AGENT_NAMES.filter((name) => hasOurHooks(read(AGENTS[name].file)));
 
 function noSlopHostGuard(fs, path, mayUse) {
+  function isFirstSetup(folder) {
+    const git = path.join(folder, '.git');
+    if (!fs.existsSync(git)) return path.dirname(folder) !== folder && isFirstSetup(path.dirname(folder));
+    const { records, locked } = JSON.parse(fs.readFileSync(path.join(git, 'noslop', 'setup.json'), 'utf8'));
+    return locked === undefined && records.consent.state === 'done' && !records['agent-hooks'];
+  }
   function privateSource(line) {
     const [, , , root, target, options] = line.split(' ');
     if (target !== '/run/sandbox/source' || !options.split(',').includes('ro')) return false;
@@ -47,6 +53,9 @@ function noSlopHostGuard(fs, path, mayUse) {
   } catch {}
   try {
     if (fs.readFileSync('/proc/self/mountinfo', 'utf8').split(String.fromCharCode(10)).some(privateSource)) return;
+  } catch {}
+  try {
+    if (isFirstSetup(process.env.CLAUDE_PROJECT_DIR || process.cwd())) return;
   } catch {}
   const hookSpecificOutput = {
     hookEventName: 'PreToolUse',

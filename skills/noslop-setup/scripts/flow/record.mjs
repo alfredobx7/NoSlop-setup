@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readJson, writeWhole } from '../../templates/shared/checks/files.mjs';
 import { PATHS } from './steps.mjs';
@@ -29,4 +29,22 @@ export function readSetup(repository) {
 export const isFromOlderVersion = ({ records: { consent } }) =>
   consent?.state === 'done' && !(Array.isArray(consent.hooks) && Array.isArray(consent.agents));
 
-export const saveSetup = (repository, setup) => writeWhole(fileOf(repository), `${JSON.stringify(setup, null, 2)}\n`);
+function readEarlier(file) {
+  try {
+    return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null;
+  } catch {
+    return { locked: true };
+  }
+}
+
+const isLocked = (setup) =>
+  setup?.locked === true ||
+  (setup?.records?.['agent-hooks']?.state === 'done' &&
+    ['gatekeeper', 'sandbox'].includes(setup.records.consent?.agentMode));
+
+export function saveSetup(repository, { locked, ...setup }) {
+  const file = fileOf(repository);
+  const isOpen = setup.records.consent?.agentMode === 'local';
+  const staysLocked = !isOpen && [readEarlier(file), { ...setup, locked }].some(isLocked);
+  writeWhole(file, `${JSON.stringify(staysLocked ? { ...setup, locked: true } : setup, null, 2)}\n`);
+}
