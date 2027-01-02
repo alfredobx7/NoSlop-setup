@@ -19,7 +19,7 @@ export function activeBase(repository, gatekeeper = false) {
   if (!setup?.draft && !existsSync(pin) && !existsSync(`${folder}.draft.json`)) return null;
   if (existsSync(planOfMove(folder))) {
     throw new Error(
-      'This copy was interrupted on its way to the newest main. Start or continue a task with the tool build, which finishes the move.',
+      'This copy was interrupted on its way to the newest main or to new rules. Start or continue a task with the tool build, which finishes the move.',
     );
   }
   const invalid = new Error('Private setup is incomplete or changed. Verify a fresh setup before working.');

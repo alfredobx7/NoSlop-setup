@@ -11,7 +11,7 @@ const YES = 'yes';
 const INVISIBLE = /[^\P{C}\t]|[\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u2800]|(?! )\p{Zs}/gu;
 const HEXADECIMAL = 16;
 
-const withNothingHidden = (text) =>
+export const withNothingHidden = (text) =>
   text.replace(INVISIBLE, (character) => `\\u{${character.codePointAt(0).toString(HEXADECIMAL)}}`);
 
 function changeOf(repository, { commit, mainCommit }, path) {
@@ -20,7 +20,7 @@ function changeOf(repository, { commit, mainCommit }, path) {
   return readGit(repository, [...args, '--', `:(literal)${path}`], problem).toString();
 }
 
-function showChange(repository, request, show) {
+export function showChange(repository, request, show) {
   const paths = request.files.map(({ path }) => path);
   const longestFirst = paths
     .map((path) => changeOf(repository, request, path))
@@ -46,8 +46,7 @@ export async function approveFiles(facts, { ask, show }) {
   return { message: `Approved for the task "${facts.task}" only. Ask the agent to go on with the task.` };
 }
 
-async function askInTerminal() {
-  const { task } = readCommand({}, USAGE);
+export async function withPerson(work) {
   if (!process.stdin.isTTY || !process.stdout.isTTY) {
     throw new NotJudged(
       'Nothing was approved: only a person can do this, in a terminal. An agent in a sandbox cannot reach this command.',
@@ -55,13 +54,17 @@ async function askInTerminal() {
   }
   const terminal = createInterface({ input: process.stdin, output: process.stdout });
   try {
-    const ask = (question) => terminal.question(question);
-    return await approveFiles({ repository: new Repository(process.cwd()), task }, { ask, show: console.log });
+    return await work({ ask: (question) => terminal.question(question), show: console.log });
   } finally {
     terminal.close();
   }
 }
 
+function approveInTerminal() {
+  const { task } = readCommand({}, USAGE);
+  return withPerson((person) => approveFiles({ repository: new Repository(process.cwd()), task }, person));
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  await runCommand(askInTerminal);
+  await runCommand(approveInTerminal);
 }

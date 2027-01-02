@@ -1,3 +1,5 @@
+import { RULES_TOOL } from '../change-rules/tool.mjs';
+import { propose } from '../change-rules/proposal.mjs';
 import { cleanLine, warn } from '../../templates/shared/checks/gatekeeper/stop.mjs';
 import { isAiBranch } from '../../templates/shared/checks/hooks/ai-names.mjs';
 import { isChosen } from '../../templates/shared/checks/hooks/chosen.mjs';
@@ -19,11 +21,11 @@ import {
   whyNotContinued,
 } from './start.mjs';
 import { runInTerminal } from './terminal.mjs';
+import { text } from './text-field.mjs';
 import { whoseTurn } from './turn.mjs';
 
 const NAME = /^[a-z0-9][a-z0-9-]{0,59}$/;
 const MOST_CHARACTERS = 20_000;
-const text = (description) => ({ type: 'string', description });
 
 const MOST_HOURS = 24;
 const MILLISECONDS_PER_HOUR = 3_600_000;
@@ -108,6 +110,7 @@ const toolsFor = (agents) => [
       additionalProperties: false,
     },
   },
+  RULES_TOOL,
   {
     name: 'status',
     description:
@@ -262,7 +265,13 @@ function terminal({ command }, context) {
   return runInTerminal(context.repository, command, context);
 }
 
-const WORK = { build, queue, cancel, status, terminal };
+function rules(given, context) {
+  if (context.agents.length === 0) throw new Error(NEEDS_SETUP);
+  if (!isName(given.name)) throw new Error('Give a name with small letters, digits and -.');
+  return propose(context.repository, given);
+}
+
+const WORK = { build, queue, cancel, status, terminal, rules };
 
 async function callTool({ name, arguments: given = {} }, context) {
   const answer = (message, isError) => ({

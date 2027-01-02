@@ -21,21 +21,19 @@ function changedNames(old, { on, off }) {
   return HOOK_NAMES.filter((name) => (old.includes(name) || added.includes(name)) && !removed.includes(name));
 }
 
-function writeChoice(repository, read, text, choice) {
+export function filesOfChoice(repository, read, choice) {
+  const { tools } = readSettings(read(SETTINGS_FILE));
   const files = [
     {
       file: SETTINGS_FILE,
       change: (before) => write({ ...parse(before, SETTINGS_FILE), hooks: choice.hooks }, before),
     },
-    rulesFile({ project: repository.folder, tools: readSettings(text).tools, ...choice }),
+    rulesFile({ project: repository.folder, tools, ...choice }),
     ...hookFiles(choice, readTemplate, read),
   ];
-  writeInside(
-    repository.folder,
-    files
-      .map(({ file, change }) => ({ file, text: change(read(file)) }))
-      .filter(({ file, text: next }) => next !== read(file)),
-  );
+  return files
+    .map(({ file, change }) => ({ file, text: change(read(file)) }))
+    .filter(({ file, text }) => text !== read(file));
 }
 
 function changePersonalHooks(repository, { records }, choice) {
@@ -82,7 +80,7 @@ export function changeHooks(repository, values) {
   if (isPersonal(consent)) {
     changePersonalHooks(repository, setup, choice);
   } else if (text !== null) {
-    writeChoice(repository, read, text, { ...choice, agentMode: consent?.agentMode });
+    writeInside(repository.folder, filesOfChoice(repository, read, { ...choice, agentMode: consent?.agentMode }));
   }
   if (consent) {
     saveChoice(repository, setup, choice, words);

@@ -1,4 +1,7 @@
+import '../../templates/shared/checks/installed-programs.mjs';
+import { spawnSync } from 'node:child_process';
 import { existsSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
 import { activeBase } from '../../templates/shared/checks/agents/activation.mjs';
 import { planOfMove, provenCommit } from '../../templates/shared/checks/agents/rules-of-copy.mjs';
 import { readJson, writeWhole } from '../../templates/shared/checks/files.mjs';
@@ -17,14 +20,26 @@ function movedSetup(setup, main, commit) {
   return { ...setup, draft, records: { ...setup.records, placement: { ...setup.records.placement, commit } } };
 }
 
+export const savePlan = (setup, commit, turnsOnHooks = false) =>
+  writeWhole(planOfMove(setup.draft.folder), JSON.stringify({ setup, commit, turnsOnHooks }));
+
+function turnOnHooks(folder) {
+  const program = join(folder, 'checks', 'hooks', 'turn-on.mjs');
+  const { status, stderr } = spawnSync(process.execPath, [program], { cwd: folder, encoding: 'utf8' });
+  if (status !== 0) {
+    throw new Error(`The git hooks of the copy could not be turned on, so no task can start. ${stderr}`);
+  }
+}
+
 export function finishMove(repository) {
   const folder = readSetup(repository)?.draft?.folder;
   const plan = planOfMove(folder);
   if (!folder || !existsSync(plan)) return;
-  const { setup, commit } = readJson(plan);
+  const { setup, commit, turnsOnHooks } = readJson(plan);
   const problem = 'The copy could not be moved to the newest main. Look at the output, and run it again.';
   readGit(repository, ['reset', '--quiet', '--hard', commit], problem);
   readGit(repository, ['update-ref', 'refs/heads/main', setup.draft.base], problem);
+  if (turnsOnHooks) turnOnHooks(folder);
   writeWhole(`${folder}.draft.json`, JSON.stringify(setup.draft));
   saveSetup(repository, setup);
   writeWhole(`${folder}.active.json`, JSON.stringify({ commit, approved: readSetup(repository) }));
@@ -42,7 +57,7 @@ export function followMain(repository, afterPlan = () => undefined) {
   const problem = 'Nothing was started: git could not bring the newest main into the copy. The copy stays as it was.';
   readGit(repository, [...FETCH, '--', source.folder, main], problem);
   const commit = layRulesOn(repository, { main, now });
-  writeWhole(planOfMove(setup.draft.folder), JSON.stringify({ setup: movedSetup(setup, main, commit), commit }));
+  savePlan(movedSetup(setup, main, commit), commit);
   afterPlan();
   finishMove(repository);
   return commit;

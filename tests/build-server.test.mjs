@@ -36,7 +36,7 @@ test('the tools are only to build and to see how it goes', async (t) => {
   const { tools } = await scene(t).ask('tools/list');
   assert.deepEqual(
     tools.map(({ name }) => name),
-    ['build', 'queue', 'cancel', 'terminal', 'status'],
+    ['build', 'queue', 'cancel', 'terminal', 'rules', 'status'],
   );
 });
 
