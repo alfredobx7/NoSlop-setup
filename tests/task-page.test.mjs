@@ -20,14 +20,29 @@ test('the page shows each task in its part, in the order to merge', async (t) =>
     saveBuild(repository, { name: 'second', task: 'B', state: 'done', ended: 2, result: PULL_REQUEST });
     saveBuild(repository, { name: 'first', task: 'A', state: 'done', ended: 1, result: 'Ready.' });
     saveBuild(repository, { name: 'broken', task: 'C', state: 'stopped', problem: 'The reviewer said no.' });
+    saveBuild(repository, {
+      name: 'asks',
+      task: 'G',
+      state: 'judge',
+      waitsForUser: true,
+      problem: 'Read package.json.',
+    });
     saveBuild(repository, { name: 'busy', task: 'D', state: 'code' });
     addToQueue(repository, { name: 'next', task: 'E' });
     addToQueue(repository, { name: 'too-late', task: 'F', until: 1 });
   });
   assert.equal(status, 200);
   const places = [
-    ...['2 tasks ready, 1 stopped, 0 interrupted', '<h2>Ready', '>first<', '>second<', '<h2>Stopped', '>broken<'],
-    ...['The reviewer said no.', '<h2>Started', 'writes the code', '>busy<', '<h2>Waiting', '>next<'],
+    ...[
+      '2 tasks ready, 1 stopped, 1 for you to approve, 0 interrupted',
+      '<h2>Ready',
+      '>first<',
+      '>second<',
+      '<h2>Stopped',
+      '>broken<',
+    ],
+    ...['The reviewer said no.', '<h2>Waits for your approval', '>asks<', 'Read package.json.'],
+    ...['<h2>Started', 'writes the code', '>busy<', '<h2>Waiting', '>next<'],
     ...['<h2>Not started', '>too-late<'],
   ].map((words) => text.indexOf(words));
   assert.ok(!places.includes(-1), `${places}`);

@@ -26,11 +26,13 @@ export function readTasks({ commonFolder }) {
   const waiting = recordsIn(join(folder, 'queue')).sort((one, other) => one.place - other.place);
   const isIn = (tasks, { name }) => tasks.some((task) => task.name === name);
   const begun = builds.filter((build) => Object.hasOwn(STEPS, build.state));
-  const interrupted = begun.filter(({ problem }) => problem);
+  const questions = begun.filter((build) => build.waitsForUser && !isIn(waiting, build));
+  const interrupted = begun.filter(({ problem, waitsForUser }) => problem && !waitsForUser);
   const others = waiting.filter((task) => !isIn(interrupted, task));
   return {
     ready: builds.filter(({ state }) => state === 'done'),
     stopped: builds.filter(({ state }) => state === 'stopped'),
+    questions,
     interrupted,
     started: begun.filter((build) => !build.problem && !isIn(waiting, build)),
     waiting: others.filter((task) => !isTimeOver(task)),
