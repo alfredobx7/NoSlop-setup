@@ -5,6 +5,7 @@ import { BRANCH } from './gatekeeper-scene.mjs';
 
 export const MESSAGE = "Change the answer\n\n## What's new\n\nThe answer is 2.\n\n## Why\n\nIt was wrong.\n";
 export const PULL_REQUEST = 'https://github.com/someone/project/pull/7';
+export const ISSUE = 'https://github.com/someone/project/issues/8';
 export const ONLY_A_PERSON = /only (a person|the user) merges/i;
 
 const ADDRESS = 'https://github.com/someone/project.git';
@@ -15,7 +16,13 @@ const [root, ...args] = process.argv.slice(2);
 appendFileSync(join(root, 'gh.jsonl'), JSON.stringify(args) + '\\n');
 const has = (name) => existsSync(join(root, name));
 if (args[0] === 'auth') process.exitCode = has('no-gh') ? 1 : 0;
-if (args[1] === 'create') {
+if (args[0] === 'issue') {
+  if (has('no-issues')) {
+    console.error('the project has disabled issues');
+    process.exitCode = 1;
+  } else if (args[1] === 'list') console.log(has('issues.json') ? readFileSync(join(root, 'issues.json'), 'utf8') : '[]');
+  else if (args[1] === 'create') console.log('${ISSUE}');
+} else if (args[1] === 'create') {
   if (has('gh-fails')) {
     console.error(readFileSync(join(root, 'gh-fails'), 'utf8'));
     process.exitCode = 1;

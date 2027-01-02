@@ -32,6 +32,7 @@ const DEFAULTS = {
   openLog: true,
   mostMinutes: 30,
   screenshots: false,
+  findingsIssue: false,
   pullRequestLanguage: ENGLISH,
   visibleFiles: '\\.(css|scss|sass|less|html|jsx|tsx|vue|svelte|astro)$',
   mostCodeLines: 400,
