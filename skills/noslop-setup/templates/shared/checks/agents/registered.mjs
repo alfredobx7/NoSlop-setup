@@ -12,17 +12,23 @@ export function reviewerOnThisComputer(repository) {
   return reviewer ? { reviewer } : {};
 }
 
-export function protectedRecords(repository) {
+function readSetup(repository) {
   const file = join(repository.commonFolder, 'noslop', 'setup.json');
-  if (!existsSync(file)) return null;
-  const { records } = JSON.parse(readFileSync(file, 'utf8'));
+  return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null;
+}
+
+export function protectedRecords(repository) {
+  const setup = readSetup(repository);
+  if (!setup) return null;
+  const { records } = setup;
   const mode = records.consent?.agentMode;
   if (mode === undefined || mode === 'local') return null;
   if (!['gatekeeper', 'sandbox'].includes(mode)) throw new Stop('Invalid agent mode.');
   return records;
 }
 
-export const isAgentLocked = (repository) => protectedRecords(repository)?.['agent-hooks']?.state === 'done';
+export const isAgentLocked = (repository) =>
+  protectedRecords(repository)?.['agent-hooks']?.state === 'done' || readSetup(repository)?.locked === true;
 
 export function requireLauncher(folder) {
   let parent = folder;
