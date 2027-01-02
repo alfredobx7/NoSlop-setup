@@ -47,7 +47,7 @@ With `check-commit` enabled, a commit is judged by exactly what is in it. The co
 
 Only for a project on GitHub. Ask the user: **Should GitHub check every pull request too?** Explain in plain words:
 
-- A pull request that changes more than 400 lines of code is stopped. Added and removed lines count. Tests, documentation, lint and lock files do not.
+- A pull request that changes more than 400 lines of code gets a warning, and is not stopped. Added and removed lines count. Tests, documentation, lint and lock files do not.
 - Lint, types, secrets, the build and the tests run on GitHub's computers, where `--no-verify` does not help.
 - The title, the text, the branch name and the commits are read too. The text needs its headings, English and no names of AI tools. Pull requests from Dependabot do not have the headings, so do not require this check if the project uses them.
 - It is free for public repositories. Private ones use the minutes in the user's GitHub plan.
@@ -55,7 +55,7 @@ Only for a project on GitHub. Ask the user: **Should GitHub check every pull req
 On a yes, add `--github`. It writes `.github/workflows/pull-request.yml` and `pull-request-text.yml`. Without a yes, leave it out.
 
 1. Read the install commands in the file and correct them if the project needs something else, such as another Node.js version, Python packages or a database.
-2. Change the limit with `"mostCodeLines"` in `checks/settings.json`, only when the user asks. The limit and the script on the main branch are used, so a pull request cannot raise its own limit by changing `checks/`. It can still change the workflow file, so read every change to `.github/workflows/` before you merge. Folders that should not count go in `"notCountedFiles"`.
+2. Change the limit with `"mostCodeLines"` in `checks/settings.json`, only when the user asks. The limit and the script on the main branch are used, so a pull request cannot take away its own warning by changing `checks/`. It can still change the workflow file, so read every change to `.github/workflows/` before you merge. Folders that should not count go in `"notCountedFiles"`.
 3. Try the limit: `node checks/pr-size.mjs`.
 4. A red check does not stop a merge until it is required. After the first pull request has run, the user opens **Settings**, **Rules**, **Rulesets**, the ruleset for the main branch, turns on **Require status checks to pass**, and adds **Code lines**, **Lint and tests** and **Title, text and commits**.
 
