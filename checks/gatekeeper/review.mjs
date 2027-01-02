@@ -3,6 +3,8 @@ import { runAgent, whyItFailed } from '../agents/start.mjs';
 import { outputOf } from '../results.mjs';
 import { PERSONAL_PLACE } from '../personal-settings.mjs';
 import { SETTINGS_FILE } from '../settings.mjs';
+import { placeInMemory } from './memory.mjs';
+import { makeNewFile } from './new-file.mjs';
 import { withReviewFolder } from './review-folder.mjs';
 import { allReviewers, isSameSandbox } from './reviewer-settings.mjs';
 import { asStop, NotJudged, Stop, warn } from './stop.mjs';
@@ -37,20 +39,34 @@ function limitFor({ agent, name }, { limit }) {
   return agent === 'claude' ? String(limit ?? LIMIT_FOR_CLAUDE) : undefined;
 }
 
-function judgeAnswer({ task, commit }, { verdict, result, who }) {
+const isFirstCorrection = ({ repository, task, started }) =>
+  makeNewFile(placeInMemory(repository, 'sent-back', `${task}.json`), `${JSON.stringify({ started })}\n`);
+
+function judgeAnswer(facts, { verdict, result, who }) {
+  const { task, commit, attempt, attempts } = facts;
   const problem = whyItFailed(result);
-  const { isApproved, needsFix, saysFix } = verdict.read(result.stdout);
+  const { isApproved, needsFix, saysFix, minor } = verdict.read(result.stdout);
   const report = verdict.hideWord(result.stdout);
   if (!problem && isApproved) {
+    if (minor.length > 0 && attempt < attempts && isFirstCorrection(facts)) {
+      throw new Stop(
+        `The commit is sent back once: ${who} found nothing serious, only minor things. Correct them. What remains after that does not stop the commit.`,
+        report,
+      );
+    }
     const message = `The task "${task}" is approved: the checks are green and ${who} found nothing that must change in the commit ${commit}. A person reads the report and merges exactly this commit.`;
-    return { result: 'approved', commit, message, output: report };
+    return { result: 'approved', commit, message, output: report, minor };
   }
   if (!problem && needsFix) {
-    throw new Stop(`The commit is stopped: ${who} found something to correct. Read the report.`, report);
+    isFirstCorrection(facts);
+    throw new Stop(
+      `The commit is stopped: ${who} found something to correct. Read the report, and correct the minor findings too.`,
+      report,
+    );
   }
   const NoJudgement = problem && !saysFix ? NoAnswer : NotJudged;
   throw new NoJudgement(
-    `Nothing was approved: ${who} gave no judgement. ${problem ?? 'The answer does not end with one clear verdict.'} Run the command again.`,
+    `Nothing was approved: ${who} gave no judgement. ${problem ?? 'The answer does not have its findings under the headings Serious and Minor, and one verdict that fits them.'} Run the command again.`,
     verdict.hideWord(outputOf(result)),
   );
 }

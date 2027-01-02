@@ -11,12 +11,13 @@ import { withPlainWorktree } from './worktree.mjs';
 const MOST_SECONDS = 900;
 const OPEN_PULL_REQUEST = join('checks', 'pr.mjs');
 
-function openPullRequest({ repository, commit, lock, baseBranch, signal }, { folder, variables }) {
+function openPullRequest({ repository, commit, lock, baseBranch, approval, signal }, { folder, variables }) {
   const problem = 'The commit is approved but not published: git could not prepare its branch. Look at the output.';
   readGit(repository, ['-C', folder, 'symbolic-ref', 'HEAD', `refs/heads/${lock.branch}`], problem);
   const text = join(variables.TMPDIR, 'pull-request.md');
   writeFileSync(text, repository.git('log', '-1', '--no-show-signature', '--format=%s%n%n%b', commit));
-  return run(process.execPath, [OPEN_PULL_REQUEST, '--base', baseBranch, '--text', text], {
+  const minor = (approval.minor.length > 0 ? approval.minor : ['']).map((finding) => `--remaining=${finding}`);
+  return run(process.execPath, [OPEN_PULL_REQUEST, '--base', baseBranch, '--text', text, ...minor], {
     folder,
     variables: { ...variables, PYTHONPATH: process.env.PYTHONPATH },
     mostSeconds: MOST_SECONDS,

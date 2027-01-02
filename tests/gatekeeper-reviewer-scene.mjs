@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { GOOD, sceneWithChecks } from './gatekeeper-checks-scene.mjs';
 
 export const REVIEWER = 'judge-box';
-export const APPROVE = 'Nothing is wrong.\nVERDICT {word} approve\n';
+export const APPROVE = 'Nothing is wrong.\n## Serious\n- None\n## Minor\n- None\nVERDICT {word} approve\n';
 export const WORD = /VERDICT ([\w-]+) approve/;
 
 const FAKE_SBX = `
