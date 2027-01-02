@@ -39,6 +39,9 @@
     "linter": {
       "enabled": true
     },
+    "formatter": {
+      "enabled": true
+    },
     "experimentalFullSupportEnabled": true
   },
   "linter": {
