@@ -2,8 +2,14 @@ import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
+import { hasSameRules, planOfMove, provenCommit } from './rules-of-copy.mjs';
 
 const setupFile = (repository) => join(repository.commonFolder, 'noslop', 'setup.json');
+
+function holdsProvenRules(repository, setup, commit) {
+  const proven = provenCommit(setup, commit);
+  return proven === commit || hasSameRules(repository, proven, commit);
+}
 
 export function activeBase(repository, gatekeeper = false) {
   const file = setupFile(repository);
@@ -11,6 +17,11 @@ export function activeBase(repository, gatekeeper = false) {
   const folder = realpathSync.native(repository.folder);
   const pin = `${folder}.active.json`;
   if (!setup?.draft && !existsSync(pin) && !existsSync(`${folder}.draft.json`)) return null;
+  if (existsSync(planOfMove(folder))) {
+    throw new Error(
+      'This copy was interrupted on its way to the newest main. Start or continue a task with the tool build, which finishes the move.',
+    );
+  }
   const invalid = new Error('Private setup is incomplete or changed. Verify a fresh setup before working.');
   try {
     const { commit, approved } = JSON.parse(readFileSync(pin, 'utf8'));
@@ -24,7 +35,8 @@ export function activeBase(repository, gatekeeper = false) {
       repository.commitOf('HEAD') !== commit ||
       repository.branch !== 'setup/noslop' ||
       repository.git('remote').split('\n').includes('origin') ||
-      !repository.isClean()
+      !repository.isClean() ||
+      !holdsProvenRules(repository, setup, commit)
     )
       throw invalid;
   } catch {

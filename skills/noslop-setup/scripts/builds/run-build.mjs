@@ -7,6 +7,7 @@ import { fetchBase, fetchFromSandbox } from '../../templates/shared/checks/gatek
 import { readLock } from '../../templates/shared/checks/gatekeeper/lock-file.mjs';
 import { Repository } from '../../templates/shared/checks/git.mjs';
 import { comparedBranch } from '../flow/continue-task.mjs';
+import { finishMove, followMain } from '../follow-main/follow-main.mjs';
 import { callScript } from './call-script.mjs';
 import { runChain } from './chain.mjs';
 import { startPrograms } from './programs.mjs';
@@ -49,13 +50,18 @@ async function changedFiles(build) {
   return { files: names.split('\0').filter(Boolean), isTest: (file) => tests.test(file) };
 }
 
+function updateMain({ isPrivate, isNewTask }) {
+  if (!isPrivate) repository.git('fetch', '--quiet', 'origin');
+  else if (isNewTask) followMain(repository);
+}
+
 function realSteps() {
   const isPrivate = activeBase(repository, true) !== null;
   const mainNow = () => repository.commitOf(isPrivate ? 'HEAD' : 'refs/remotes/origin/main');
   return stepsFor({
     call: (script, args, onLine) => callScript(SCRIPTS[script], args, { folder, onLine }),
     isPrivate,
-    updateMain: () => isPrivate || repository.git('fetch', '--quiet', 'origin'),
+    updateMain: ({ isNewTask }) => updateMain({ isPrivate, isNewTask }),
     comparedBranch: () => comparedBranch(repository, mainNow()),
     isLocked,
     changedFiles,
@@ -100,6 +106,7 @@ if (release) {
   const save = (build) => saveBuild(repository, build);
   let stopPrograms = async () => undefined;
   try {
+    finishMove(repository);
     const { attempts, settings } = fetchBase(factsOf({ name }));
     if (settings.sandbox) stopPrograms = await startPrograms(settings.sandbox.program);
     await runChain(readBuild(repository, name), realSteps(), { save, mostTries: attempts });

@@ -24,13 +24,13 @@ Follow the steps in the project folder. With `personal`:
 
 ## In a copy
 
-Follow [private setup](private-setup.md) in the folder that is printed. The copy belongs to one commit of main. When main has moved, run `flow.mjs draft --from <the old copy>` in the project. It makes a new copy with the same answers, and every proof is done again. Remove the old copy only after a yes, and only when no task in it is unfinished.
+Follow [private setup](private-setup.md) in the folder that is printed. The copy follows main: when a new task starts, the tool `build` fetches the newest main and lays the same approved rules on top, without new proofs. A task that is under way gets the new code when it goes on. Without main on GitHub the copy follows main on this computer. It stops and changes nothing when main has another version of a file that is a rule of the copy or that decides how code is judged, such as `checks/` or the settings of a lint tool, and when the history of main was changed. The same holds for the files of this skill. Settings inside files such as `package.json`, `pyproject.toml` and `.npmrc` follow main, as everywhere else, unless the setup changed those files itself. Then every later change of them on main stops the copy, and so it is for `.gitignore`. When the copy has stopped like this, run `flow.mjs draft --from <the old copy>` in the project. It makes a new copy with the same answers, and every proof is done again. Remove the old copy only after a yes, and only when no task in it is unfinished. Never edit files in the copy by hand, because an interrupted move replaces them.
 
 ## In both
 
 1. `where --use both` makes the copy first and then starts in the project. If the copy cannot be made, nothing is started.
 2. Answer the questions in the project. After `consent` the same answers are in the copy. In a project that already has code, its tests are run once more there, in the step `tests-today`.
-3. Finish the copy before the setup in the project is merged, because a copy belongs to one commit of main. Each place needs a reviewer of its own, because a reviewer reads one folder.
+3. Finish the copy before the setup in the project is merged, because main then has the same files as the rules of the copy. Each place needs a reviewer of its own, because a reviewer reads one folder.
 4. `flow.mjs status` in the project says ready only when both are.
 
 ## Change the place later

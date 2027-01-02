@@ -3,8 +3,8 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { draft } from './setup-draft-fixture.mjs';
 
-export function ready(t, existingReviewer = false) {
-  const box = draft(t, true);
+export function ready(t, existingReviewer = false, files = {}) {
+  const box = draft(t, true, files);
   const { repo, save, read, folder, run } = box;
   repo.git('config', 'user.name', 'Test Person');
   repo.git('config', 'user.email', 'test@example.com');

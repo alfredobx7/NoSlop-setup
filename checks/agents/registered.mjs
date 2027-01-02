@@ -5,6 +5,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { Repository } from '../git.mjs';
 import { personalChoices } from '../personal-settings.mjs';
 import { activeBase } from './activation.mjs';
+import { provenCommit } from './rules-of-copy.mjs';
 import { Stop } from './stop.mjs';
 
 export function reviewerOnThisComputer(repository) {
@@ -58,7 +59,7 @@ export async function verifyRegistered(repository, name) {
     sandbox,
     agentTrial: 2,
     ...reviewerOnThisComputer(repository),
-    ...(local ? { commit: local } : {}),
+    ...(local ? { commit: provenCommit(readSetup(repository), local) } : {}),
   };
   if (proof?.state !== 'done' || !/^[0-9a-f-]{36}$/.test(proof.id) || process.env.NOSLOP_SBX || process.env.NOSLOP_GH)
     throw new Stop('Missing protected setup.');

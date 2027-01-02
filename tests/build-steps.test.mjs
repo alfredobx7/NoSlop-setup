@@ -17,7 +17,7 @@ function scene({ answer = {}, tests = ['tests/sum.test.js'], isLocked = false, i
   const steps = stepsFor({
     call,
     isPrivate,
-    updateMain: () => calls.push({ script: 'fetch' }),
+    updateMain: ({ isNewTask }) => calls.push({ script: 'fetch', isNewTask }),
     comparedBranch: () => 'origin/main',
     isLocked: () => isLocked,
     changedFiles: async () => ({ files: tests, isTest: (file) => /test/.test(file) }),
@@ -161,4 +161,12 @@ test('the agents run only the tests of their change, because the gatekeeper runs
     assert.match(text, /gatekeeper runs every test/i, step);
     assert.doesNotMatch(text, /every test of the project/, step);
   }
+});
+
+test('only the start of a task may move a private copy to a new base', async () => {
+  const { calls, steps } = scene({ isPrivate: true });
+  await steps.tests({ ...BUILD, box: undefined }, () => {});
+  await steps.code(BUILD, () => {});
+  const moves = calls.filter(({ script }) => script === 'fetch').map(({ isNewTask }) => isNewTask);
+  assert.deepEqual(moves, [true, false]);
 });
