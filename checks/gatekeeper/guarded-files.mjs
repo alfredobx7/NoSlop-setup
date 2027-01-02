@@ -17,7 +17,8 @@ const TOOL_SETTINGS = AREAS.flatMap(({ tools }) => tools.map((tool) => tool.file
   .filter(Boolean)
   .map(({ source }) => new RegExp(source.replace(/^\^/, '(^|/)'), 'i'));
 
-const isGuarded = (path) => [...GUARDED_PATHS, ...TOOL_SETTINGS].some((pattern) => pattern.test(nameOnWindows(path)));
+export const isGuarded = (path) =>
+  [...GUARDED_PATHS, ...TOOL_SETTINGS].some((pattern) => pattern.test(nameOnWindows(path)));
 
 export function stopGuardedFiles(facts) {
   const { repository, mainCommit, changes, lock } = facts;

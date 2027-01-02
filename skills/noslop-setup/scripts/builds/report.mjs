@@ -9,7 +9,18 @@ const STANDS_STILL =
 export const TIME_IS_OVER =
   'The time that the user gave is over, so these tasks do not start. Ask the user for more hours, and call queue again with the names of these tasks.';
 
+const checkedAs = (part) => (build, _running, checked) => checked?.get(build.name)?.part === part;
+
 const PARTS = [
+  { title: 'Merged already:', has: checkedAs('merged') },
+  { title: 'The branch is gone from GitHub, so it was merged or closed:', has: checkedAs('closed') },
+  {
+    title:
+      'Ready. Works with the newest main. Merge those that are still open in this order, and check again after each one:',
+    has: checkedAs('ready'),
+  },
+  { title: 'Not ready. Do not merge these now:', has: checkedAs('notReady') },
+  { title: 'Could not be checked again. Look at the reason:', has: checkedAs('unknown') },
   { title: 'Ready. Merge those that are still open, in this order:', has: ({ state }) => state === 'done' },
   { title: 'Stopped. The user decides:', has: ({ state }) => state === 'stopped' },
   { title: 'Working on it now:', has: ({ name }, running) => name === running },
@@ -30,11 +41,16 @@ export function describeWaiting(repository, running) {
     .join('\n');
 }
 
-export function reportOf(repository, running) {
+function describeChecked(build, checked) {
+  const found = checked?.get(build.name);
+  return found ? describe({ ...build, problem: found.output }) : describe(build);
+}
+
+export function reportOf(repository, running, checked) {
   const builds = allBuilds(repository).sort((one, other) => (one.ended ?? 0) - (other.ended ?? 0));
-  const partOf = (build) => PARTS.find(({ has }) => has(build, running));
+  const partOf = (build) => PARTS.find(({ has }) => has(build, running, checked));
   const parts = PARTS.map((part) => ({ ...part, builds: builds.filter((build) => partOf(build) === part) }))
     .filter((part) => part.builds.length > 0)
-    .map((part) => [part.title, ...part.builds.map(describe)].join('\n\n'));
+    .map((part) => [part.title, ...part.builds.map((build) => describeChecked(build, checked))].join('\n\n'));
   return [...parts, describeWaiting(repository, running)].filter(Boolean).join('\n\n') || 'There is no task yet.';
 }

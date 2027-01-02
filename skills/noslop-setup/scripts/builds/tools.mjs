@@ -3,6 +3,7 @@ import { isProtected } from '../../templates/shared/checks/hooks/protected-branc
 import { describe, isFinished } from './describe.mjs';
 import { addToQueue, removeFromQueue, waitingTasks } from './queue.mjs';
 import { readBuild } from './records.mjs';
+import { recheckAll } from './recheck.mjs';
 import { describeWaiting, reportOf, TIME_IS_OVER } from './report.mjs';
 import {
   demandStart,
@@ -97,7 +98,17 @@ const toolsFor = (agents) => [
     name: 'status',
     description:
       'The report for the user: pull requests in the order to merge them, stopped tasks with the reason, what runs and what waits. Show it in chat after a long run.',
-    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        recheck: {
+          type: 'boolean',
+          description:
+            'Use true when something was merged and pull requests are still open. Each open one is tried with the newest main, and the report says which are still ready. It changes nothing on GitHub, and can take some minutes for each.',
+        },
+      },
+      additionalProperties: false,
+    },
   },
 ];
 
@@ -211,7 +222,19 @@ function cancel({ name }, { repository }) {
   return `${name} was removed from the queue. Nothing of it was built.`;
 }
 
-const status = async (_given, { repository }) => reportOf(repository, await whoseTurn(repository));
+async function status({ recheck = false }, context) {
+  const { repository } = context;
+  if (typeof recheck !== 'boolean') throw new Error('"recheck" must be true or false.');
+  if (!recheck) return reportOf(repository, await whoseTurn(repository));
+  const wasPaused = waitingTasks(repository).length > 0;
+  const hasNewTasks = () => !wasPaused && waitingTasks(repository).length > 0;
+  try {
+    const { results, note } = await recheckAll(repository, context);
+    return [reportOf(repository, hasNewTasks(), results), note].filter(Boolean).join('\n\n');
+  } finally {
+    if (hasNewTasks()) startQueue(context);
+  }
+}
 
 const WORK = { build, queue, cancel, status };
 
