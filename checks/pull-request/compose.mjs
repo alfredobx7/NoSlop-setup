@@ -35,6 +35,8 @@ function withoutAiNames(text) {
 
 const asCode = (text) => `\`${withoutAiNames(plain(text).replaceAll('`', "'"))}\``;
 
+export const findingLines = (findings) => findings.map((finding) => `- ${asCode(finding)}`);
+
 const remainingLines = (remaining) =>
   remaining.length === 0
     ? []
@@ -44,7 +46,7 @@ const remainingLines = (remaining) =>
         '',
         'The review found nothing serious. These did not stop the change:',
         '',
-        ...remaining.map((finding) => `- ${asCode(finding)}`),
+        ...findingLines(remaining),
       ];
 
 const protectedLines = (files) =>
