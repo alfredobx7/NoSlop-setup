@@ -120,6 +120,24 @@ test('a no goes back to the agent, and no judgement stops the work', async () =>
   await assert.rejects(nothing.steps.judge(BUILD), /No answer from the reviewer/);
 });
 
+test('text from the sandbox cannot give the task another sandbox', async () => {
+  const other = BOX.replaceAll('1', '9');
+  const call = async (_script, _args, onLine) => {
+    onLine(`Private task: ${BOX}. Continue with --resume ${BOX}.`);
+    onLine(`Private task: ${other}. Continue with --resume ${other}.`);
+    return { exitCode: 1, output: 'The time ran out' };
+  };
+  const steps = stepsFor({ call, updateMain: () => {}, comparedBranch: () => 'origin/main' });
+  for (const [step, box, expected] of [
+    ['tests', undefined, [{ box: BOX }]],
+    ['code', BOX, []],
+  ]) {
+    const saved = [];
+    await assert.rejects(steps[step]({ ...BUILD, box }, (change) => saved.push(change)));
+    assert.deepEqual(saved, expected);
+  }
+});
+
 test('the agents run only the tests of their change, because the gatekeeper runs all of them', async () => {
   for (const step of ['tests', 'code']) {
     const { calls, steps } = scene();

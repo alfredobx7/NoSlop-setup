@@ -25,13 +25,16 @@ function demandGreen({ exitCode, output }) {
 }
 
 function letAgentWork(call, { agent, box }, text, save) {
+  let isKnown = Boolean(box);
   const limit = agent === 'claude' ? ['--limit', MOST_DOLLARS] : [];
   const place = box ? ['--resume', box] : [];
   return withTaskFile(text, async (file) => {
     const args = ['--agent', agent, '--minutes', MINUTES, ...limit, ...place, '--task', file];
     const remember = (line) => {
       const [, made] = BOX.exec(line) ?? [];
-      if (made && made !== box) save({ box: made });
+      if (!made || isKnown) return;
+      isKnown = true;
+      save({ box: made });
     };
     return demandGreen(await call('work', args, remember));
   });
