@@ -79,7 +79,7 @@ export function verifyDraft(repository, setup) {
 export function requireChangeable(repository, setup) {
   if (setup?.draft && existsSync(`${setup.draft.folder}.active.json`)) {
     throw new Error(
-      `This private setup was approved as a whole, so nothing in it can change. To choose something else, run flow.mjs draft in ${setup.draft.source}, and go through the steps there. This one keeps working until then.`,
+      `This private setup was approved as a whole, so nothing in it changes this way. For a hook or another rule, ask the agent to prepare it with the tool rules, and approve it in your own terminal. For another reviewer, agent or sandbox, run flow.mjs draft in ${setup.draft.source}, and go through the steps there. This one keeps working until then.`,
     );
   }
   if (isPersonal(setup?.records.consent) && !setup.records['agent-sandbox']) return;

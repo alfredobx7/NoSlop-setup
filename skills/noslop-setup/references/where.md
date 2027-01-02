@@ -26,6 +26,17 @@ Follow the steps in the project folder. With `personal`:
 
 Follow [private setup](private-setup.md) in the folder that is printed. The copy follows main: when a new task starts, the tool `build` fetches the newest main and lays the same approved rules on top, without new proofs. A task that is under way gets the new code when it goes on. Without main on GitHub the copy follows main on this computer. It stops and changes nothing when main has another version of a file that is a rule of the copy or that decides how code is judged, such as `checks/` or the settings of a lint tool, and when the history of main was changed. The same holds for the files of this skill. Settings inside files such as `package.json`, `pyproject.toml` and `.npmrc` follow main, as everywhere else, unless the setup changed those files itself. Then every later change of them on main stops the copy, and so it is for `.gitignore`. When the copy has stopped like this, run `flow.mjs draft --from <the old copy>` in the project. It makes a new copy with the same answers, and every proof is done again. Remove the old copy only after a yes, and only when no task in it is unfinished. Never edit files in the copy by hand, because an interrupted move replaces them.
 
+### Change the rules of a copy
+
+Only the user changes the rules, and nobody edits them by hand. When the user asks for another hook or lint rule, the agent in chat prepares it with the tool `rules`. That changes nothing. It answers with a command, and the user runs it in an own terminal. The command shows the whole change and waits for `yes`. Then it runs the checks with the new rules. If they are not green, or if the command is interrupted, the old rules are in force again. Nothing is sent to GitHub.
+
+- Never run the command for the user. It refuses to start outside a terminal.
+- It waits until no task is running. A task that goes on later is judged by the new rules, also when its code was approved but has not become a pull request yet.
+- Another reviewer, sandbox or agent has to be proven with the agents. Use `flow.mjs draft --from <the old copy>` for that, and for a newer version of this skill.
+- A proposal can change the settings of lint tools, and in `checks/` only `settings.json`, `own-hooks.json` and your own lint rules in `rules/`. The programs that judge and the other rules come with the skill.
+- A proposal cannot change the files that lock the agent, such as `.claude/settings.json` and `.mcp.json`. Only a hook that is turned on or off changes them.
+- Lists of packages, such as `package.json`, belong to the project and cannot be changed here.
+
 ### From a copy to a pull request
 
 The gatekeeper judges in the copy. After the approval, the tool `build` makes one new commit of the newest main that the task was built on and the files that the task changed. It has the same author and text, and nothing of the environment. The branch is pushed from the project, and the pull request is opened with `gh`. Without `gh` the user gets a link.

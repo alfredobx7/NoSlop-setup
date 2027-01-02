@@ -10,6 +10,7 @@ export function mayUseOnHost(input, fs, path) {
       'mcp__noslop__cancel',
       'mcp__noslop__status',
       'mcp__noslop__terminal',
+      'mcp__noslop__rules',
     ],
   ];
   const commands = [

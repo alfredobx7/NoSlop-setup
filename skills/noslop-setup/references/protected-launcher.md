@@ -58,9 +58,10 @@ With the gatekeeper, the step `agent-hooks` connects the tool `build` to Claude 
 - The sandbox of a task is turned off when the work ends, and it starts again when the task goes on.
 - Personal files are hidden between two marks in `.git/info/exclude`. When the choices move to the project, that block is taken away, and so is the line `/.codex/hooks.json`, which older versions wrote without marks.
 - The tool `terminal` runs one command for the agent in chat in the closed sandbox for tests, with a new copy of the last commit. It has no network, and files with secrets are left out. Nothing it does reaches the project. A command may take 10 minutes.
+- The tool `rules` prepares a change of the rules of a private copy. [Only the user approves it](where.md#change-the-rules-of-a-copy), in an own terminal.
 - The tool `status` shows where every task is. The records are in `noslop/builds` in the git folder.
 - Each run of Claude Code in the sandbox may use USD 2, and every run at most 30 minutes. Tell the user before the first task.
-- The guard opens reading, searching the web, skills, other agents under the same guard, documents (`.md` and `.rst`), the tools `build`, `queue`, `cancel`, `status` and `terminal` of this setup, and a few fixed git commands such as `git status`. Code, files with secrets, and instructions to agents stay closed. A document that `AGENTS.md` or `CLAUDE.md` names is an instruction. The agent cannot change the locked tests, the reviewer, the limits or the guard.
+- The guard opens reading, searching the web, skills, other agents under the same guard, documents (`.md` and `.rst`), the tools `build`, `queue`, `cancel`, `status`, `terminal` and `rules` of this setup, and a few fixed git commands such as `git status`. Code, files with secrets, and instructions to agents stay closed. A document that `AGENTS.md` or `CLAUDE.md` names is an instruction. The agent cannot change the locked tests, the reviewer, the limits or the guard.
 - Claude Code and Codex read the connection when a session starts, so start a new one after the setup. Codex reads `.codex/config.toml` only in a folder that the user trusts.
 
 The operator can still do each step by hand, as below.

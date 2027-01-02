@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { hasSameRules } from '../../templates/shared/checks/agents/rules-of-copy.mjs';
 import { changesBetween, readTree } from '../../templates/shared/checks/gatekeeper/git-data.mjs';
 import { demandNoRulesOfCopy } from '../../templates/shared/checks/gatekeeper/guarded-files.mjs';
+import { Stop } from '../../templates/shared/checks/gatekeeper/stop.mjs';
 import { isPartOf } from '../follow-main/newest-main.mjs';
 
 const PEOPLE = { AUTHOR: 'a', COMMITTER: 'c' };
@@ -39,10 +40,14 @@ const contentOf = (tree, paths) => paths.map((path) => [path, tree.get(path) ?? 
 
 export async function codeOnly(repository, { commit, now }) {
   const [, setupCommit, ...others] = repository.git('rev-list', '--parents', '--max-count=1', commit).split(' ');
-  const isOfThisCopy =
-    others.length === 0 && isPartOf(repository, setupCommit, now) && hasSameRules(repository, setupCommit, now);
+  const isOfThisCopy = others.length === 0 && isPartOf(repository, setupCommit, now);
   if (!isOfThisCopy) {
     throw new Error('Nothing was handed over: the approved commit does not build on the approved rules of this copy.');
+  }
+  if (!hasSameRules(repository, setupCommit, now)) {
+    throw new Stop(
+      'The user has approved other rules since this commit was approved, so it has to be judged again. Put the work on top of the newest base, and follow the new rules.',
+    );
   }
   const main = repository.commitOf(`${setupCommit}^1`);
   const tree = readTree(repository, commit);
