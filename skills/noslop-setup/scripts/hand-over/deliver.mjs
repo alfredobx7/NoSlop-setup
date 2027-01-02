@@ -1,4 +1,5 @@
 import { readGit } from '../../templates/shared/checks/gatekeeper/git-data.mjs';
+import { markHandedOver } from '../project-side/handed-over.mjs';
 
 const NO_COMMIT = '0'.repeat(40);
 const MOST_MILLISECONDS = 15 * 60 * 1000;
@@ -30,6 +31,7 @@ export function withCodeIn(source, copy, { code, name }, work) {
 export function makeLocalBranch(source, { code, name }) {
   const found = source.commitOf(branchRef(name));
   demandSameOrNone(found, code, name, 'the project');
+  markHandedOver(source, code, branchRef(name));
   if (found === null) source.git('update-ref', branchRef(name), code, NO_COMMIT);
 }
 
@@ -46,6 +48,7 @@ export function pushBranch(source, { code, name }) {
   const found = commitOnGitHub(source, name);
   demandSameOrNone(found, code, name, 'GitHub');
   if (found === null) {
+    markHandedOver(source, code, branchRef(name));
     source.gitBytes(MOST_MILLISECONDS, 'push', '--no-follow-tags', 'origin', `${code}:${branchRef(name)}`);
   }
 }

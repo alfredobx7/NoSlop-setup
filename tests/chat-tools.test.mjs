@@ -32,6 +32,8 @@ const ALLOWED = [
 ];
 
 const STOPPED = [
+  ['apply_patch', patch('*** Add File: docs/plan.md', '+Text', '\u0085*** Add File: .git/hooks/pre-push', '+x')],
+  ['Write', file('docs/plan\u0085.md')],
   ['Read', file('.env')],
   ['Read', file('deep/.env.local')],
   ['Read', file('.ENV')],

@@ -4,10 +4,17 @@ export async function maySetUpOnHost(input, fs, path) {
       ? folder
       : withGit(path.dirname(folder));
   const root = withGit(process.env.CLAUDE_PROJECT_DIR || input.cwd || process.cwd());
-  const file = path.join(root, '.git', 'noslop', 'lock.json');
-  if (!fs.existsSync(file)) return false;
-  const lock = JSON.parse(fs.readFileSync(file, 'utf8'));
   const { pathToFileURL } = await import('node:url');
-  const { maySetUp } = await import(pathToFileURL(path.join(lock.scripts, 'early-lock', 'may-set-up.mjs')).href);
-  return maySetUp(input, { ...lock, root });
+  const states = [
+    ['lock.json', 'may-set-up.mjs', 'maySetUp'],
+    ['opened.json', 'may-write-code.mjs', 'mayWriteCode'],
+  ];
+  for (const [name, program, may] of states) {
+    const file = path.join(root, '.git', 'noslop', name);
+    if (!fs.existsSync(file)) continue;
+    const state = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const rules = await import(pathToFileURL(path.join(state.scripts, 'early-lock', program)).href);
+    if (rules[may](input, { ...state, root })) return true;
+  }
+  return false;
 }

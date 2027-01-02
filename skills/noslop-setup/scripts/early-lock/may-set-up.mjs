@@ -6,7 +6,7 @@ const BETWEEN_COMMANDS = { Bash: ' && ', PowerShell: '; ' };
 const WORDS = /^(?: (?:"[\p{L}\p{N} .,:;!?()+=@/_|<>*{}#&'[\]-]*"|[A-Za-z0-9_.,/:=-]+))*$/u;
 const FOR_THE_USER = [' --command', ' --project'];
 const TRY_LOCK = ' try-lock';
-const UNLOCK = /(^| )"?unlock"?( |$)/;
+const UNLOCK = /(^| )"?(unlock|remove-lock)"?( |$)/;
 
 const isIn = (folder, cwd) => existsSync(cwd) && relative(realpathSync.native(folder), realpathSync.native(cwd)) === '';
 

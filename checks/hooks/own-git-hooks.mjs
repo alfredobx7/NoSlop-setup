@@ -10,13 +10,13 @@ import { Stop } from './stop.mjs';
 const CLIENT_HOOK =
   /^(applypatch-msg|pre-applypatch|post-applypatch|pre-commit|pre-merge-commit|prepare-commit-msg|commit-msg|post-commit|pre-rebase|post-checkout|post-merge|pre-push|post-rewrite|pre-auto-gc)$/;
 
-const folderFor = (repository) => {
+export const ownHooksFolder = (repository) => {
   const { ownHooks } = projectSettingsNow(repository);
   return ownHooks ? join(repository.folder, ownHooks) : null;
 };
 
 export function ownHookNames(repository) {
-  const folder = folderFor(repository);
+  const folder = ownHooksFolder(repository);
   return folder && existsSync(folder) ? readdirSync(folder).filter((name) => CLIENT_HOOK.test(name)) : [];
 }
 
@@ -33,7 +33,7 @@ export function runOwnHook(repository, name, args, input) {
   if (!ownHookNames(repository).includes(name)) {
     return;
   }
-  const path = join(folderFor(repository), name);
+  const path = join(ownHooksFolder(repository), name);
   if (onlyOurHooksIn(process.env)) {
     throw new Stop(`The gatekeeper never runs the project's own hook ${path}. Let a person push this commit.`);
   }

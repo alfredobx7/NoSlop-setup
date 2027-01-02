@@ -28,11 +28,30 @@ node "<skill>/scripts/flow.mjs" done confirm --answer "<words>"
 - Everything else that installs, writes code or runs a free command is for the user: show the exact command, and let the user run it in an own terminal. That goes for programs, packages, `done tests-today --command`, `git init`, `--project` and the files that the checks need.
 - Never look for a way around the lock. If a step cannot be done, say so.
 
-The lock ends by itself when the setup is ready. The guard that the user chose for the agents then takes over, and with `copy` the project folder is as it was before. When the user chooses `--agents none`, the code of the project runs directly on the computer, so the setup stops after the consent until the user has opened the lock in an own terminal with `flow.mjs unlock`. The same command opens it when the user wants to stop a setup halfway. Never run it for the user.
+The lock ends by itself when the setup is ready. The guard that the user chose for the agents then takes over, and with `copy` nothing is left in the project folder except [its git hooks](#the-git-hooks-from-the-first-answer). When the user chooses `--agents none`, the code of the project runs directly on the computer, so the setup stops after the consent until the user has taken the lock away in an own terminal with `flow.mjs remove-lock`. The same command is for a user who wants to stop a setup halfway. Never run it for the user, and never suggest it to get work done: a step that cannot be done is a fault in the setup, so say so and stop.
 
 If the folder of this skill was moved or removed during a setup, put it back in the same place and go on. Otherwise the user deletes the entry with the text `The agent is locked while NoSlop is being set up` in `.claude/settings.local.json` and `.codex/hooks.json`, and the file `noslop/lock.json` in the git folder.
 
-A file with hooks that the project already shares in git is never changed. That agent is then not locked, and the program says so. Tell the user. The setup goes on with the other agent, or when the user has opened the lock with `flow.mjs unlock`.
+A file with hooks that the project already shares in git is never changed. That agent is then not locked, and the program says so. Tell the user. The setup goes on with the other agent, or when the user has taken the lock away with `flow.mjs remove-lock`.
+
+### When the user wants the agent to write in the project
+
+The user runs `flow.mjs unlock` in an own terminal. For 30 minutes the agents can write code files in the project folder. It works in a project folder where an agent is locked, when the setup is ready or runs in a locked folder of its own. While a setup with `shared` is under way it is refused, because its steps could run what the agent wrote. For the same reason, after an opening only the user can choose `shared` and run steps in the project folder itself, also when the lock is closed again. Nothing else opens:
+
+- The agents still cannot run commands, commit, push, change a hook or write in `.git`, `checks/`, folders that start with a dot, the folder of the project's own git hooks, files with secrets or instructions, or files that Windows starts as programs.
+- The code is not approved by this. It stays in the project folder, and a push of it is stopped.
+- After 30 minutes the lock closes by itself, and `flow.mjs lock` closes it at once. What was written stays. The user can open it again.
+
+### The git hooks from the first answer
+
+The project folder gets its git hooks together with the lock, before anything else. They stay when the lock is opened or taken away.
+
+- `pre-push` stops every commit that the gatekeeper has not approved for exactly that branch, also for the user. Commits that are on GitHub already can be pushed again, but not to main. A person can send the first commits to an empty project on GitHub.
+- With `personal`, `copy` and `both`, `pre-commit` stops agents from committing in the project folder.
+- When the setup is ready, `personal`, `copy` and `both` keep them when the user chose `check-push` and `check-commit`. With only `protect-main`, only a push to main is stopped. With `shared`, the hooks of the checks replace them.
+- Hooks that an earlier setup left behind are replaced. A hook of the project itself, or `core.hooksPath`, is never changed. The program then says that the project is not guarded, and the setup is not ready until the user has chosen: take the own hooks away, or go on without the guard with `flow.mjs without-hooks --answer "<words>"`. With such hooks, the user runs `do branch` and `do commit`, because the hooks run code of the project.
+- When the user stops using NoSlop, `flow.mjs remove-lock` names the files of the guard, and the user deletes them.
+- Never rename, remove or go around these hooks, and never ask the user to do it to get further.
 
 ## Shared
 
@@ -47,7 +66,7 @@ With `personal` and `both` the project folder is connected when the setup is rea
 - The guard is written in `.claude/settings.local.json` and `.codex/hooks.json`, and the connection to the tool `build` in `.mcp.json` and `.codex/config.toml`. Git ignores them on this computer. If the project already shares one of them in git, the step `consent` stops and changes nothing. Ask the user to take it out of git, or to choose `copy`.
 - From then on the agents can only read in the project folder. They get code written with [the tool `build`](protected-launcher.md#from-chat-to-pull-request). Say this before the user chooses.
 - The user starts a new chat in the project folder, because the connection is read when a session starts.
-- The git hooks that the user chose work in the locked folder. They are not added to the project folder.
+- The git hooks that the user chose work in the locked folder. The project folder has [its own two](#the-git-hooks-from-the-first-answer).
 - These places need an agent. Without one, choose `copy` or `shared`.
 
 ## In a copy

@@ -5,6 +5,7 @@ import { createDraft } from './draft.mjs';
 import { firstBroken } from './proofs.mjs';
 import { readOrForget, readSetup, saveSetup } from './record.mjs';
 import { nextStep } from './steps.mjs';
+import { problemWithHooks } from '../project-side/project-hooks.mjs';
 import { forgetPlace, placeInUse, problemWithProject } from '../project-side/project-side.mjs';
 
 const PLACES = {
@@ -13,7 +14,7 @@ const PLACES = {
   personal: `Only on this computer, and the agent works in the project folder as usual.
             The rules are kept in a locked folder outside the project. Only the code of the project reaches git.`,
   copy: `Only on this computer, in a separate folder. You open that folder and work with the agent there.
-            The project folder is left as it was, and no agent is guarded in it.`,
+            No agent is guarded in the project folder. Its git hooks still stop code that was not approved, when the user chose them.`,
   both: `Only on this computer, and the agent may work in the project folder or in the separate folder.
             Both use the same locked rules, so the setup is done once.`,
 };
@@ -81,5 +82,7 @@ export function brokenPlace(setup) {
   const inCopy = setup.copy ? problemWithCopy(setup.copy) : null;
   if (inCopy) return { name: 'copy', problem: inCopy };
   const inProject = problemWithProject(setup);
-  return inProject ? { name: 'project', problem: inProject } : null;
+  if (inProject) return { name: 'project', problem: inProject };
+  const inHooks = problemWithHooks(setup);
+  return inHooks ? { name: 'project', problem: inHooks } : null;
 }

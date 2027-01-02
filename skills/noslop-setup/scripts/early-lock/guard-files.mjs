@@ -5,8 +5,16 @@ import { hideFromGit, showToGit } from '../hidden-files.mjs';
 import { parse, write } from '../merge.mjs';
 import { readToExtend, writeInside } from '../stay-inside.mjs';
 
+const LOCKED = 'Direct host tools are blocked by NoSlop';
+const SETTINGS = ['.claude/settings.json', '.claude/settings.local.json', '.codex/hooks.json'];
+
 const isInGit = (repository, file) => repository.tryGit('ls-files', '--error-unmatch', '--', file) !== null;
 const isGuarded = (repository, file) => isEarlyGuard({ command: readToExtend(repository.folder, file) });
+
+export const guardsInForce = (repository) =>
+  SETTINGS.map((file) => readToExtend(repository.folder, file)).filter(
+    (text) => text?.includes(LOCKED) || isEarlyGuard({ command: text }),
+  );
 
 function withGuards(text, file, guards) {
   const { hooks = {}, ...rest } = parse(text, file);

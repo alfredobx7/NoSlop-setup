@@ -3,14 +3,17 @@ import { dirname, join } from 'node:path';
 import { SettingsError } from '../settings.mjs';
 import { settingsFor } from '../settings-for.mjs';
 import { GIT, hooksIn } from './catalog.mjs';
+import { GUARD_SIGN } from './hook-text.mjs';
 
 const HOOK_FILE = 'pre-push';
 export const OUR_HOOK = /NoSlop|git-hook\.mjs/;
 
+const runsTheChecks = (text) => OUR_HOOK.test(text) && !text.includes(GUARD_SIGN);
+
 export function areGitHooksOn(repository) {
   const folder = repository.git('rev-parse', '--path-format=absolute', '--git-path', 'hooks');
   return [join(folder, HOOK_FILE), join(dirname(folder), HOOK_FILE)].some(
-    (path) => existsSync(path) && OUR_HOOK.test(readFileSync(path, 'utf8')),
+    (path) => existsSync(path) && runsTheChecks(readFileSync(path, 'utf8')),
   );
 }
 

@@ -68,9 +68,9 @@ test('the project tells where its environment is, and never starts a second one 
 });
 
 test('a setup of an earlier version is moved aside when the new one is ready', async (t) => {
-  const { folder } = await ready(t, 'personal', ({ project }) =>
-    project.write('.git/noslop/setup.json', JSON.stringify({ path: 'new', mainBranch: 'main', records: {} })),
-  );
+  const earlier = JSON.stringify({ path: 'new', mainBranch: 'main', records: {} });
+  const before = ({ project }) => project.write('.git/noslop/setup.json', earlier);
+  const { folder } = await ready(t, 'personal', { before });
   const files = readdirSync(join(folder, '.git/noslop'));
   assert.equal(files.includes('setup.json'), false);
   assert.equal(files.filter((file) => file.startsWith('setup.json.before-')).length, 1);

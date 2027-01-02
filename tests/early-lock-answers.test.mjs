@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
-import { openWhenReady, unlock, unlockAsUser } from '../skills/noslop-setup/scripts/early-lock/early-lock.mjs';
+import { openWhenReady, endLock, endLockAsUser } from '../skills/noslop-setup/scripts/early-lock/early-lock.mjs';
 import { Repository } from '../skills/noslop-setup/templates/shared/checks/git.mjs';
 import {
   FLOW,
@@ -26,8 +26,8 @@ test('made-up answers never make a locked agent run free code', (t) => {
   assert.equal(flow('done', 'consent', ...NO_AGENT, ...WORDS).status, 0);
   const refused = addChecks(place);
   assert.equal(refused.status, 1);
-  assert.match(refused.output, /unlock/);
-  assert.match(flow('sandbox', '--use', 'none', ...WORDS).output, /unlock/);
+  assert.match(refused.output, /remove-lock/);
+  assert.match(flow('sandbox', '--use', 'none', ...WORDS).output, /remove-lock/);
   project.write(
     'checks/settings.json',
     JSON.stringify({
@@ -126,16 +126,16 @@ test('the guard of an earlier setup stays when the user opens the lock', (t) => 
   const lasting = { hooks: [{ type: 'command', command: 'echo "Direct host tools are blocked by NoSlop"' }] };
   assert.equal(mayRun('npm install'), false);
   project.write(CLAUDE, JSON.stringify({ hooks: { PreToolUse: [early, lasting] } }));
-  unlock(new Repository(folder));
+  endLock(new Repository(folder));
   assert.deepEqual(JSON.parse(project.read(CLAUDE)).hooks.PreToolUse, [lasting]);
 });
 
-test('only a written yes opens the lock', async (t) => {
+test('only a written yes takes the lock away', async (t) => {
   const { folder, mayRun } = scene(t, 'personal');
-  const answer = (text) => unlockAsUser(new Repository(folder), { ask: async () => text, show: () => {} });
+  const answer = (text) => endLockAsUser(new Repository(folder), { ask: async () => text, show: () => {} });
   assert.match(await answer(''), /still locked/);
   assert.equal(mayRun('npm install'), false);
-  assert.match(await answer('yes'), /is open/);
+  assert.match(await answer('yes'), /is gone/);
   assert.equal(existsSync(join(folder, CLAUDE)), false);
 });
 

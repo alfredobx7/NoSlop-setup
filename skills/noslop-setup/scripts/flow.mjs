@@ -6,12 +6,15 @@ import { doFixedStep } from './early-lock/fixed-steps.mjs';
 import {
   demandLock,
   demandMainFolder,
+  demandPersonAfterOpening,
   lockAgents,
   lockNote,
   openWhenReady,
-  unlockAsUser,
+  projectOf,
+  endLockAsUser,
   WITHOUT_LOCK,
 } from './early-lock/early-lock.mjs';
+import { closeWriting, openAsUser } from './early-lock/opening.mjs';
 import { changeHooks } from './flow/change-hooks.mjs';
 import { readStarted, record, start } from './flow/change.mjs';
 import { changeSandbox } from './flow/change-sandbox.mjs';
@@ -21,6 +24,7 @@ import { firstBroken } from './flow/proofs.mjs';
 import { readOrForget } from './flow/record.mjs';
 import { nextStep } from './flow/steps.mjs';
 import { brokenPlace, chooseWhere, whereQuestion } from './flow/where.mjs';
+import { goWithoutHooks } from './project-side/without-hooks.mjs';
 import { placeInUse, whereItIs } from './project-side/project-side.mjs';
 import { CHECKS } from './update/check-files.mjs';
 import { readList } from './update/installed-files.mjs';
@@ -38,7 +42,12 @@ Keeps the setup in order. A step that can be proven is proven here, and cannot b
                                      The reserve reviews only when the reviewer gives no answer.
   done placement --keep <private|local-main|share> --answer <words>
   try-lock                           Must be refused. That shows that the agent in chat is locked.
-  unlock                             Opens the lock. Only the user can run it, in an own terminal.
+  unlock                             Lets the agent write code for 30 minutes, and nothing else. Every check still holds.
+                                     Only the user can run it, in an own terminal.
+  lock                               Closes it at once. What was written stays.
+  remove-lock                        Takes the lock away, to stop a setup or to go on without an agent that is guarded.
+                                     Only the user can run it, in an own terminal.
+  without-hooks --answer "<words>"    The user keeps the project's own git hooks, and goes on without the guard there.
   do <branch, hooks, commit --text "<message>", check or reviewer --reviewer <name> --agents <claude or codex>>
                                      The fixed steps that the locked agent may run.
   start [--again] [--main <branch>]  Choose the path from what the project holds. --again starts over.
@@ -118,7 +127,7 @@ function begin(repository, command, startSetup) {
   demandMainFolder(repository);
   const setup = startSetup();
   console.log(`${describe(setup, brokenPlace(setup))}${keptNote(repository)}`);
-  console.log(`\n${lockAgents(repository, locksFor(repository, command, setup))}`);
+  console.log(`\n${lockAgents(repository, locksFor(repository, command, setup), setup)}`);
   return 0;
 }
 
@@ -166,9 +175,22 @@ async function main() {
   }
   if (
     values.help ||
-    !['where', 'draft', 'start', 'status', 'do', 'try-lock', 'unlock', 'done', 'decline', 'hooks', 'sandbox'].includes(
-      command,
-    )
+    ![
+      'where',
+      'draft',
+      'start',
+      'status',
+      'do',
+      'try-lock',
+      'unlock',
+      'lock',
+      'remove-lock',
+      'without-hooks',
+      'done',
+      'decline',
+      'hooks',
+      'sandbox',
+    ].includes(command)
   ) {
     console.log(HELP);
     return values.help ? 0 : 1;
@@ -183,6 +205,7 @@ async function main() {
   }
   const repository = openRepository();
   if (command === 'where') {
+    if (values.use === 'shared') demandPersonAfterOpening(repository);
     return begin(repository, command, () => chooseWhere(repository, values));
   }
   if (command === 'try-lock') {
@@ -190,7 +213,20 @@ async function main() {
     return 1;
   }
   if (command === 'unlock') {
-    console.log(await withPerson((person) => unlockAsUser(repository, person)));
+    console.log(await withPerson((person) => openAsUser(repository, person)));
+    return 0;
+  }
+  if (command === 'lock') {
+    console.log(closeWriting(repository));
+    return 0;
+  }
+  if (command === 'remove-lock') {
+    console.log(await withPerson((person) => endLockAsUser(repository, person)));
+    return 0;
+  }
+  if (command === 'without-hooks') {
+    demandLock(repository);
+    console.log(goWithoutHooks(projectOf(repository), values));
     return 0;
   }
   if (command === 'do') {

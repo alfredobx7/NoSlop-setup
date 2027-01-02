@@ -1,4 +1,4 @@
-export function mayUseOnHost(input, fs, path) {
+export function mayUseOnHost(input, fs, path, filesOfPatch) {
   const given = input.tool_input ?? {};
   const cwd = input.cwd ?? process.cwd();
   const open = [
@@ -31,6 +31,7 @@ export function mayUseOnHost(input, fs, path) {
   const isPlain = (place) =>
     typeof place === 'string' &&
     place === place.trim() &&
+    !/[\p{C}\p{Zl}\p{Zp}]|(?! )\p{Zs}/u.test(place) &&
     !/^(~|[/]{2})/.test(slashed(place)) &&
     isUsable(path.resolve(cwd, place));
   const realPlace = (place) => {
@@ -91,12 +92,6 @@ export function mayUseOnHost(input, fs, path) {
       !parts.some((part) => part.startsWith('.') || closed.includes(part)) &&
       !isNamedInInstructions(realPlace(place))
     );
-  };
-  const filesOfPatch = (patch) => {
-    const marks = patch
-      .split(/\r?\n/)
-      .filter((line) => /^\s*\*\*\* (?!(Begin|End) Patch\s*$|End of File\s*$)/.test(line));
-    return marks.map((line) => /^\s*\*\*\* (?:(?:Add|Update|Delete) File|Move to): (.+)$/.exec(line)?.[1].trim());
   };
   const rules = {
     Read: () => mayRead(given.file_path ?? '.'),

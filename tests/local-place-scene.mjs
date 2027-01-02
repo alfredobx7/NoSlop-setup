@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { bindToRules, proveSandboxes } from '../skills/noslop-setup/scripts/flow/sandboxes-first.mjs';
@@ -45,15 +46,15 @@ export function localPlace(t, use, files = {}) {
     const setup = setupIn(place.copy);
     saveSetup(copy, { ...setup, records: { ...setup.records, [name]: { state: 'done', ...record } } });
   };
-  const consent = (agents = 'claude', sandbox = 'docker') =>
-    inCopy('done', 'consent', '--hooks', 'none', '--agents', agents, '--sandbox', sandbox, ...WORDS);
+  const consent = (agents = 'claude', sandbox = 'docker', hooks = 'none') =>
+    inCopy('done', 'consent', '--hooks', hooks, '--agents', agents, '--sandbox', sandbox, ...WORDS);
   const answerQuestions = () => {
     done(...RETELL.slice(1));
     for (const step of ['confirm', 'stack', 'choices']) done(step, ...WORDS);
   };
-  const upToSandboxes = () => {
+  const upToSandboxes = (hooks) => {
     answerQuestions();
-    assert.equal(consent().status, 0);
+    assert.equal(consent('claude', 'docker', hooks).status, 0);
     done('branch');
     return done('reviewer', '--reviewer', 'review-box', '--reserve', 'second-box', ...WORDS);
   };
@@ -68,6 +69,10 @@ export async function installRules(box) {
   assert.equal(added.status, 0, added.output);
   done('checks');
   save('sandbox');
+  if (setupIn(copy.folder).records.consent.hooks.length > 0) {
+    execFileSync(process.execPath, ['checks/hooks/turn-on.mjs'], { cwd: copy.folder, env, stdio: 'pipe' });
+    save('git-hooks');
+  }
   done('agent-hooks');
   copy.git('add', '--all');
   copy.git('commit', '--quiet', '-m', 'Install checks');
@@ -88,10 +93,10 @@ export const changeSettings = ({ copy }, change) => {
   writeFileSync(file, JSON.stringify(change(JSON.parse(copy.read('HEAD', 'checks/settings.json')))));
 };
 
-export async function ready(t, use, before = () => undefined) {
+export async function ready(t, use, { before = () => undefined, hooks = 'none' } = {}) {
   const box = localPlace(t, use);
   before(box);
-  box.upToSandboxes();
+  box.upToSandboxes(hooks);
   await box.proveBoxes();
   await installRules(box);
   const report = await finishSetup(box);
