@@ -5,6 +5,7 @@ import { PERSONAL_PLACE } from '../personal-settings.mjs';
 import { SETTINGS_FILE } from '../settings.mjs';
 import { placeInMemory } from './memory.mjs';
 import { makeNewFile } from './new-file.mjs';
+import { warningFor } from './protected-files.mjs';
 import { withReviewFolder } from './review-folder.mjs';
 import { allReviewers, isSameSandbox } from './reviewer-settings.mjs';
 import { asStop, NotJudged, Stop, warn } from './stop.mjs';
@@ -43,7 +44,7 @@ const isFirstCorrection = ({ repository, task, started }) =>
   makeNewFile(placeInMemory(repository, 'sent-back', `${task}.json`), `${JSON.stringify({ started })}\n`);
 
 function judgeAnswer(facts, { verdict, result, who }) {
-  const { task, commit, attempt, attempts } = facts;
+  const { task, commit, attempt, attempts, protectedFiles } = facts;
   const problem = whyItFailed(result);
   const { isApproved, needsFix, saysFix, minor } = verdict.read(result.stdout);
   const report = verdict.hideWord(result.stdout);
@@ -54,7 +55,7 @@ function judgeAnswer(facts, { verdict, result, who }) {
         report,
       );
     }
-    const message = `The task "${task}" is approved: the checks are green and ${who} found nothing that must change in the commit ${commit}. A person reads the report and merges exactly this commit.`;
+    const message = `The task "${task}" is approved: the checks are green and ${who} found nothing that must change in the commit ${commit}.${warningFor(protectedFiles)} A person reads the report and merges exactly this commit.`;
     return { result: 'approved', commit, message, output: report, minor };
   }
   if (!problem && needsFix) {
