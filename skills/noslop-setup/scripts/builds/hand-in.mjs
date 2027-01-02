@@ -37,10 +37,13 @@ export const HAND_IN_TOOL = {
 const MOST_STARTS = 5;
 const isText = (value) => typeof value === 'string' && value.trim() !== '';
 
-function demandHandIn(known, { files, message, approval }) {
+function demandFileNames(files) {
   if (!Array.isArray(files) || files.length === 0 || !files.every(isText) || new Set(files).size < files.length) {
     throw new Error('Name each file of the change once in "files".');
   }
+}
+
+function demandHandIn(known, { message, approval }) {
   if (!isText(message)) throw new Error('Give the text of the pull request in "message".');
   if (!isApproval(approval)) throw new Error(`Nothing was handed in, because the user has not approved it. ${RETELL}`);
   if (known && !known.isHandIn) throw new Error('This name belongs to another task. Use a new name.');
@@ -57,8 +60,11 @@ function demandNewChecks({ folder }) {
   );
 }
 
-async function prepare(repository, { name, files, message, approval }) {
+export async function prepare(repository, { name, message, approval }, change) {
   demandNewChecks(repository);
+  if (waitingTasks(repository).some((task) => task.name === name)) {
+    throw new Error('This name belongs to another task. Use a new name.');
+  }
   const release = await claimTurn(repository, name);
   if (!release) {
     const running = (await runningTask(repository)) ?? 'Another task';
@@ -66,11 +72,11 @@ async function prepare(repository, { name, files, message, approval }) {
   }
   try {
     const known = readBuild(repository, name);
-    demandHandIn(known, { files, message, approval });
-    demandFiles(new Repository(projectFolder(repository)), files);
+    demandHandIn(known, { message, approval });
+    if (change.files) demandFiles(new Repository(projectFolder(repository)), change.files);
     if (known) await giveNewRound(repository, name);
     const { starts = 0, refusedCommit } = known ?? {};
-    const fresh = { name, task: message, approval, files, isHandIn: true, state: 'collect' };
+    const fresh = { name, task: message, approval, ...change, isHandIn: true, state: 'collect' };
     saveBuild(repository, { ...fresh, starts: starts + 1, refusedCommit });
   } finally {
     await release();
@@ -78,10 +84,8 @@ async function prepare(repository, { name, files, message, approval }) {
 }
 
 export async function handIn(given, { repository, run }) {
-  if (waitingTasks(repository).some(({ name }) => name === given.name)) {
-    throw new Error('This name belongs to another task. Use a new name.');
-  }
-  await prepare(repository, given);
+  demandFileNames(given.files);
+  await prepare(repository, given, { files: given.files });
   await run(given.name);
   return [
     describe(readBuild(repository, given.name)),
@@ -95,7 +99,7 @@ export const collectStep = (repository) => async (build) => {
   return { state: 'judge', commit };
 };
 
-export const noteFor = (repository, { isHandIn, state }) =>
-  isHandIn && state === 'done'
+export const noteFor = (repository, { isHandIn, files, state }) =>
+  isHandIn && files && state === 'done'
     ? `The files are still unsaved in ${projectFolder(repository)}. After the merge the user puts them aside with git stash --include-untracked, and then gets the merged ones with git pull.`
     : undefined;

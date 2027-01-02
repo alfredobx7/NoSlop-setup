@@ -1,9 +1,18 @@
+import { Repository } from '../templates/shared/checks/git.mjs';
 import { sandboxSettings } from './sandbox-choice.mjs';
 import { parse, write } from './merge.mjs';
 
 const DEFAULT_BASE = 'origin/main';
 const SETTINGS = 'checks/settings.json';
 const PRIVATE_TOOLS = 'checks/tools.json';
+
+const PACKAGE_LIST = /(^|\/)package\.json$/i;
+const USES_PACKAGES = ['web', 'typescript'];
+
+const startsEmpty = ({ isCopy, project, kinds }) =>
+  Boolean(isCopy) &&
+  kinds.some((kind) => USES_PACKAGES.includes(kind)) &&
+  !new Repository(project).filesNow().some((file) => PACKAGE_LIST.test(file));
 
 const toText = (value) => `${JSON.stringify(value, null, 2)}\n`;
 
@@ -15,17 +24,18 @@ function readOwnCheck(text) {
   return { name: name.trim(), command: command.join('=').trim() };
 }
 
-function givenSettings({
-  'own-check': ownChecks,
-  'own-hooks': ownHooks,
-  tools,
-  tests,
-  'test-file': testFile,
-  build,
-  base,
-  screenshots,
-  hooks,
-}) {
+function givenSettings(options) {
+  const {
+    'own-check': ownChecks,
+    'own-hooks': ownHooks,
+    tools,
+    tests,
+    'test-file': testFile,
+    build,
+    base,
+    screenshots,
+    hooks,
+  } = options;
   return {
     ...(base ? { base } : {}),
     tools,
@@ -51,6 +61,7 @@ function chosenSandbox({ project, sandbox, ...options }, old = null) {
       install: options['sandbox-install'],
     },
     old,
+    startsEmpty({ project, ...options }),
   );
   return chosen || old ? { sandbox: chosen } : {};
 }
@@ -78,6 +89,7 @@ export function settingsFile(options) {
     base: DEFAULT_BASE,
     ...given,
     ...chosenSandbox(options),
+    ...(startsEmpty(options) ? { startsEmpty: true } : {}),
     screenshots: Boolean(given.screenshots),
   });
   return {

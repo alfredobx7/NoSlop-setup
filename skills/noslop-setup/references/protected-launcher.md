@@ -66,12 +66,25 @@ With the gatekeeper, the step `agent-hooks` connects the tool `build` to Claude 
   - A check that a person starts always runs the tests. Only the gatekeeper leaves them out.
   - A refused change stays in the project folder. Correct it and hand it in again with the same name, at most five times. The same change is not judged twice. Code can only be corrected while the user has the lock open.
   - It does not wait in the queue. While another task runs, it says so and does nothing.
+- The tool `packages` makes and changes [the package list](#packages).
 - The tool `status` shows where every task is. The records are in `noslop/builds` in the git folder.
 - Each run of Claude Code in the sandbox may use USD 2, and every run at most 30 minutes. Tell the user before the first task.
-- The guard opens reading, searching the web, skills, other agents under the same guard, documents (`.md` and `.rst`), the tools `build`, `queue`, `cancel`, `status`, `terminal`, `rules` and `hand_in` of this setup, and a few fixed git commands such as `git status`. Code, files with secrets, and instructions to agents stay closed. A document that `AGENTS.md` or `CLAUDE.md` names is an instruction. The agent cannot change the locked tests, the reviewer, the limits or the guard.
+- The guard opens reading, searching the web, skills, other agents under the same guard, documents (`.md` and `.rst`), the tools `build`, `queue`, `cancel`, `status`, `terminal`, `rules`, `hand_in` and `packages` of this setup, and a few fixed git commands such as `git status`. Code, files with secrets, and instructions to agents stay closed. A document that `AGENTS.md` or `CLAUDE.md` names is an instruction. The agent cannot change the locked tests, the reviewer, the limits or the guard.
 - Claude Code and Codex read the connection when a session starts, so start a new one after the setup. Codex reads `.codex/config.toml` only in a folder that the user trusts.
 
 The operator can still do each step by hand, as below.
+
+### Packages
+
+A package is a pull request of its own, before the code that uses it. In a project with pnpm or npm, or with no package list yet, call the tool `packages`.
+
+1. Show the user every package and script, what each is for, and ask for a yes.
+2. Call `packages` with a name, `add`, `dev`, `remove`, `scripts` and the text of the pull request. A program makes the lists in a closed container. It sees only the package lists of main, runs no scripts of the packages, and never chooses a version that is less than a day old, unless the settings of pnpm in the project make an exception. That needs pnpm 10.16 or newer. A project without a list also gets `.gitignore`, and pnpm.
+3. The answer has a command. The user reads the files and approves them with it, in an own terminal.
+4. Call `packages` again with the same name and the same values. The list is not made again, so it is exactly what the user approved. Every check, the tests and the reviewer judge it, and it becomes a pull request.
+5. After the merge the next task can use the packages. To run the project in the project folder, the user gets main and runs `pnpm install` or `npm ci` there.
+
+In a new project this is the first task, such as the test runner with the script `test`. Until the project has its first code or package list, the build and the tests are left out, and the report says so. Code without a package list is red when its commands need one. Give `test` a command that is also green without tests, such as `vitest run --passWithNoTests`. For other languages and package managers, give the package to `build` as a task of its own, and the user approves the files in the same way.
 
 ## Work
 

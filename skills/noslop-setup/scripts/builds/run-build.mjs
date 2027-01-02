@@ -15,6 +15,7 @@ import { startPrograms } from './programs.mjs';
 import { isFinished } from './describe.mjs';
 import { goOnWithQueue } from './go-on.mjs';
 import { collectStep, noteFor } from './hand-in.mjs';
+import { packagesStep } from './packages.mjs';
 import { putFirstInQueue } from './queue.mjs';
 import { readBuild, saveBuild } from './records.mjs';
 import { startInBackground } from './run-in-background.mjs';
@@ -68,7 +69,7 @@ function realSteps() {
     comparedBranch: () => comparedBranch(repository, mainNow()),
     isLocked,
     changedFiles,
-    collect: collectStep(repository),
+    collect: (build, save) => (build.packages ? packagesStep : collectStep)(repository)(build, save),
     handOver: (task) => handOver(repository, task),
   });
 }

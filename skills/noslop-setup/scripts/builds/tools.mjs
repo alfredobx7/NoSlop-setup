@@ -6,6 +6,7 @@ import { isChosen } from '../../templates/shared/checks/hooks/chosen.mjs';
 import { isProtected } from '../../templates/shared/checks/hooks/protected-branches.mjs';
 import { describe, isFinished } from './describe.mjs';
 import { HAND_IN_TOOL, handIn } from './hand-in.mjs';
+import { changePackages, PACKAGES_TOOL } from './packages.mjs';
 import { addToQueue, removeFromQueue, waitingTasks } from './queue.mjs';
 import { readBuild } from './records.mjs';
 import { recheckAll } from './recheck.mjs';
@@ -113,6 +114,7 @@ const toolsFor = (agents) => [
   },
   RULES_TOOL,
   HAND_IN_TOOL,
+  PACKAGES_TOOL,
   {
     name: 'status',
     description:
@@ -166,7 +168,8 @@ function checkedTask(given, { repository, agents }) {
   const complete = { ...asked, task: asked.task ?? saved?.task ?? waiting?.task };
   const problem = problemWith(complete, agents, saved);
   if (problem) throw new Error(problem);
-  if (saved?.isHandIn) throw new Error('This name belongs to files that were handed in. Use hand_in, or a new name.');
+  if (saved?.isHandIn)
+    throw new Error('This name belongs to files that were handed in. Use the same tool again, or a new name.');
   demandBranchName(repository, complete.name);
   if (waiting && waiting.task !== complete.task) throw new Error('This name belongs to another task. Use a new name.');
   const approval = waiting?.approval ?? complete.approval;
@@ -274,18 +277,27 @@ function rules(given, context) {
   return propose(context.repository, given);
 }
 
-async function handInFiles(given, context) {
+const withoutAgent = (work) => async (given, context) => {
   if (context.agents.length === 0) throw new Error(NEEDS_SETUP);
   if (!isName(given.name)) throw new Error('Give a name with small letters, digits and -.');
   demandBranchName(context.repository, given.name);
   try {
-    return await handIn(given, context);
+    return await work(given, context);
   } finally {
     startQueue(context);
   }
-}
+};
 
-const WORK = { build, hand_in: handInFiles, queue, cancel, status, terminal, rules };
+const WORK = {
+  hand_in: withoutAgent(handIn),
+  packages: withoutAgent(changePackages),
+  build,
+  queue,
+  cancel,
+  status,
+  terminal,
+  rules,
+};
 
 async function callTool({ name, arguments: given = {} }, context) {
   const answer = (message, isError) => ({

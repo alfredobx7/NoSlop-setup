@@ -11,7 +11,14 @@ import { AGENT_NAMES, dashboardNote } from './agent-hooks.mjs';
 import { demandLock, keepGuardsOutOfGit } from './early-lock/early-lock.mjs';
 import { readConsent, readConsentOr } from './consent.mjs';
 import { forTheProject, isPersonal, savePersonalSandbox } from './personal-choices.mjs';
-import { hasPrivateTools, needsOwnRuff, planFiles, settingsElsewhere, writeFiles } from './project-files.mjs';
+import {
+  hasPrivateTools,
+  ignoreInCopy,
+  needsOwnRuff,
+  planFiles,
+  settingsElsewhere,
+  writeFiles,
+} from './project-files.mjs';
 import { CHECKS, filesInChecks, olderChecks } from './update/check-files.mjs';
 import { addToList } from './update/installed-files.mjs';
 
@@ -37,6 +44,11 @@ It adds only the hooks and agents that the user said yes to in the step "consent
   --sandbox-setup <c>     Runs once as root in the image, such as "apt-get update && apt-get install -y git".
   --sandbox-install <c>   Installs the packages in the image, such as "npm ci".
   --screenshots           Visible changes need images. Try node checks/screenshot.mjs --test first.`;
+
+function isOwnCopy(project) {
+  const setup = readSetup(new Repository(project));
+  return Boolean(setup?.draft && setup.where);
+}
 
 const EVERYTHING = { hooks: HOOK_NAMES, agents: AGENT_NAMES, sandbox: 'docker' };
 
@@ -81,6 +93,7 @@ function readOptions() {
     ...(values.list ? readConsentOr(EVERYTHING, project) : readConsent(project)),
     kinds,
     project,
+    isCopy: isOwnCopy(project),
     tools,
     toolsAreChosen: values.tools !== undefined,
   };
@@ -158,6 +171,7 @@ try {
     );
   }
   if (!options.list) {
+    if (options.isCopy) ignoreInCopy(new Repository(options.project));
     if (isPersonal(options)) keepSandboxHere(options);
     const isThere = (file) => existsSync(resolve(options.project, file));
     addToList({

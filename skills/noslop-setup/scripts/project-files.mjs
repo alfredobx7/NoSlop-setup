@@ -7,6 +7,7 @@ import { privateToolsFile, settingsFile } from './check-settings.mjs';
 import { isFileFor, packagesOf, usesRuff } from './chosen-tools.mjs';
 import { githubChecks } from './github-checks.mjs';
 import { checkPlaces, readToExtend, writeInside } from './stay-inside.mjs';
+import { writeWhole } from '../templates/shared/checks/files.mjs';
 import { addLines, addPackages, addRules } from './merge.mjs';
 
 const TEMPLATES = fileURLToPath(new URL('../templates', import.meta.url));
@@ -50,10 +51,13 @@ const GITHUB_TEXT = '.github/workflows/pull-request-text.yml';
 const PYTHON_LOCKS = ['uv.lock', 'poetry.lock'];
 const NODE_LOCKS = ['package-lock.json', 'yarn.lock', 'bun.lock', 'bun.lockb'];
 
-export const needsOwnRuff = (options) => usesRuff(options.tools) && !PYTHON_LOCKS.some((file) => has(options, file));
+export const needsOwnRuff = (options) =>
+  usesRuff(options.tools) && (options.isCopy || !PYTHON_LOCKS.some((file) => has(options, file)));
+
+const hasOwnList = (options) => !options.isCopy && has(options, 'package.json');
 
 export const hasPrivateTools = (options) =>
-  (!has(options, 'package.json') && packagesOf(options.tools).length > 0) || needsOwnRuff(options);
+  (!hasOwnList(options) && packagesOf(options.tools).length > 0) || needsOwnRuff(options);
 
 function targetOf(path) {
   const isLink = lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink();
@@ -114,7 +118,7 @@ export function planFiles(options) {
   const { npm: versions, python } = JSON.parse(readTemplate('versions.json'));
   const packages = Object.fromEntries(packagesOf(options.tools).map((name) => [name, versions[name]]));
   const own = {
-    ...(has(options, 'package.json') ? {} : { npm: packages }),
+    ...(hasOwnList(options) ? {} : { npm: packages }),
     ...(needsOwnRuff(options) ? { python } : {}),
   };
   const read = (file) => (has(options, file) ? readFileSync(join(options.project, file), 'utf8') : null);
@@ -144,7 +148,7 @@ export function planFiles(options) {
               ]),
         ]),
     ...(hasPrivateTools(options) ? [privateToolsFile(options, own)] : []),
-    { file: '.gitignore', change: (text) => addLines(text, IGNORED) },
+    ...(options.isCopy ? [] : [{ file: '.gitignore', change: (text) => addLines(text, IGNORED) }]),
     { file: '.gitattributes', change: (text) => addLines(text, ['/checks/** text eol=lf']) },
     rulesFile(options),
     ...(options.github
@@ -166,6 +170,11 @@ export function planFiles(options) {
       ? [{ file: 'CLAUDE.md', change: (text) => addLines(text, ['@AGENTS.md']) }]
       : []),
   ];
+}
+
+export function ignoreInCopy({ commonFolder }) {
+  const path = join(commonFolder, 'info', 'exclude');
+  writeWhole(path, addLines(existsSync(path) ? readFileSync(path, 'utf8') : '', IGNORED));
 }
 
 const sameText = (a, b) => a.replaceAll('\r\n', '\n') === b.replaceAll('\r\n', '\n');

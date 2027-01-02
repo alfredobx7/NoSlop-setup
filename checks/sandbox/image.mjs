@@ -9,14 +9,14 @@ import { outputOf } from '../results.mjs';
 import { SettingsError } from '../settings.mjs';
 import { isRealFile } from './tar.mjs';
 
-const LISTS_OF_PACKAGES =
+export const LISTS_OF_PACKAGES =
   /(^|\/)(package\.json|package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.pnpmfile\.cjs|yarn\.lock|\.yarnrc\.yml|bun\.lockb?|\.npmrc|pyproject\.toml|uv\.lock|poetry\.lock|\.python-version|requirements[^/]*\.txt|requirements\/[^/]+\.txt)$|(^|\/)(patches|\.yarn\/(patches|plugins|releases))\//;
 export const OUTSIDE_THE_PROJECT = dirname(process.execPath);
 const MOST_LINES = 20;
 const TOOLS_LIST = 'checks/tools.json';
 const PACKAGE = /^@?\w[\w./-]*$/;
 const EXACT_VERSION = /^\d[\w.+-]*$/;
-const NODE = 'docker.io/library/node:24-slim';
+export const NODE = 'docker.io/library/node:24-slim';
 const PYTHON = 'docker.io/library/python:3.13-slim';
 export const PLACES_OF_TOOLS =
   '/tools/node_modules/.bin:/tools/python/bin:/project/.venv/bin:/project/venv/bin:/project/node_modules/.bin:$PATH:/tools/node/bin';
