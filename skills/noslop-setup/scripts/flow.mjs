@@ -1,12 +1,23 @@
 import { createDraft } from './flow/draft.mjs';
 import { parseArgs } from 'node:util';
 import { Repository } from '../templates/shared/checks/git.mjs';
+import { withPerson } from '../templates/shared/checks/gatekeeper/approve-files.mjs';
+import { doFixedStep } from './early-lock/fixed-steps.mjs';
+import {
+  demandLock,
+  demandMainFolder,
+  lockAgents,
+  lockNote,
+  unlockAsUser,
+  WITHOUT_LOCK,
+} from './early-lock/early-lock.mjs';
 import { changeHooks } from './flow/change-hooks.mjs';
 import { readStarted, record, start } from './flow/change.mjs';
 import { changeSandbox } from './flow/change-sandbox.mjs';
 import { describe } from './flow/describe.mjs';
 import { hookList, risksOf } from './flow/hook-choice.mjs';
 import { firstBroken } from './flow/proofs.mjs';
+import { readOrForget } from './flow/record.mjs';
 import { nextStep } from './flow/steps.mjs';
 import { brokenCopy, chooseWhere, whereQuestion } from './flow/where.mjs';
 import { CHECKS } from './update/check-files.mjs';
@@ -24,6 +35,10 @@ Keeps the setup in order. A step that can be proven is proven here, and cannot b
   done reviewer --reviewer <sandbox> [--reserve <sandbox>] --answer <words>
                                      The reserve reviews only when the reviewer gives no answer.
   done placement --keep <private|local-main|share> --answer <words>
+  try-lock                           Must be refused. That shows that the agent in chat is locked.
+  unlock                             Opens the lock. Only the user can run it, in an own terminal.
+  do <branch, hooks, commit --text "<message>", check or reviewer --reviewer <name> --agents <claude or codex>>
+                                     The fixed steps that the locked agent may run.
   start [--again] [--main <branch>]  Choose the path from what the project holds. --again starts over.
                                      --main names the main branch when it cannot be found.
   status                             Show every step and what is next. Exit code 0 only when all is done and holds.
@@ -69,7 +84,7 @@ function showStatus(repository) {
   const setup = readStarted(repository);
   const isFinished = nextStep(setup) === null;
   const broken = isFinished ? (firstBroken(repository, setup, { isFinished }) ?? brokenCopy(setup)) : null;
-  console.log(`${describe(setup, broken)}${keptNote(repository)}`);
+  console.log(`${describe(setup, broken)}${keptNote(repository)}${lockNote(repository)}`);
   return isFinished && !broken ? 0 : 1;
 }
 
@@ -84,6 +99,23 @@ function showChange({ hooks }) {
   );
   return 0;
 }
+
+function locksFor(repository, command, setup) {
+  if (!setup.draft) return { copy: setup.copy, waitsForProject: true };
+  const hasBoth = command === 'draft' && readOrForget(repository)?.where?.use === 'both';
+  return { copy: setup.draft.folder, waitsForProject: hasBoth };
+}
+
+function begin(repository, command, startSetup) {
+  demandMainFolder(repository);
+  const setup = startSetup();
+  console.log(`${describe(setup, brokenCopy(setup))}${keptNote(repository)}`);
+  console.log(`\n${lockAgents(repository, locksFor(repository, command, setup))}`);
+  return 0;
+}
+
+const LOCK_IS_OFF =
+  'The lock is NOT on, because this command was not refused. Ask the user to close this chat and start a new one in the same folder. In Codex the user approves the hooks with /hooks first. Then run this again.';
 
 async function main() {
   const { values, positionals } = parseArgs({
@@ -124,7 +156,12 @@ async function main() {
   if (values['agent-mode'] !== undefined && (command !== 'done' || name !== 'consent')) {
     throw new Error('Use --agent-mode only with done consent.');
   }
-  if (values.help || !['where', 'draft', 'start', 'status', 'done', 'decline', 'hooks', 'sandbox'].includes(command)) {
+  if (
+    values.help ||
+    !['where', 'draft', 'start', 'status', 'do', 'try-lock', 'unlock', 'done', 'decline', 'hooks', 'sandbox'].includes(
+      command,
+    )
+  ) {
     console.log(HELP);
     return values.help ? 0 : 1;
   }
@@ -138,17 +175,30 @@ async function main() {
   }
   const repository = openRepository();
   if (command === 'where') {
-    console.log(describe(chooseWhere(repository, values)));
+    return begin(repository, command, () => chooseWhere(repository, values));
+  }
+  if (command === 'try-lock') {
+    console.log(`${LOCK_IS_OFF}\n${WITHOUT_LOCK}`);
+    return 1;
+  }
+  if (command === 'unlock') {
+    console.log(await withPerson((person) => unlockAsUser(repository, person)));
+    return 0;
+  }
+  if (command === 'do') {
+    demandLock(repository);
+    console.log(doFixedStep(repository, name, values));
     return 0;
   }
   if (command === 'draft') {
-    console.log(describe(createDraft(repository, values.from)));
-    return 0;
+    return begin(repository, command, () => createDraft(repository, values.from));
   }
   if (command === 'hooks') {
+    demandLock(repository);
     return showChange(changeHooks(repository, values));
   }
   if (command === 'sandbox') {
+    demandLock(repository);
     const chosen = changeSandbox(repository, values);
     console.log(
       `Sandbox: ${chosen}. Commit on a branch, and run node checks/check.mjs. flow.mjs status says if the sandbox has to be proven again.`,
@@ -158,8 +208,9 @@ async function main() {
   if (command === 'status') {
     return showStatus(repository);
   }
-  const setup = command === 'start' ? start(repository, values) : await record(repository, command, name, values);
-  console.log(`${describe(setup, brokenCopy(setup))}${keptNote(repository)}`);
+  if (command === 'start') return begin(repository, command, () => start(repository, values));
+  const setup = await record(repository, command, name, values);
+  console.log(`${describe(setup, brokenCopy(setup))}${keptNote(repository)}${lockNote(repository)}`);
   return 0;
 }
 

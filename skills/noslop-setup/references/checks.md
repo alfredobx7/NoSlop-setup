@@ -6,6 +6,8 @@ With `check-commit` enabled, a commit is judged by exactly what is in it. The co
 
 ## Add them
 
+While the setup is going on, [the agent is locked](where.md#the-lock-from-the-first-answer). Where this guide says to install, write or run something, use the steps of `flow.mjs`, and give the user the other commands to run in an own terminal.
+
 1. Add the files, with the project's own commands:
 
    ```bash

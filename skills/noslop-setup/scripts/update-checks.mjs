@@ -5,6 +5,7 @@ import { Repository } from '../templates/shared/checks/git.mjs';
 import { readSettings } from '../templates/shared/checks/settings.mjs';
 import { dashboardNote } from './agent-hooks.mjs';
 import { toolsFor } from './chosen-tools.mjs';
+import { demandLock, keepGuardsOutOfGit } from './early-lock/early-lock.mjs';
 import { readConsent } from './consent.mjs';
 import { readSetup } from './flow/record.mjs';
 import { hideFromGit } from './hidden-files.mjs';
@@ -146,7 +147,10 @@ try {
   }
   const project = resolve(values.project);
   const answer = values.keep ? KEEP : null;
-  console.log(update(project, values.replace ? REPLACE : answer));
+  const choice = values.replace ? REPLACE : answer;
+  if (choice !== null) demandLock(new Repository(project));
+  console.log(update(project, choice));
+  if (choice !== null) keepGuardsOutOfGit(new Repository(project));
   if (hasOldSecretSettings(project)) {
     console.log(
       "\ngitleaks.toml is the user's file and was not changed. It misses the [[allowlists]] block for noslop-files.json, so gitleaks can report a checksum in that file as a secret. Show the user the block in templates/shared/gitleaks.toml, and add it after a yes.",

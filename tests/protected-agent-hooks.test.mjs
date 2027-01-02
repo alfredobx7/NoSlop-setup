@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, realpathSync } from 'node:fs';
+import { realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { stepsFor } from '../skills/noslop-setup/scripts/flow/steps.mjs';
 import { saveSetup } from '../skills/noslop-setup/scripts/flow/record.mjs';
 import { Repository } from '../skills/noslop-setup/templates/shared/checks/git.mjs';
-import { createAgreedProject } from './walk-the-flow.mjs';
+import { createAgreedProject, flow } from './walk-the-flow.mjs';
 
 const setupFile = '.git/noslop/setup.json';
 const files = ['.claude/settings.json', '.codex/hooks.json'];
@@ -128,15 +128,13 @@ test('hooks from an earlier setup let the agent finish the setup, and lock when 
   assert.equal(isStopped('Write'), true);
 });
 
-test('the guard in the shared files lets the agent finish the first setup, and never opens again', (t) => {
+test('the guard in the shared files is locked from the first setup, and never opens again', (t) => {
   const { project } = install(t, 'gatekeeper');
-  assert.deepEqual(guardAnswers(project), ['', '']);
-  mkdirSync(join(project.folder, 'src'), { recursive: true });
-  assert.deepEqual(guardAnswers(project, 'src'), ['', '']);
+  checkGuard(project);
   const first = project.read(setupFile);
   finishAgentHooks(project);
   checkGuard(project);
-  assert.equal(project.runScript('flow.mjs', 'start', '--again').status, 0);
+  assert.equal(flow(project, 'start', '--again').status, 0);
   checkGuard(project);
   const { records } = JSON.parse(first);
   saveSetup(new Repository(project.folder), { ...JSON.parse(project.read(setupFile)), records });
@@ -158,7 +156,7 @@ test('a record that is damaged keeps the lock when the setup starts over', (t) =
   const { project, setup } = install(t, 'gatekeeper');
   finishAgentHooks(project);
   project.write(setupFile, '{');
-  assert.equal(project.runScript('flow.mjs', 'start', '--again').status, 0);
+  assert.equal(flow(project, 'start', '--again').status, 0);
   saveSetup(new Repository(project.folder), { ...JSON.parse(project.read(setupFile)), records: setup.records });
   checkGuard(project);
 });

@@ -1,3 +1,4 @@
+import { COMMITTED, demandClosedRun, demandLock, IN_FOLDER, openWhenReady } from '../early-lock/early-lock.mjs';
 import { activate, place } from './placement.mjs';
 import { configureReviewer, verifyDraft } from './draft.mjs';
 import { proveAgentMode } from './protected.mjs';
@@ -8,9 +9,9 @@ import { firstBroken, prove } from './proofs.mjs';
 import { hookList, readChoice } from './hook-choice.mjs';
 import { findMainBranch } from './protected-main.mjs';
 import { choicesFor, isPersonal, readPlace, saveConsent, writePersonalHooks } from '../personal-choices.mjs';
-import { showToGit } from '../hidden-files.mjs';
+import { showAllButGuards } from '../early-lock/guard-files.mjs';
 import { readSandbox } from '../sandbox-choice.mjs';
-import { isFromOlderVersion, readSetup, saveSetup } from './record.mjs';
+import { isFromOlderVersion, readOrForget, readSetup, saveSetup } from './record.mjs';
 import { lastLines, runCommand } from './run-command.mjs';
 import { mayDecline, nextStep, reopen, stepNamed } from './steps.mjs';
 
@@ -28,14 +29,6 @@ export function readStarted(repository) {
     : hasNewCommitSinceGreen(repository, setup)
       ? reopen(setup, 'green')
       : setup;
-}
-
-export function readOrForget(repository) {
-  try {
-    return readSetup(repository);
-  } catch {
-    return null;
-  }
 }
 
 const placeOf = (old) => (old?.where ? { where: old.where, ...(old.copy ? { copy: old.copy } : {}) } : {});
@@ -132,7 +125,7 @@ function finish(repository, setup, name, values) {
       Boolean(setup.draft),
     );
     if (mode.agentMode && !isPersonal(kept) && !setup.draft) demandChecksOnMain(repository);
-    const shown = isPersonal(kept) ? [] : showToGit(repository);
+    const shown = isPersonal(kept) ? [] : showAllButGuards(repository);
     if (shown.length > 0)
       console.log(
         `Git sees ${shown.join(' and ')} again, because the project holds the choices. Tell the user, and look for keys in them before a commit.`,
@@ -154,14 +147,25 @@ function decline(setup, name, { answer }) {
   return { state: 'declined', words: answer?.trim() || stop('Give the exact answer of the user with --answer.') };
 }
 
+const SETTINGS_OF_RUN = {
+  sandbox: [IN_FOLDER],
+  'git-hooks': [IN_FOLDER],
+  green: [COMMITTED, IN_FOLDER],
+  trial: [COMMITTED, IN_FOLDER],
+  placement: [COMMITTED, IN_FOLDER],
+};
+
 export async function record(repository, command, name, values) {
+  demandLock(repository);
   const setup = readStarted(repository);
   if (setup.draft) verifyDraft(repository, setup);
   checkOrder(setup, name);
+  if (Object.hasOwn(SETTINGS_OF_RUN, name)) demandClosedRun(repository, SETTINGS_OF_RUN[name]);
   const result = command === 'done' ? await finish(repository, setup, name, values) : decline(setup, name, values);
   const changed = { ...setup, records: { ...setup.records, [name]: result } };
   if (name === 'report' && setup.draft && changed.records.placement) activate(repository, changed);
   saveSetup(repository, changed);
+  openWhenReady(repository);
   const isAnswered = name === 'consent' || (name === 'choices' && result.state === 'declined');
   const note = isAnswered ? carryToCopy(changed) : null;
   if (note) console.log(note);

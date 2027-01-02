@@ -1,5 +1,7 @@
 # A new project
 
+While the setup is going on, [the agent is locked](where.md#the-lock-from-the-first-answer). Where this guide says to install, write or run something, use the steps of `flow.mjs`, and give the user the other commands to run in an own terminal.
+
 ## 1. What are we building?
 
 Understand the idea before anything else. Never propose a tech stack until the user has confirmed the idea in this step.

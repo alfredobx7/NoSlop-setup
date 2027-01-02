@@ -2,6 +2,8 @@
 
 The project's own files, rules and hooks stay. Old errors stop nothing. Only new ones do.
 
+While the setup is going on, [the agent is locked](where.md#the-lock-from-the-first-answer). Where this guide says to install, write or run something, use the steps of `flow.mjs`, and give the user the other commands to run in an own terminal.
+
 ## 1. Read it
 
 1. Run `node <this skill's folder>/scripts/look-at-project.mjs`. It changes nothing. It lists what the project has, area by area, and what it did not find.

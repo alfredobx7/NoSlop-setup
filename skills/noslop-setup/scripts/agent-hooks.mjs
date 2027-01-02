@@ -1,5 +1,6 @@
 import { AGENT, hooksIn } from '../templates/shared/checks/hooks/catalog.mjs';
 import { mayUseOnHost } from '../templates/shared/checks/hooks/chat-tools.mjs';
+import { maySetUpOnHost } from '../templates/shared/checks/hooks/setup-commands.mjs';
 import { isDeepStrictEqual } from 'node:util';
 import { allowTools, connectionFiles } from './builds/connect.mjs';
 import { addClaudeSettings, addCodexHooks, parse } from './merge.mjs';
@@ -33,13 +34,7 @@ const hasOurAttribution = (text, defaults) =>
 
 export const agentsWithOurHooks = (read) => AGENT_NAMES.filter((name) => hasOurHooks(read(AGENTS[name].file)));
 
-function noSlopHostGuard(fs, path, mayUse) {
-  function isFirstSetup(folder) {
-    const git = path.join(folder, '.git');
-    if (!fs.existsSync(git)) return path.dirname(folder) !== folder && isFirstSetup(path.dirname(folder));
-    const { records, locked } = JSON.parse(fs.readFileSync(path.join(git, 'noslop', 'setup.json'), 'utf8'));
-    return locked === undefined && records.consent.state === 'done' && !records['agent-hooks'];
-  }
+async function noSlopHostGuard(reason, fs, path, mayUse, maySetUp) {
   function privateSource(line) {
     const [, , , root, target, options] = line.split(' ');
     if (target !== '/run/sandbox/source' || !options.split(',').includes('ro')) return false;
@@ -49,25 +44,29 @@ function noSlopHostGuard(fs, path, mayUse) {
   }
   try {
     const input = JSON.parse(fs.readFileSync(0, 'utf8'));
-    if (mayUse(input, fs, path)) return;
+    if (mayUse(input, fs, path) || (await maySetUp(input, fs, path))) return;
   } catch {}
   try {
     if (fs.readFileSync('/proc/self/mountinfo', 'utf8').split(String.fromCharCode(10)).some(privateSource)) return;
   } catch {}
-  try {
-    if (isFirstSetup(process.env.CLAUDE_PROJECT_DIR || process.cwd())) return;
-  } catch {}
   const hookSpecificOutput = {
     hookEventName: 'PreToolUse',
     permissionDecision: 'deny',
-    permissionDecisionReason:
-      'Direct host tools are blocked by NoSlop. Give the change to the tool build of the server noslop. Without that tool, ask the trusted operator to run work.mjs outside the agent. Searching a folder needs a type or a glob for code, such as *.ts.',
+    permissionDecisionReason: reason,
   };
   console.log(JSON.stringify({ hookSpecificOutput }));
 }
 
 const onOneLine = (program) => program.toString().replace(/\s+/g, ' ');
-const HOST_GUARD = `(${onOneLine(noSlopHostGuard)})(require('node:fs'), require('node:path'), ${onOneLine(mayUseOnHost)})`;
+const SEARCH = 'Searching a folder needs a type or a glob for code, such as *.ts.';
+const BLOCKED = `Direct host tools are blocked by NoSlop. Give the change to the tool build of the server noslop. Without that tool, ask the trusted operator to run work.mjs outside the agent. ${SEARCH}`;
+const EARLY = 'The agent is locked while NoSlop is being set up.';
+const BLOCKED_EARLY = `${EARLY} Run only the steps of flow.mjs, one at a time, written as the guide where.md shows. Give the user every other command to run in an own terminal. ${SEARCH}`;
+
+const guardWith = (reason) => {
+  const program = `(${onOneLine(noSlopHostGuard)})('${reason}', require('node:fs'), require('node:path'), ${onOneLine(mayUseOnHost)}, ${onOneLine(maySetUpOnHost)})`;
+  return { hooks: [{ type: 'command', command: `node -e "${program}"` }] };
+};
 
 const protectedMode = (mode) => ['sandbox', 'gatekeeper'].includes(mode);
 
@@ -83,11 +82,15 @@ function onlyChosen(template, chosen, protect) {
     .filter(([, entries]) => entries.length > 0);
   const selected = Object.fromEntries(kept);
   if (protect) {
-    const guard = { hooks: [{ type: 'command', command: `node -e "${HOST_GUARD}"` }] };
-    selected.PreToolUse = [guard, ...(selected.PreToolUse ?? [])];
+    selected.PreToolUse = [guardWith(BLOCKED), ...(selected.PreToolUse ?? [])];
   }
   return { attribution: chosen.includes('ai-names') ? attribution : undefined, hooks: selected };
 }
+
+export const isEarlyGuard = ({ command }) => Boolean(command?.includes(EARLY));
+
+export const earlyGuards = () =>
+  Object.values(AGENTS).map(({ name, personalFile: file }) => ({ name, file, entry: guardWith(BLOCKED_EARLY) }));
 
 const isEmpty = ({ attribution, hooks }) => !attribution && Object.keys(hooks).length === 0;
 
