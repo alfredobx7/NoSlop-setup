@@ -1,4 +1,5 @@
 import { AGENT, hooksIn } from '../templates/shared/checks/hooks/catalog.mjs';
+import { mayUseOnHost } from '../templates/shared/checks/hooks/chat-tools.mjs';
 import { isDeepStrictEqual } from 'node:util';
 import { allowTools, connectionFiles } from './builds/connect.mjs';
 import { addClaudeSettings, addCodexHooks, parse } from './merge.mjs';
@@ -32,7 +33,7 @@ const hasOurAttribution = (text, defaults) =>
 
 export const agentsWithOurHooks = (read) => AGENT_NAMES.filter((name) => hasOurHooks(read(AGENTS[name].file)));
 
-function noSlopHostGuard(fs) {
+function noSlopHostGuard(fs, path, mayUse) {
   function privateSource(line) {
     const [, , , root, target, options] = line.split(' ');
     if (target !== '/run/sandbox/source' || !options.split(',').includes('ro')) return false;
@@ -40,22 +41,24 @@ function noSlopHostGuard(fs) {
     const name = parts.pop();
     return parts.pop() === 'private-tasks' && parts.pop() === '.noslop' && /^source-[a-zA-Z0-9]{6}$/.test(name);
   }
-  const open = ['Read', 'Grep', 'Glob', 'ToolSearch', 'mcp__noslop__build', 'mcp__noslop__status'];
   try {
     const input = JSON.parse(fs.readFileSync(0, 'utf8'));
-    if (open.includes(input.tool_name)) return;
+    if (mayUse(input, fs, path)) return;
+  } catch {}
+  try {
     if (fs.readFileSync('/proc/self/mountinfo', 'utf8').split(String.fromCharCode(10)).some(privateSource)) return;
   } catch {}
   const hookSpecificOutput = {
     hookEventName: 'PreToolUse',
     permissionDecision: 'deny',
     permissionDecisionReason:
-      'Direct host tools are blocked by NoSlop. Give the change to the tool build of the server noslop. Without that tool, ask the trusted operator to run work.mjs outside the agent.',
+      'Direct host tools are blocked by NoSlop. Give the change to the tool build of the server noslop. Without that tool, ask the trusted operator to run work.mjs outside the agent. Searching a folder needs a type or a glob for code, such as *.ts.',
   };
   console.log(JSON.stringify({ hookSpecificOutput }));
 }
 
-const HOST_GUARD = `(${noSlopHostGuard.toString().replace(/\s+/g, ' ')})(require('node:fs'))`;
+const onOneLine = (program) => program.toString().replace(/\s+/g, ' ');
+const HOST_GUARD = `(${onOneLine(noSlopHostGuard)})(require('node:fs'), require('node:path'), ${onOneLine(mayUseOnHost)})`;
 
 const protectedMode = (mode) => ['sandbox', 'gatekeeper'].includes(mode);
 

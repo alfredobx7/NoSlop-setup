@@ -51,7 +51,11 @@ function install(t, mode, hooks = 'none') {
   return { project, run, setup };
 }
 
-const input = (tool) => ({ hook_event_name: 'PreToolUse', tool_name: tool, tool_input: { command: 'git status' } });
+const input = (tool, command = 'node run.mjs') => ({
+  hook_event_name: 'PreToolUse',
+  tool_name: tool,
+  tool_input: { command },
+});
 
 function checkGuard(project) {
   for (const file of files) {
@@ -59,12 +63,15 @@ function checkGuard(project) {
     const guards = entries.filter(({ matcher }) => !matcher || new RegExp(matcher).test('exec_command'));
     assert.equal(guards.length, 1);
     const [{ command }] = guards[0].hooks;
-    const result = spawnSync(command, {
-      cwd: project.folder,
-      input: JSON.stringify(input('exec_command')),
-      shell: true,
-      encoding: 'utf8',
-    });
+    const judge = (tool, words) =>
+      spawnSync(command, {
+        cwd: project.folder,
+        input: JSON.stringify(input(tool, words)),
+        shell: true,
+        encoding: 'utf8',
+      });
+    assert.equal(judge('Bash', 'git status').stdout, '');
+    const result = judge('exec_command', 'node run.mjs');
     assert.equal(result.status, 0, result.stderr);
     const answer = JSON.parse(result.stdout).hookSpecificOutput;
     assert.equal(answer.permissionDecision, 'deny');
