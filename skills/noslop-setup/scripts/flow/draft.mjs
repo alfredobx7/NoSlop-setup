@@ -6,10 +6,12 @@ import { Repository } from '../../templates/shared/checks/git.mjs';
 import { writeWhole } from '../../templates/shared/checks/files.mjs';
 import { nameFiles, unsavedFiles } from '../../templates/shared/checks/unsaved-files.mjs';
 import { isPersonal, named } from '../personal-choices.mjs';
+import { placeInUse, savePlace } from '../project-side/project-side.mjs';
 import { hostRoot, requireVerifiedMode } from './agent-mode.mjs';
 import { answersOfCopy, withAnswersOf } from './carry-answers.mjs';
 import { findPath } from './find-path.mjs';
-import { readSetup, saveSetup } from './record.mjs';
+import { readOrForget, readSetup, saveSetup } from './record.mjs';
+import { SANDBOXES_FIRST } from './steps.mjs';
 
 const canonical = realpathSync.native;
 const marker = (folder) => `${folder}.draft.json`;
@@ -26,12 +28,12 @@ function followNewCopy(source, from, folder) {
   if (setup?.copy && setup.copy === canonical(from)) saveSetup(source, { ...setup, copy: folder });
 }
 
-export function createDraft(source, from = null) {
+export function createDraft(source, { from = null, where } = {}) {
   const earlier = from === null ? null : answersOfCopy(source, from, verifyDraft);
   const base = source.commitOf('refs/heads/main');
   if (!base) {
     throw new Error(
-      'A private setup compares with main, and this project has no branch named main. Commit first in a new project. If the main branch has another name, use the setup in the project itself with flow.mjs start.',
+      'A private setup compares with main, and this project has no branch named main. Commit first in a new project. If the main branch has another name, use the setup in the project itself with flow.mjs start. Git then sends the environment with the project, so ask the user first.',
     );
   }
   if (source.commitOf('HEAD') !== base) {
@@ -50,10 +52,19 @@ export function createDraft(source, from = null) {
   const folder = canonical(repository.folder);
   const draft = { folder, source: canonical(source.folder), base };
   writeFileSync(marker(folder), JSON.stringify(draft), { flag: 'wx', mode: 0o600 });
-  const fresh = { draft, path: findPath(repository.filesNow()), mainBranch: 'main', records: {} };
-  const setup = earlier ? { ...withAnswersOf(earlier, fresh), where: earlier.where, carried: earlier.carried } : fresh;
+  const place = where ?? placeInUse(source)?.where ?? earlier?.where;
+  const isPartOfEarlierSetup = !where && !placeInUse(source) && Boolean(readOrForget(source)?.copy);
+  const fresh = {
+    ...(place ? { where: place, order: SANDBOXES_FIRST } : {}),
+    draft,
+    path: findPath(repository.filesNow()),
+    mainBranch: 'main',
+    records: {},
+  };
+  const setup = earlier ? { ...withAnswersOf(earlier, fresh), carried: earlier.carried } : fresh;
   keepIdentity(source, repository);
   saveSetup(repository, setup);
+  if (place && !isPartOfEarlierSetup) savePlace(source, place, folder);
   if (from !== null) followNewCopy(source, from, folder);
   console.log(`Private setup: ${folder}`);
   return setup;
@@ -90,17 +101,19 @@ export function requireChangeable(repository, setup) {
   }
 }
 
-export function configureReviewer(repository, setup, { reviewer: sandbox, reserve }) {
+export function withReviewers(config, { sandbox, reserve }) {
+  const gatekeeper = config.gatekeeper ?? {};
+  const { reviewer } = gatekeeper;
+  const chosen = { ...reviewer, sandbox, reserve: reserve && named(reserve, reviewer?.reserve) };
+  return { ...config, gatekeeper: { ...gatekeeper, reviewer: chosen } };
+}
+
+export function configureReviewer(repository, setup, { sandbox, reserve }) {
   verifyDraft(repository, setup);
   if (!sandbox) throw new Error('Choose a separate reviewer with --reviewer <sandbox>.');
   const path = join(repository.folder, 'checks', 'settings.json');
   if (canonical(path) !== join(setup.draft.folder, 'checks', 'settings.json')) throw new Error('Unsafe settings path.');
-  const config = JSON.parse(readFileSync(path, 'utf8'));
-  const gatekeeper = config.gatekeeper ?? {};
-  config.gatekeeper = {
-    ...gatekeeper,
-    reviewer: { ...gatekeeper.reviewer, sandbox, reserve: reserve && named(reserve, gatekeeper.reviewer?.reserve) },
-  };
+  const config = withReviewers(JSON.parse(readFileSync(path, 'utf8')), { sandbox, reserve });
   reviewerIn(config);
   writeWhole(path, `${JSON.stringify(config, null, 2)}\n`);
   return sandbox;

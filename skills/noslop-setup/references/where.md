@@ -4,14 +4,14 @@ This is the first question in a new setup. Nothing is written before the answer.
 
 Run `node <skill>/scripts/flow.mjs where`. It prints four places. Show the user all of them, in the user's language, and wait. Then run `flow.mjs where --use <place> --answer "<words>"`.
 
-| Place      | What git sends                                                                   | What stays on this computer             |
-| ---------- | -------------------------------------------------------------------------------- | --------------------------------------- |
-| `shared`   | `checks/`, the rules in `AGENTS.md`, and the hooks, the sandbox and the reviewer | Nothing                                 |
-| `personal` | `checks/` and the rules in `AGENTS.md`                                           | The hooks, the sandbox and the reviewer |
-| `copy`     | Nothing, unless the user later asks for it in the step `placement`               | Everything, in a folder of its own      |
-| `both`     | The same as `personal`                                                           | The same as `personal`, and a copy      |
+| Place      | What git sends                                                                   | What stays on this computer | Where the user works with the agent |
+| ---------- | -------------------------------------------------------------------------------- | --------------------------- | ----------------------------------- |
+| `shared`   | `checks/`, the rules in `AGENTS.md`, and the hooks, the sandbox and the reviewer | Nothing                     | In the project folder               |
+| `personal` | Only the code of the project                                                     | The whole environment       | In the project folder               |
+| `copy`     | Only the code of the project                                                     | The whole environment       | In a folder of its own              |
+| `both`     | Only the code of the project                                                     | The whole environment       | In either folder                    |
 
-The checks, the gatekeeper and the proofs are the same in every place. If nothing at all may be added to the project, the answer is `copy`.
+The checks, the gatekeeper and the proofs are the same in every place. `personal`, `copy` and `both` keep the environment as one set of locked rules in a folder outside the project, which no sandbox can change. They need nothing on GitHub.
 
 ## The lock from the first answer
 
@@ -34,18 +34,25 @@ If the folder of this skill was moved or removed during a setup, put it back in 
 
 A file with hooks that the project already shares in git is never changed. That agent is then not locked, and the program says so. Tell the user. The setup goes on with the other agent, or when the user has opened the lock with `flow.mjs unlock`.
 
-## In the project
+## Shared
 
-Follow the steps in the project folder. With `personal`:
+Follow the steps in the project folder. The gatekeeper compares with main on GitHub, which must already have `checks/`. Otherwise choose another place, or set up the checks without an agent first and merge them.
 
-- The step `consent` saves the hooks and the sandbox in `noslop/settings.json` in the git folder. With the gatekeeper, add `--reviewer <sandbox>`, and `--reserve <sandbox>` for [a reserve](gatekeeper.md#a-reserve-when-the-reviewer-cannot-answer).
-- The step `agent-hooks` writes `.claude/settings.local.json` and `.codex/hooks.json`. With the gatekeeper it also writes `.mcp.json` and `.codex/config.toml`, which connect the tool `build`. Git ignores them all on this computer. If the project already shares one of them, the step stops and changes nothing. Ask the user what to do.
-- With an agent, `agent-hooks` is the last step. From then on the agents can only read in this folder. They get code written with [the tool `build`](protected-launcher.md#from-chat-to-pull-request). Say this before the user chooses.
-- The gatekeeper compares with main on GitHub. If main has no `checks/` yet, the user merges the setup before the step `agent-sandbox`. With `shared`, that order is not possible: choose `personal` or `copy`, or set up the checks without an agent first.
+## Only on this computer
+
+With `personal`, `copy` and `both`, follow [private setup](private-setup.md) in the folder that is printed. The setup is done once, and a merge needs no new setup.
+
+With `personal` and `both` the project folder is connected when the setup is ready:
+
+- The guard is written in `.claude/settings.local.json` and `.codex/hooks.json`, and the connection to the tool `build` in `.mcp.json` and `.codex/config.toml`. Git ignores them on this computer. If the project already shares one of them in git, the step `consent` stops and changes nothing. Ask the user to take it out of git, or to choose `copy`.
+- From then on the agents can only read in the project folder. They get code written with [the tool `build`](protected-launcher.md#from-chat-to-pull-request). Say this before the user chooses.
+- The user starts a new chat in the project folder, because the connection is read when a session starts.
+- The git hooks that the user chose work in the locked folder. They are not added to the project folder.
+- These places need an agent. Without one, choose `copy` or `shared`.
 
 ## In a copy
 
-Follow [private setup](private-setup.md) in the folder that is printed. The copy follows main: when a new task starts, the tool `build` fetches the newest main and lays the same approved rules on top, without new proofs. A task that is under way gets the new code when it goes on. Without main on GitHub the copy follows main on this computer. It stops and changes nothing when main has another version of a file that is a rule of the copy or that decides how code is judged, such as `checks/` or the settings of a lint tool, and when the history of main was changed. The same holds for the files of this skill. Settings inside files such as `package.json`, `pyproject.toml` and `.npmrc` follow main, as everywhere else, unless the setup changed those files itself. Then every later change of them on main stops the copy, and so it is for `.gitignore`. When the copy has stopped like this, run `flow.mjs draft --from <the old copy>` in the project. It makes a new copy with the same answers, and every proof is done again. Remove the old copy only after a yes, and only when no task in it is unfinished. Never edit files in the copy by hand, because an interrupted move replaces them.
+This holds for the locked folder of all three places. The copy follows main: when a new task starts, the tool `build` fetches the newest main and lays the same approved rules on top, without new proofs. A task that is under way gets the new code when it goes on. Without main on GitHub the copy follows main on this computer. It stops and changes nothing when main has another version of a file that is a rule of the copy or that decides how code is judged, such as `checks/` or the settings of a lint tool, and when the history of main was changed. The same holds for the files of this skill. Settings inside files such as `package.json`, `pyproject.toml` and `.npmrc` follow main, as everywhere else, unless the setup changed those files itself. Then every later change of them on main stops the copy, and so it is for `.gitignore`. When the copy has stopped like this, run `flow.mjs draft --from <the old copy>` in the project. It makes a new copy with the same answers, and every proof is done again. Remove the old copy only after a yes, and only when no task in it is unfinished. Never edit files in the copy by hand, because an interrupted move replaces them.
 
 ### Change the rules of a copy
 
@@ -67,13 +74,10 @@ The gatekeeper judges in the copy. After the approval, the tool `build` makes on
 - A branch that has other work is never overwritten, here or on GitHub.
 - GitHub does not have the checks, so it cannot run them. The gatekeeper on this computer is the only one that judges. Merge open pull requests one at a time.
 
-## In both
+## A setup from an earlier version
 
-1. `where --use both` makes the copy first and then starts in the project. If the copy cannot be made, nothing is started.
-2. Answer the questions in the project. After `consent` the same answers are in the copy. In a project that already has code, its tests are run once more there, in the step `tests-today`.
-3. Finish the copy before the setup in the project is merged, because main then has the same files as the rules of the copy. Each place needs a reviewer of its own, because a reviewer reads one folder.
-4. `flow.mjs status` in the project says ready only when both are.
+Earlier, `personal` kept `checks/` in the project, and `both` was set up twice. Such a setup keeps working and is not changed by itself. Go on with `flow.mjs start` and `status` in the project, as before. To change to the locked rules, ask the user and run `where --use <place> --again`. The old setup stays in force until the new one is ready, and its `setup.json` is then moved aside. When main already has `checks/`, the new setup updates them in the locked folder, and main keeps its own files until the user removes them.
 
 ## Change the place later
 
-Ask, and run `where --use <place> --again --answer "<words>"` in the project. It goes through the steps again and removes nothing. When the choices move from this computer to the project, move `noslop/settings.json` in the git folder and the files that the step `agent-hooks` wrote away after a yes, or they stay in force.
+Ask, and run `where --use <place> --again --answer "<words>"` in the project. It goes through the steps again and removes nothing. When the choices move from this computer to the project, move `noslop/settings.json` and `noslop/place.json` in the git folder, and the four files of the guard and the connection, away after a yes, or they stay in force. The same four files stay after a change from `personal` or `both` to `copy`.

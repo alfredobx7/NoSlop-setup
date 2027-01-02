@@ -20,7 +20,7 @@ import {
 } from './early-lock-scene.mjs';
 
 test('made-up answers never make a locked agent run free code', (t) => {
-  const place = scene(t, 'personal');
+  const place = scene(t, 'earlier personal');
   const { flow, mayRun, project } = place;
   answerChoices(place);
   assert.equal(flow('done', 'consent', ...NO_AGENT, ...WORDS).status, 0);
@@ -57,7 +57,7 @@ test('made-up answers never make a locked agent run free code', (t) => {
 });
 
 test('a commit never lands on the main branch, and a taken name gives another branch', (t) => {
-  const place = scene(t, 'personal');
+  const place = scene(t, 'earlier personal');
   const { flow, project, folder } = place;
   answerChoices(place);
   assert.equal(flow('done', 'consent', ...NO_AGENT, ...WORDS).status, 0);
@@ -107,7 +107,7 @@ for (const [name, earlier] of [
   ['without an agent', (folder) => finish(folder, { agents: [], agentMode: undefined, sandbox: 'none' })],
 ]) {
   test(`an earlier setup ${name} does not keep the project locked after a copy`, (t) => {
-    const { folder, flow, mayRun } = scene(t, 'personal');
+    const { folder, flow, mayRun } = scene(t, 'earlier personal');
     mayRun(`${FLOW} try-lock`);
     earlier(folder);
     const started = flow('where', '--use', 'copy', '--again', ...WORDS);

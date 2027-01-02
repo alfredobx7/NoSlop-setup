@@ -22,7 +22,7 @@ export async function trustedBase(repository, consent) {
   return verifyBase(repository, consent, activeBase(repository));
 }
 
-async function verifyBase(repository, consent, local, selected = undefined) {
+export async function verifyBase(repository, consent, local, selected = undefined) {
   if (consent.agentMode !== 'gatekeeper') return repository.commitOf('HEAD');
   const main = local ?? repository.commitOf('origin/main');
   const settings = main && repository.tryGit('show', `${main}:checks/settings.json`);
@@ -71,6 +71,14 @@ export async function proveAgentMode(repository, setup, live, agentTest, pause =
     const config = joinPersonal(settings, personalChoices(repository));
     await proveReaders(config);
   }
+  await proveWriters(repository, consent, base, pause);
+  const receipt = receiptFor(tried, verifiedBinding(repository, consent, local));
+  const id = randomUUID();
+  writeFileSync(join(hostRoot(), `verified-${id}.json`), receipt, { flag: 'wx', mode: 0o600 });
+  return { state: 'done', commit: base, id };
+}
+
+export async function proveWriters(repository, consent, base, pause) {
   const api = await runtime();
   const { prepareSource, execute } = api;
   const { trial } = await import(new URL('../agent-trial.mjs', import.meta.url).href);
@@ -92,10 +100,6 @@ export async function proveAgentMode(repository, setup, live, agentTest, pause =
       if (box) await stopTrial(execute, box);
     }
   }
-  const receipt = receiptFor(tried, verifiedBinding(repository, consent, local));
-  const id = randomUUID();
-  writeFileSync(join(root, `verified-${id}.json`), receipt, { flag: 'wx', mode: 0o600 });
-  return { state: 'done', commit: base, id };
 }
 
 export function restrictedHost(api, options) {

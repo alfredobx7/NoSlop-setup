@@ -94,7 +94,7 @@ export const earlyGuards = () =>
 
 const isEmpty = ({ attribution, hooks }) => !attribution && Object.keys(hooks).length === 0;
 
-export function hookFiles({ agents, hooks, agentMode, choices }, readTemplate, read) {
+export function hookFiles({ agents, hooks, agentMode, choices }, readTemplate, read, copy = undefined) {
   const isConnected = agents.includes('claude') && agentMode === 'gatekeeper';
   const files = AGENT_NAMES.map((name) => {
     const template = readTemplate(...AGENTS[name].template);
@@ -126,7 +126,7 @@ export function hookFiles({ agents, hooks, agentMode, choices }, readTemplate, r
       change: (text) =>
         add === addClaudeSettings ? allowTools(add(text, ours, defaults), isConnected) : add(text, ours, defaults),
     }));
-  return [...files, ...connectionFiles({ agents, agentMode }, read)];
+  return [...files, ...connectionFiles({ agents, agentMode }, read, copy)];
 }
 
 export function dashboardNote({ agents, hooks, agentMode }) {

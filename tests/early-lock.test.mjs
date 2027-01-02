@@ -84,7 +84,7 @@ test('a step runs in the copy, and in no other folder', (t) => {
 });
 
 test('the setup stops until the lock is seen to refuse', (t) => {
-  const { flow, mayRun } = scene(t, 'personal');
+  const { flow, mayRun } = scene(t, 'earlier personal');
   assert.match(flow(...RETELL).output, /try-lock/);
   const notRefused = flow('try-lock');
   assert.equal(notRefused.status, 1);
@@ -104,7 +104,7 @@ test('the steps in a copy need the lock of the project', (t) => {
 });
 
 test('a no to every agent never opens the lock, because only the user can', (t) => {
-  const { flow, mayRun } = scene(t, 'personal');
+  const { flow, mayRun } = scene(t, 'earlier personal');
   mayRun(`${FLOW} try-lock`);
   assert.equal(flow(...RETELL).status, 0);
   for (const step of ['confirm', 'stack', 'choices']) assert.equal(flow('done', step, ...WORDS).status, 0);
@@ -119,7 +119,7 @@ test('a no to every agent never opens the lock, because only the user can', (t) 
 });
 
 test('the user opens the lock, and the hooks of the user are kept', (t) => {
-  const { project, folder, flow } = scene(t, 'personal', {});
+  const { project, folder, flow } = scene(t, 'earlier personal');
   assert.equal(existsSync(join(folder, CODEX)), true);
   unlock(new Repository(folder));
   assert.equal(existsSync(join(folder, CODEX)), false);
@@ -136,7 +136,7 @@ test('the user opens the lock, and the hooks of the user are kept', (t) => {
 
 test('hooks that the project shares are never changed, and the user is told', (t) => {
   const shared = JSON.stringify({ hooks: {} });
-  const { project, started, flow } = scene(t, 'personal', { [CODEX]: shared });
+  const { project, started, flow } = scene(t, 'earlier personal', { [CODEX]: shared });
   assert.equal(project.read(CODEX), shared);
   assert.match(started.output, /Codex is not locked/);
   for (const step of [['try-lock'], RETELL]) assert.match(flow(...step).output, / unlock/);
@@ -152,8 +152,8 @@ test('a finished copy gives the project back as it was', (t) => {
     assert.equal(existsSync(join(folder, file)), false, file);
 });
 
-test('with both places the steps stay open until both are ready', (t) => {
-  const { folder, copy, mayRun } = scene(t, 'both');
+test('with both places of an earlier version the steps stay open until both are ready', (t) => {
+  const { folder, copy, mayRun } = scene(t, 'earlier both');
   finish(folder, { choices: 'personal' });
   openWhenReady(new Repository(folder));
   assert.equal(mayRun(`${FLOW} status`), true);

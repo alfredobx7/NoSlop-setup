@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, mkdtempSync, realpathSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,6 +9,8 @@ import { saveSetup } from '../skills/noslop-setup/scripts/flow/record.mjs';
 import { stepsFor } from '../skills/noslop-setup/scripts/flow/steps.mjs';
 import { Repository } from '../skills/noslop-setup/templates/shared/checks/git.mjs';
 import { SESSION_VARIABLES } from '../skills/noslop-setup/templates/shared/checks/hooks/agent-session.mjs';
+import { copyIn, startEarlierPlace } from './earlier-place.mjs';
+import { setupIn } from './setup-in.mjs';
 import { createProject } from './temporary-project.mjs';
 
 export const SCRIPTS = fileURLToPath(new URL('../skills/noslop-setup/scripts', import.meta.url)).replaceAll('\\', '/');
@@ -36,9 +38,10 @@ export function scene(t, place, files = {}) {
     return { status, output: `${stdout}${stderr}` };
   };
   const flow = (...args) => flowIn(project.folder, ...args);
-  const started = flow('where', '--use', place, ...WORDS);
+  const [use, isEarlier] = place.split(' ').toReversed();
+  const started = isEarlier ? startEarlierPlace(flow, project.folder, use) : flow('where', '--use', place, ...WORDS);
   assert.equal(started.status, 0, started.output);
-  const copy = started.output.match(/^Private setup: (.+)$/m)?.[1];
+  const copy = started.copy ?? copyIn(started.output);
   const mayRun = (command, { file = CLAUDE, tool = 'Bash', cwd = project.folder, input = { command } } = {}) => {
     const guard = JSON.parse(project.read(file)).hooks.PreToolUse[0].hooks[0].command;
     const { status, stdout, stderr } = spawnSync(guard, {
@@ -69,7 +72,6 @@ export const finished = (setup, more) => {
     records: { ...Object.fromEntries(stepsFor(placed).map((name) => [name, { state: 'done' }])), consent },
   };
 };
-export const setupIn = (folder) => JSON.parse(readFileSync(join(folder, '.git/noslop/setup.json'), 'utf8'));
 export const finish = (folder, more) => saveSetup(new Repository(folder), finished(setupIn(folder), more));
 
 export const NO_AGENT = ['--hooks', 'none', '--agents', 'none', '--sandbox', 'none'];

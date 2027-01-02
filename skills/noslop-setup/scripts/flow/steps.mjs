@@ -30,6 +30,10 @@ const STEPS = {
     asks: PROOF,
     todo: 'Verify a private agent sandbox with a real stop and restart. Get permission for a model call per agent and a separate reviewer call for Gatekeeper. Each Claude call has a USD 0.25 limit.',
   },
+  sandboxes: {
+    asks: PROOF,
+    todo: 'Prove the sandboxes before anything is installed in the setup. Get permission for a model call per agent and one for each reviewer. Each Claude call has a USD 0.25 limit. The user signs in when it is needed.',
+  },
   checks: { asks: PROOF, todo: 'Install what the user said yes to, and add the checks as in references/checks.md.' },
   sandbox: {
     asks: PROOF,
@@ -46,7 +50,10 @@ const STEPS = {
     asks: PROOF,
     todo: 'This step makes one error for each tool and sees that it is stopped. For a check of the project itself, give the error with --error "<name>|<new file that it reads>|<text with an error>".',
   },
-  reviewer: { asks: 'answer', todo: 'Configure the independent reviewer in the private copy after installing checks.' },
+  reviewer: {
+    asks: 'answer',
+    todo: 'Let the user choose the independent reviewer. Create its sandbox with flow.mjs do reviewer, and name it here.',
+  },
   placement: { asks: 'answer', todo: 'Ask where to keep this verified setup. Nothing is pushed, published or merged.' },
   report: {
     asks: 'text',
@@ -76,6 +83,8 @@ export const PATHS = {
   update: { title: 'a project that already has the NoSlop checks', steps: ['retell', 'confirm', ...INSTALL, 'report'] },
 };
 
+export const SANDBOXES_FIRST = 'sandboxes-first';
+
 export const stepNamed = (name) => STEPS[name];
 
 export const mayDecline = (path, name) => Boolean(STEPS[name].optional) || PATHS[path].endsEarlyAt === name;
@@ -98,6 +107,15 @@ function withoutLockingOutTheAgent(order) {
 
 const withTheLockLast = (order) => [...order.filter((name) => name !== 'agent-hooks'), 'agent-hooks'];
 
+function withSandboxesFirst(order) {
+  const steps = order.filter((name) => name !== 'agent-sandbox');
+  steps.splice(steps.indexOf('branch') + 1, 0, 'reviewer', 'sandboxes');
+  steps.splice(steps.indexOf('trial'), 0, 'agent-sandbox');
+  return steps;
+}
+
+export const isSandboxesFirst = (setup) => Boolean(setup.draft) && setup.order === SANDBOXES_FIRST;
+
 export function stepsFor(setup) {
   const { steps } = PATHS[setup.path];
   const hooks = chosenHooks(setup);
@@ -115,6 +133,7 @@ export function stepsFor(setup) {
   if (isPersonal && protectedMode) return withoutLockingOutTheAgent(order);
   if (!setup.draft && protectedMode && order.includes('agent-hooks')) return withTheLockLast(order);
   if (!setup.draft || !order.includes('checks')) return order;
+  if (isSandboxesFirst(setup)) return protectedMode ? withSandboxesFirst(order) : order;
   const phased = order.filter((name) => name !== 'agent-sandbox');
   if (setup.records.consent?.agentMode === 'gatekeeper') phased.splice(phased.indexOf('checks') + 1, 0, 'reviewer');
   if (protectedMode) phased.splice(phased.indexOf('trial'), 0, 'agent-sandbox');
