@@ -5,6 +5,10 @@ export async function runChain(build, steps, { save, mostTries }) {
     save(now);
   };
   const goBack = ({ again, advice }) => {
+    if (now.isHandIn && again !== 'judge') {
+      change({ state: 'stopped', problem: advice, refusedCommit: now.commit });
+      return;
+    }
     const refused = (now.refused?.[again] ?? 0) + 1;
     const counted = { refused: { ...now.refused, [again]: refused } };
     change({

@@ -4,17 +4,13 @@ import { readBaseSettings } from '../../templates/shared/checks/gatekeeper/base-
 import { lastLines } from '../../templates/shared/checks/gatekeeper/stop.mjs';
 import { outputOf } from '../../templates/shared/checks/results.mjs';
 import { withCommands } from '../../templates/shared/checks/sandbox/commands.mjs';
+import { isSecret } from './secret-names.mjs';
 
 const MOST_CHARACTERS = 8000;
 const MOST_SECONDS = 600;
 const MOST_LINES = 200;
 const MOST_CHARACTERS_TO_CLEAN = 500_000;
 const MOST_BYTES = 20_000_000;
-const SECRET_NAME =
-  /^(\.env(rc|\..+)?|.+\.(env|pem|key|p12|pfx|kdbx|keystore|jks|tfvars|tfstate)|id_(rsa|dsa|ecdsa|ed25519)|\.(ssh|aws|gnupg|kube|docker|azure|npmrc|netrc|pypirc|pgpass|git-credentials|claude\.json|credentials.*)|_netrc|auth\.json|hosts\.yml|(credentials?|secrets?)(\.(json|ya?ml|toml|ini|txt))?)$/i;
-const EXAMPLE = /^\.env\.(example|sample|template|dist)$/i;
-
-const isSecret = (file) => file.split('/').some((name) => SECRET_NAME.test(name) && !EXAMPLE.test(name));
 
 function approvedSandbox(repository) {
   const commit = activeBase(repository, true) ?? repository.commitOf('refs/remotes/origin/main');

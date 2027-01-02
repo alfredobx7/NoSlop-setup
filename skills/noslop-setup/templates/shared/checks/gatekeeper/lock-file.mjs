@@ -1,4 +1,5 @@
-import { readJson } from '../files.mjs';
+import { existsSync } from 'node:fs';
+import { readJson, writeWhole } from '../files.mjs';
 import { describeFiles } from './git-data.mjs';
 import { placeInMemory } from './memory.mjs';
 import { makeNewFile } from './new-file.mjs';
@@ -8,8 +9,9 @@ const pathOfLock = (repository, task) => placeInMemory(repository, 'locks', `${t
 const isText = (value) => typeof value === 'string';
 
 const isWhole = (lock) =>
-  [lock?.sandbox, lock?.branch].every(isText) &&
-  lock.tests?.length > 0 &&
+  [lock?.handIn ?? lock?.sandbox, lock?.branch].every(isText) &&
+  (lock.handIn !== undefined || lock.tests?.length > 0) &&
+  Array.isArray(lock.tests) &&
   lock.tests.every(
     ({ path, files }) =>
       files?.length > 0 && [path, ...files.flatMap((file) => [file.path, file.mode, file.sha256])].every(isText),
@@ -34,6 +36,15 @@ export function lockPath(repository, tree, path) {
     );
   }
   return { path, files };
+}
+
+export function saveHandIn(repository, task, { commit, tests }) {
+  const path = pathOfLock(repository, task);
+  const known = readJson(path);
+  if (existsSync(path) && known?.handIn === undefined) {
+    throw new Stop(`Nothing was handed in: the task "${task}" already has locked tests. Use a new name.`);
+  }
+  writeWhole(path, `${JSON.stringify({ handIn: commit, branch: task, tests }, null, 2)}\n`);
 }
 
 export function saveLock(repository, task, lock) {

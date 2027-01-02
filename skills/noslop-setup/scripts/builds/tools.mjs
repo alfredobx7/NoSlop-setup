@@ -5,6 +5,7 @@ import { isAiBranch } from '../../templates/shared/checks/hooks/ai-names.mjs';
 import { isChosen } from '../../templates/shared/checks/hooks/chosen.mjs';
 import { isProtected } from '../../templates/shared/checks/hooks/protected-branches.mjs';
 import { describe, isFinished } from './describe.mjs';
+import { HAND_IN_TOOL, handIn } from './hand-in.mjs';
 import { addToQueue, removeFromQueue, waitingTasks } from './queue.mjs';
 import { readBuild } from './records.mjs';
 import { recheckAll } from './recheck.mjs';
@@ -111,6 +112,7 @@ const toolsFor = (agents) => [
     },
   },
   RULES_TOOL,
+  HAND_IN_TOOL,
   {
     name: 'status',
     description:
@@ -149,6 +151,13 @@ const onlyKnownFields = (given) =>
     FIELDS_OF_A_TASK.filter((field) => given[field] !== undefined).map((field) => [field, given[field]]),
   );
 
+function demandBranchName(repository, name) {
+  if (isProtected(repository, name)) throw new Error(`${name} is a protected branch. Use another name.`);
+  if (isAiBranch(name) && isChosen(repository, 'ai-names')) {
+    throw new Error(`The name ${name} names an AI tool, and it becomes the name of the branch. Use another name.`);
+  }
+}
+
 function checkedTask(given, { repository, agents }) {
   const asked = onlyKnownFields(given);
   if (agents.length === 0) throw new Error(NEEDS_SETUP);
@@ -157,14 +166,8 @@ function checkedTask(given, { repository, agents }) {
   const complete = { ...asked, task: asked.task ?? saved?.task ?? waiting?.task };
   const problem = problemWith(complete, agents, saved);
   if (problem) throw new Error(problem);
-  if (isProtected(repository, complete.name)) {
-    throw new Error(`${complete.name} is a protected branch. Use another name.`);
-  }
-  if (isAiBranch(complete.name) && isChosen(repository, 'ai-names')) {
-    throw new Error(
-      `The name ${complete.name} names an AI tool, and it becomes the name of the branch. Use another name.`,
-    );
-  }
+  if (saved?.isHandIn) throw new Error('This name belongs to files that were handed in. Use hand_in, or a new name.');
+  demandBranchName(repository, complete.name);
   if (waiting && waiting.task !== complete.task) throw new Error('This name belongs to another task. Use a new name.');
   const approval = waiting?.approval ?? complete.approval;
   const task = {
@@ -271,7 +274,18 @@ function rules(given, context) {
   return propose(context.repository, given);
 }
 
-const WORK = { build, queue, cancel, status, terminal, rules };
+async function handInFiles(given, context) {
+  if (context.agents.length === 0) throw new Error(NEEDS_SETUP);
+  if (!isName(given.name)) throw new Error('Give a name with small letters, digits and -.');
+  demandBranchName(context.repository, given.name);
+  try {
+    return await handIn(given, context);
+  } finally {
+    startQueue(context);
+  }
+}
+
+const WORK = { build, hand_in: handInFiles, queue, cancel, status, terminal, rules };
 
 async function callTool({ name, arguments: given = {} }, context) {
   const answer = (message, isError) => ({

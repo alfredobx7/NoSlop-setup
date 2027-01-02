@@ -41,7 +41,7 @@ function demandApproval(facts, paths) {
   if (areApproved(facts, paths)) return;
   saveRequest(facts, paths);
   const { task, attempt, attempts } = facts;
-  if (isFirstTime(facts) && attempt < attempts) {
+  if (facts.lock.handIn === undefined && isFirstTime(facts) && attempt < attempts) {
     throw new Stop(
       `The commit is sent back: it changes protected files (${nameFirst(paths)}), and only a person can approve that. Leave them out. If the task cannot be done without them, keep only the ones it needs, and the user is asked.`,
     );

@@ -58,7 +58,7 @@ export function lockAgents(repository, { copy, waitsForProject }, { where, draft
 export function demandPersonAfterOpening(project) {
   if (!isAgentSession() || !haveAgentsWritten(project)) return;
   throw new Error(
-    `Nothing was done. Agents could write code in this project while the lock was open, and the steps in the project folder could start that code directly on this computer. Ask the user to look at the code and to run this command in an own terminal, in ${project.folder}.`,
+    `Nothing was done. Agents could write code in this project while the lock was open, and the steps in the project folder could start that code directly on this computer. Ask the user to look at the code and to run this command in an own terminal, in ${project.folder}. This stays so for the project folder, also when the lock is closed. With personal the steps run in a copy, and the agent can go on there.`,
   );
 }
 

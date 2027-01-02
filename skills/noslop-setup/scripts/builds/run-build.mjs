@@ -12,7 +12,9 @@ import { handOver } from '../hand-over/hand-over.mjs';
 import { callScript } from './call-script.mjs';
 import { runChain } from './chain.mjs';
 import { startPrograms } from './programs.mjs';
+import { isFinished } from './describe.mjs';
 import { goOnWithQueue } from './go-on.mjs';
+import { collectStep, noteFor } from './hand-in.mjs';
 import { putFirstInQueue } from './queue.mjs';
 import { readBuild, saveBuild } from './records.mjs';
 import { startInBackground } from './run-in-background.mjs';
@@ -66,6 +68,7 @@ function realSteps() {
     comparedBranch: () => comparedBranch(repository, mainNow()),
     isLocked,
     changedFiles,
+    collect: collectStep(repository),
     handOver: (task) => handOver(repository, task),
   });
 }
@@ -75,6 +78,10 @@ const startWaiting = () => startNext(repository, (next) => startInBackground(rep
 async function tellWhoHasTheTurn(name) {
   const build = readBuild(repository, name);
   const putBack = (problem) => {
+    if (build.isHandIn) {
+      saveBuild(repository, { ...build, state: 'stopped', problem });
+      return;
+    }
     saveBuild(repository, { ...build, starts: build.starts - 1, problem });
     putFirstInQueue(repository, build);
   };
@@ -98,8 +105,9 @@ async function turnOffSandbox({ box }) {
 
 async function turnOff(stopPrograms) {
   const build = readBuild(repository, name);
-  const notes = [await turnOffSandbox(build), await stopPrograms()].filter(Boolean);
-  saveBuild(repository, { ...build, ended: Date.now(), note: notes.join('\n') || undefined });
+  const notes = [await turnOffSandbox(build), await stopPrograms(), noteFor(repository, build)].filter(Boolean);
+  const state = build.isHandIn && !isFinished(build) ? 'stopped' : build.state;
+  saveBuild(repository, { ...build, state, ended: Date.now(), note: notes.join('\n') || undefined });
 }
 
 const name = process.argv[2];

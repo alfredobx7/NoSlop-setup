@@ -19,6 +19,7 @@ const OTHER_TOOLS = [
   'mcp__noslop__status',
   'mcp__noslop__terminal',
   'mcp__noslop__rules',
+  'mcp__noslop__hand_in',
 ];
 
 function connect(project, { agents = ['claude', 'codex'], agentMode = 'gatekeeper', choices = 'personal' } = {}) {

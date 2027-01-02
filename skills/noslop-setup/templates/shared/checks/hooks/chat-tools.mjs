@@ -4,8 +4,10 @@ export function mayUseOnHost(input, fs, path, filesOfPatch) {
   const open = [
     ...['ToolSearch', 'WebSearch', 'WebFetch', 'Skill', 'AskUserQuestion', 'EnterPlanMode', 'ExitPlanMode'],
     ...['TodoWrite', 'TaskCreate', 'TaskUpdate', 'TaskList', 'TaskGet', 'TaskOutput', 'TaskStop'],
+    ...['mcp__ccd_turn__update_plan', 'mcp__ccd_turn__wrap_up'],
     ...[
       'mcp__noslop__build',
+      'mcp__noslop__hand_in',
       'mcp__noslop__queue',
       'mcp__noslop__cancel',
       'mcp__noslop__status',

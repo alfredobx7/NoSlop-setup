@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import { isOnlyText, TEXT_FROM } from '../only-text/only-text.mjs';
 import { run } from '../process.mjs';
 import { hasReceipt } from '../receipt.mjs';
 import { outputOf } from '../results.mjs';
@@ -25,9 +26,10 @@ function demandChecksThatKnowPersonalChoices({ repository, commit }) {
 
 async function judgeCommit(facts, commit, whyRed) {
   const { repository, signal } = facts;
-  const result = await withWorktree({ ...facts, commit }, (place) => {
+  const onlyText = isOnlyText(repository, facts.mainCommit, commit) ? { [TEXT_FROM]: facts.mainCommit } : {};
+  const result = await withWorktree({ ...facts, commit }, ({ folder, variables }) => {
     facts.isBeingJudged = true;
-    return run(process.execPath, [CHECK], { ...place, signal });
+    return run(process.execPath, [CHECK], { folder, variables: { ...variables, ...onlyText }, signal });
   });
   const { exitCode, startError, stdout } = result;
   if (exitCode === 1 && IS_RED.test(stdout) && FOUND_A_PROBLEM.test(stdout)) {

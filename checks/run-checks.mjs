@@ -3,6 +3,7 @@ import { warningForGitHooks } from './hooks/git-hooks-on.mjs';
 import { checkCode } from './code-checks.mjs';
 import { withCopyOf } from './code-copy.mjs';
 import { thingsToLookAt } from './look-at.mjs';
+import { isTextForGatekeeper } from './only-text/only-text.mjs';
 import { runOwnCheck } from './own-checks.mjs';
 import { startProof } from './proof.mjs';
 import { outputOf, problemAs, skipped } from './results.mjs';
@@ -91,7 +92,13 @@ async function runInOrder(context, changes, noNewTest, onProgress) {
   const waiting = slow.map(([name, command]) => planned(name, command, 'waiting'));
   onProgress([...settings.tools.map((name) => planned(toolTitle(name), toolTitle(name), 'running')), ...waiting]);
   const checks = await checkCode(context);
+  const isText = isTextForGatekeeper(context.repository, context.base, 'HEAD');
+  const ownNames = settings.ownChecks.map(({ name }) => name);
   for (const [index, [name, command, start]] of slow.entries()) {
+    if (isText && !ownNames.includes(name)) {
+      checks.push(skipped(name, command, 'did not run, because only ordinary text is changed'));
+      continue;
+    }
     onProgress([...checks, planned(name, command, 'running'), ...waiting.slice(index + 1)]);
     checks.push(
       hasFailed(checks) ? skipped(name, command, 'did not run, because an earlier check stopped') : await start(),

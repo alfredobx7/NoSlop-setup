@@ -142,6 +142,8 @@ test('Codex can write with a patch only when every file in it may be written', a
     assert.equal(place.mayRun('', { file: CODEX, tool: 'apply_patch', input }), false, JSON.stringify(hidden));
   }
   assert.equal(place.mayRun('', patch('src/a.ts\u0085')), false);
+  const other = ['*** Begin Patch', ' *** Environment ID: other', '*** Add File: src/b.ts', '+b', '*** End Patch'];
+  assert.equal(place.mayRun('', { file: CODEX, tool: 'apply_patch', input: { command: other.join('\n') } }), false);
   const change = ['*** Begin Patch', '*** Update File: src/a.ts', '@@', ' /*** Sum', '-a', '+b', '*** End Patch'];
   const input = { command: change.join('\n') };
   assert.equal(place.mayRun('', { file: CODEX, tool: 'apply_patch', input }), true);
