@@ -1,21 +1,31 @@
 import { existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { Repository } from '../../templates/shared/checks/git.mjs';
+import { isAgentSession } from '../../templates/shared/checks/hooks/agent-session.mjs';
 import { settingsFor } from '../../templates/shared/checks/settings-for.mjs';
 import { SETTINGS_FILE } from '../../templates/shared/checks/settings.mjs';
 import { readOrForget } from '../flow/record.mjs';
 import { nextStep } from '../flow/steps.mjs';
-import { connectProject, placeInUse, worksInProject } from '../project-side/project-side.mjs';
+import { guardFromTheStart, guardPaths, settleHooks, takeAwayOurGuards } from '../project-side/project-hooks.mjs';
+import { connectProject, placeInUse, whereItIs, worksInProject } from '../project-side/project-side.mjs';
 import { addGuards, showAllButGuards, takeAwayGuards } from './guard-files.mjs';
-import { commandFor, isSeenToWork, readLock, removeLock, saveLock, TRY_LOCK } from './lock-files.mjs';
+import {
+  commandFor,
+  haveAgentsWritten,
+  isSeenToWork,
+  readLock,
+  removeLock,
+  saveLock,
+  TRY_LOCK,
+} from './lock-files.mjs';
 
 const isProtected = (setup) => ['gatekeeper', 'sandbox'].includes(setup?.records.consent?.agentMode);
 const isReady = (setup) => isProtected(setup) && nextStep(setup) === null;
-const UNLOCK = commandFor('unlock');
+const REMOVE_LOCK = commandFor('remove-lock');
 
-export const WITHOUT_LOCK = `If this client cannot be locked, for example because the project shares its hooks in git, or if the user does every step alone, the user goes on with this in an own terminal: ${UNLOCK}`;
+export const WITHOUT_LOCK = `If this client cannot be locked, for example because the project shares its hooks in git, or if the user does every step alone, the user goes on with this in an own terminal: ${REMOVE_LOCK}`;
 
-function projectOf(repository) {
+export function projectOf(repository) {
   const source = readOrForget(repository)?.draft?.source;
   return source && existsSync(source) ? new Repository(source) : repository;
 }
@@ -29,11 +39,13 @@ export function demandMainFolder({ folder }) {
   );
 }
 
-export function lockAgents(repository, { copy, waitsForProject }) {
+export function lockAgents(repository, { copy, waitsForProject }, { where, draft } = {}) {
   saveLock(repository, { waitsForProject, ...(copy ? { copy } : {}) });
   if (copy) saveLock(new Repository(copy), { waitsForProject });
   const shared = addGuards(repository);
+  const unguarded = where ? guardFromTheStart(repository, { isLocal: Boolean(draft) }) : [];
   return [
+    ...unguarded,
     'The agent in chat is locked now. It can read, search the web and run only the steps of this setup.',
     ...shared.map(
       (name) =>
@@ -43,8 +55,16 @@ export function lockAgents(repository, { copy, waitsForProject }) {
   ].join('\n');
 }
 
+export function demandPersonAfterOpening(project) {
+  if (!isAgentSession() || !haveAgentsWritten(project)) return;
+  throw new Error(
+    `Nothing was done. Agents could write code in this project while the lock was open, and the steps in the project folder could start that code directly on this computer. Ask the user to look at the code and to run this command in an own terminal, in ${project.folder}.`,
+  );
+}
+
 export function demandLock(repository) {
   const project = projectOf(repository);
+  if (project === repository) demandPersonAfterOpening(project);
   if (readLock(project) === null) return;
   if (!isSeenToWork(project)) {
     throw new Error(
@@ -52,9 +72,11 @@ export function demandLock(repository) {
     );
   }
   const setup = readOrForget(repository);
+  const place = setup?.draft ? null : placeInUse(project);
+  if (place) throw new Error(whereItIs(place));
   if (setup?.records.consent && !isProtected(setup)) {
     throw new Error(
-      `The user chose no agent, so the code of the project runs directly on the computer. Only the user can open the lock for that. Ask the user to run this in an own terminal, in ${project.folder}: ${UNLOCK}`,
+      `The user chose no agent, so the code of the project runs directly on the computer. Only the user can open the lock for that. Ask the user to run this in an own terminal, in ${project.folder}: ${REMOVE_LOCK}`,
     );
   }
 }
@@ -98,9 +120,20 @@ function connectWhenReady(project) {
   if (isReady(setup) && worksInProject(setup)) connectProject(project, setup);
 }
 
+function settleWhenReady(project, repository) {
+  const setup = readOrForget(repository);
+  if (setup === null || nextStep(setup) !== null) return;
+  if (!setup.draft) {
+    if (!placeInUse(project)) takeAwayOurGuards(project);
+  } else if (placeInUse(project)?.copy === setup.draft.folder) {
+    for (const message of settleHooks(project, setup.records.consent?.hooks)) console.log(message);
+  }
+}
+
 export function openWhenReady(repository) {
   const project = projectOf(repository);
   connectWhenReady(project);
+  settleWhenReady(project, repository);
   const lock = readLock(project);
   if (lock === null) return;
   const copy = copyOf(lock);
@@ -110,19 +143,21 @@ export function openWhenReady(repository) {
   }
 }
 
-export function unlock(repository) {
+export function endLock(repository) {
   const project = projectOf(repository);
   const lock = readLock(project);
   if (lock === null) throw new Error('No setup holds a lock here, so nothing was changed.');
   open(project, lock);
-  return 'The lock of the setup is open. Agents in this folder can write files and run commands on this computer, unless an earlier setup that is ready guards it.';
+  return `The lock of the setup is gone. Agents in this folder can write files and run commands on this computer, unless an earlier setup that is ready guards it. The git hooks in .git/hooks stay, and stop a push that the gatekeeper did not approve. If NoSlop is not wanted here any more, the user deletes these files: ${guardPaths(project).filter(existsSync).join(', ') || 'none'}`;
 }
 
-export async function unlockAsUser(repository, { ask, show }) {
-  show('This lets the agents in this folder write files and run commands directly on this computer.');
-  const answer = await ask('Write yes to open the lock: ');
+export async function endLockAsUser(repository, { ask, show }) {
+  show(
+    `This takes the lock away. The agents in this folder can then run any command on this computer, and could also turn off the git hooks. To let them only write code for a while, use this instead: ${commandFor('unlock')}`,
+  );
+  const answer = await ask('Write yes to take the lock away: ');
   return answer.trim().toLowerCase() === 'yes'
-    ? unlock(repository)
+    ? endLock(repository)
     : 'Nothing was changed. The agents are still locked.';
 }
 
@@ -135,6 +170,6 @@ export const lockNote = (repository) => {
   const setup = readOrForget(repository);
   const isHeld = setup !== null && nextStep(setup) === null && readLock(projectOf(repository)) !== null;
   return isHeld && !isProtected(setup)
-    ? `\nThe agent in chat is still locked. The user opens it in an own terminal with: ${UNLOCK}`
+    ? `\nThe agent in chat is still locked. The user opens it in an own terminal with: ${REMOVE_LOCK}`
     : '';
 };

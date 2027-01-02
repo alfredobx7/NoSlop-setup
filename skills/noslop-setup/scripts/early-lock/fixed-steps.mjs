@@ -8,6 +8,7 @@ import { readStarted } from '../flow/change.mjs';
 import { isMainBranch } from '../flow/protected-main.mjs';
 import { lastLines, runCommand } from '../flow/run-command.mjs';
 import { nextStep } from '../flow/steps.mjs';
+import { hasOtherHooks } from '../project-side/project-hooks.mjs';
 import { COMMITTED, demandClosedRun, demandLock, IN_FOLDER } from './early-lock.mjs';
 import { commandFor } from './lock-files.mjs';
 
@@ -71,10 +72,21 @@ const STEPS = {
   reviewer: { demand: demandClosedRun, commands: reviewerCommands },
 };
 
+const STARTS_HOOKS = ['branch', 'commit'];
+
+function demandOnlyOurHooks(repository, name, { text }) {
+  if (!STARTS_HOOKS.includes(name) || !isAgentSession() || !hasOtherHooks(repository)) return;
+  const words = text ? ` --text "${text.trim()}"` : '';
+  throw new Error(
+    `Nothing was changed. This project has git hooks of its own, and they run code of the project directly on this computer. Ask the user to run this in an own terminal, in ${repository.folder}: ${commandFor(`do ${name}`)}${words}`,
+  );
+}
+
 export function doFixedStep(repository, name, values) {
   if (!Object.hasOwn(STEPS, name ?? '')) throw new Error(`Choose one of: ${Object.keys(STEPS).join(', ')}.`);
   const { demand, commands } = STEPS[name];
   demand(repository);
+  demandOnlyOurHooks(repository, name, values);
   const setup = readStarted(repository);
   if (nextStep(setup) === null) throw new Error('The setup is ready, so its fixed steps no longer run.');
   const outputs = commands(repository, values, setup).map(([program, args]) => {

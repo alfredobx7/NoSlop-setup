@@ -5,6 +5,7 @@ import { Repository } from '../git.mjs';
 import { hasReceipt } from '../receipt.mjs';
 import { filesInPatch, goesAroundHooks, pullRequestAction, readsSkill, savesReview } from './agent-commands.mjs';
 import { mayUseOnHost } from './chat-tools.mjs';
+import { filesOfPatch } from './patch-files.mjs';
 import { maySetUpOnHost } from './setup-commands.mjs';
 import { isAgentHookOn } from './chosen.mjs';
 import { isGuardedInGit } from './git-folder.mjs';
@@ -176,7 +177,7 @@ async function answerTo(input) {
       throw new Error('The project folder is not a git repository.');
     }
     const isLocked = input.hook_event_name === 'PreToolUse' && isAgentLocked(project);
-    if (isLocked && !mayUseOnHost(input, fs, path) && !(await maySetUpOnHost(input, fs, path))) {
+    if (isLocked && !mayUseOnHost(input, fs, path, filesOfPatch) && !(await maySetUpOnHost(input, fs, path))) {
       return deny('Direct host tools are blocked. Ask the trusted operator to run work.mjs outside the agent.');
     }
     return EVENTS[input.hook_event_name]?.({ input, project, session: new Session(project, input.session_id) });

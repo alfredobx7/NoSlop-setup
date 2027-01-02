@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
-import { unlock } from '../skills/noslop-setup/scripts/early-lock/early-lock.mjs';
+import { endLock } from '../skills/noslop-setup/scripts/early-lock/early-lock.mjs';
 import { saveSetup } from '../skills/noslop-setup/scripts/flow/record.mjs';
 import { placeInUse, problemWithProject } from '../skills/noslop-setup/scripts/project-side/project-side.mjs';
 import { Repository } from '../skills/noslop-setup/templates/shared/checks/git.mjs';
@@ -24,7 +24,7 @@ function shareInGit({ project }, files) {
 
 test('a setup where the user opened the lock is ready only when the project is guarded', async (t) => {
   const box = localPlace(t, 'personal');
-  unlock(new Repository(box.folder));
+  endLock(new Repository(box.folder));
   box.upToSandboxes();
   await box.proveBoxes();
   await installRules(box);

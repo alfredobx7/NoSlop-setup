@@ -1,6 +1,7 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { projectOn } from '../../templates/shared/checks/pull-request/github.mjs';
+import { isGuard } from '../project-side/guard-text.mjs';
 import { isPartOf, mainOnOrigin } from '../follow-main/newest-main.mjs';
 
 const hookBeforePush = (source) =>
@@ -18,7 +19,7 @@ export function whyNotGitHub(source, main) {
     return 'Git pushes this project to another address than it fetches from, or to several. The user pushes the branch and opens the pull request.';
   }
   const hook = hookBeforePush(source);
-  if (existsSync(hook)) {
+  if (existsSync(hook) && !isGuard(readFileSync(hook, 'utf8'))) {
     return `The project has a hook of its own, ${hook}, and it must run at the push. The user pushes the branch with git push and opens the pull request.`;
   }
   const onGitHub = mainOnOrigin(source);

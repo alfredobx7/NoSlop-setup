@@ -1,5 +1,6 @@
 export const OURS = ['pre-commit', 'pre-merge-commit', 'commit-msg', 'pre-push'];
 export const SIGN = 'NoSlop';
+export const GUARD_SIGN = `${SIGN} guards this project`;
 const ADVICE =
   'This branch does not have the NoSlop checks, so git is stopped. Bring them in first: git merge <main branch>';
 

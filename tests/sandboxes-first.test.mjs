@@ -3,7 +3,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { bindToRules, proveSandboxes } from '../skills/noslop-setup/scripts/flow/sandboxes-first.mjs';
-import { unlock } from '../skills/noslop-setup/scripts/early-lock/early-lock.mjs';
+import { endLock } from '../skills/noslop-setup/scripts/early-lock/early-lock.mjs';
 import { saveSetup } from '../skills/noslop-setup/scripts/flow/record.mjs';
 import { Repository } from '../skills/noslop-setup/templates/shared/checks/git.mjs';
 import { copyIn } from './earlier-place.mjs';
@@ -100,7 +100,7 @@ test('a reviewer that was swapped in the rules is never bound', async (t) => {
 
 for (const [name, open] of [
   ['while the agent is locked', () => undefined],
-  ['after the user opened the lock', ({ folder }) => unlock(new Repository(folder))],
+  ['after the user opened the lock', ({ folder }) => endLock(new Repository(folder))],
 ]) {
   test(`a description that is told again ${name} keeps the place and the order`, (t) => {
     const box = localPlace(t, 'personal');

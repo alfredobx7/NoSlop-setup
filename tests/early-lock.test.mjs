@@ -4,7 +4,7 @@ import { existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { openWhenReady, unlock } from '../skills/noslop-setup/scripts/early-lock/early-lock.mjs';
+import { openWhenReady, endLock } from '../skills/noslop-setup/scripts/early-lock/early-lock.mjs';
 import { Repository } from '../skills/noslop-setup/templates/shared/checks/git.mjs';
 import { createProject } from './temporary-project.mjs';
 import { SCRIPTS, FLOW, CLAUDE, CODEX, WORDS, RETELL, OWN_HOOK, scene, finish } from './early-lock-scene.mjs';
@@ -61,6 +61,7 @@ test('nothing else hides behind a step of the setup', (t) => {
     `node "${SCRIPTS}/add-checks.mjs" --project "/tmp" --for web`,
     `${FLOW} unlock`,
     `${FLOW} "unlock"`,
+    `${FLOW} remove-lock`,
     `${FLOW} --again unlock`,
     `node "${SCRIPTS}/work.mjs"`,
     `node "${SCRIPTS}/approve-rules.mjs" one`,
@@ -110,18 +111,18 @@ test('a no to every agent never opens the lock, because only the user can', (t) 
   for (const step of ['confirm', 'stack', 'choices']) assert.equal(flow('done', step, ...WORDS).status, 0);
   const none = ['--hooks', 'none', '--agents', 'none', '--sandbox', 'none'];
   assert.equal(flow('done', 'consent', ...none, ...WORDS).status, 0);
-  assert.match(flow('do', 'check').output, /unlock/);
-  assert.match(flow('done', 'branch').output, /unlock/);
-  const byAnAgent = flow('unlock');
+  assert.match(flow('do', 'check').output, /remove-lock/);
+  assert.match(flow('done', 'branch').output, /remove-lock/);
+  const byAnAgent = flow('remove-lock');
   assert.equal(byAnAgent.status, 1);
   assert.match(byAnAgent.output, /only a person/);
   assert.equal(mayRun('npm install'), false);
 });
 
-test('the user opens the lock, and the hooks of the user are kept', (t) => {
+test('the user takes the lock away, and the hooks of the user are kept', (t) => {
   const { project, folder, flow } = scene(t, 'earlier personal');
   assert.equal(existsSync(join(folder, CODEX)), true);
-  unlock(new Repository(folder));
+  endLock(new Repository(folder));
   assert.equal(existsSync(join(folder, CODEX)), false);
   assert.equal(existsSync(join(folder, CLAUDE)), false);
   const own = { model: 'my-model', hooks: { PreToolUse: [OWN_HOOK], Stop: [OWN_HOOK] } };
@@ -129,9 +130,9 @@ test('the user opens the lock, and the hooks of the user are kept', (t) => {
   assert.equal(flow('start', '--again').status, 0);
   assert.equal(flow('start', '--again').status, 0);
   assert.equal(JSON.parse(project.read(CLAUDE)).hooks.PreToolUse.length, 2);
-  unlock(new Repository(folder));
+  endLock(new Repository(folder));
   assert.deepEqual(JSON.parse(project.read(CLAUDE)), own);
-  assert.throws(() => unlock(new Repository(folder)), /No setup holds a lock/);
+  assert.throws(() => endLock(new Repository(folder)), /No setup holds a lock/);
 });
 
 test('hooks that the project shares are never changed, and the user is told', (t) => {
@@ -139,7 +140,7 @@ test('hooks that the project shares are never changed, and the user is told', (t
   const { project, started, flow } = scene(t, 'earlier personal', { [CODEX]: shared });
   assert.equal(project.read(CODEX), shared);
   assert.match(started.output, /Codex is not locked/);
-  for (const step of [['try-lock'], RETELL]) assert.match(flow(...step).output, / unlock/);
+  for (const step of [['try-lock'], RETELL]) assert.match(flow(...step).output, / remove-lock/);
 });
 
 test('a finished copy gives the project back as it was', (t) => {

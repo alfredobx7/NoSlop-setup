@@ -1,5 +1,6 @@
 import { AGENT, hooksIn } from '../templates/shared/checks/hooks/catalog.mjs';
 import { mayUseOnHost } from '../templates/shared/checks/hooks/chat-tools.mjs';
+import { filesOfPatch } from '../templates/shared/checks/hooks/patch-files.mjs';
 import { maySetUpOnHost } from '../templates/shared/checks/hooks/setup-commands.mjs';
 import { isDeepStrictEqual } from 'node:util';
 import { allowTools, connectionFiles } from './builds/connect.mjs';
@@ -34,7 +35,7 @@ const hasOurAttribution = (text, defaults) =>
 
 export const agentsWithOurHooks = (read) => AGENT_NAMES.filter((name) => hasOurHooks(read(AGENTS[name].file)));
 
-async function noSlopHostGuard(reason, fs, path, mayUse, maySetUp) {
+async function noSlopHostGuard(reason, fs, path, mayUse, filesOfPatch, maySetUp) {
   function privateSource(line) {
     const [, , , root, target, options] = line.split(' ');
     if (target !== '/run/sandbox/source' || !options.split(',').includes('ro')) return false;
@@ -44,7 +45,7 @@ async function noSlopHostGuard(reason, fs, path, mayUse, maySetUp) {
   }
   try {
     const input = JSON.parse(fs.readFileSync(0, 'utf8'));
-    if (mayUse(input, fs, path) || (await maySetUp(input, fs, path))) return;
+    if (mayUse(input, fs, path, filesOfPatch) || (await maySetUp(input, fs, path))) return;
   } catch {}
   try {
     if (fs.readFileSync('/proc/self/mountinfo', 'utf8').split(String.fromCharCode(10)).some(privateSource)) return;
@@ -64,7 +65,7 @@ const EARLY = 'The agent is locked while NoSlop is being set up.';
 const BLOCKED_EARLY = `${EARLY} Run only the steps of flow.mjs, one at a time, written as the guide where.md shows. Give the user every other command to run in an own terminal. ${SEARCH}`;
 
 const guardWith = (reason) => {
-  const program = `(${onOneLine(noSlopHostGuard)})('${reason}', require('node:fs'), require('node:path'), ${onOneLine(mayUseOnHost)}, ${onOneLine(maySetUpOnHost)})`;
+  const program = `(${onOneLine(noSlopHostGuard)})('${reason}', require('node:fs'), require('node:path'), ${onOneLine(mayUseOnHost)}, ${onOneLine(filesOfPatch)}, ${onOneLine(maySetUpOnHost)})`;
   return { hooks: [{ type: 'command', command: `node -e "${program}"` }] };
 };
 
