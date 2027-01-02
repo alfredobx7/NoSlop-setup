@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { properties } from './about-check/about-check.mjs';
 import { listBranches } from './branch-list.mjs';
-import { environmentLink, navigation } from './navigation/navigation.mjs';
+import { navigation, servedLinks } from './navigation/navigation.mjs';
 import { checksSection, filesSection, listSection, testsSection } from './sections/sections.mjs';
 import { Html, html } from './shared/html.mjs';
 import { icon } from './shared/icons.mjs';
@@ -43,7 +43,7 @@ ${headOf(`${project}: No checks yet`, { refresh: refreshEvery(SECONDS_BEFORE_THE
 <h1>No checks yet</h1>
 <p>This is the dashboard of <b>${project}</b>. Every check of the code shows up here: lint, types, secrets, the build and the tests.</p>
 <p>The checks run at every commit and before every push. Run them now with <code>node checks/check.mjs</code>. This page updates by itself.</p>
-<p>${environmentLink()}</p>
+<p>${servedLinks()}</p>
 </div>
 </body>
 </html>
@@ -66,7 +66,7 @@ export function renderPage(run, { project, runs, local, isLatest, isServed = fal
 ${headOf(`${project}: ${title}: ${run.title}`, { refresh })}
 <body>
 <div class="page">
-${navigation(project, branches, run.branch, toRuns, isServed ? environmentLink() : NOTHING)}
+${navigation(project, branches, run.branch, toRuns, isServed ? servedLinks() : NOTHING)}
 <main>
 ${toolbar(jumps, { filter: 'Only failures', search: 'Search this check' })}
 <div class="content">

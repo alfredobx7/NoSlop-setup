@@ -11,6 +11,7 @@ import { compose } from './compose.mjs';
 import { fileWithNewDesign } from './design-changes.mjs';
 import { problemsIn, problemsInText } from './description.mjs';
 import { canUseGh, linkFor, openWithGh, projectOn } from './github.mjs';
+import { saveFindings } from './findings-issue.mjs';
 import { readRow, readVideo, saveImages } from './images.mjs';
 import { readLastTime, saveForNextTime } from './last-time.mjs';
 import { pushSafely } from './push.mjs';
@@ -60,6 +61,12 @@ async function checkSecrets(repository, settings, texts) {
   }
 }
 
+async function withoutSecrets(repository, settings, findings) {
+  if (findings.length === 0 || !settings.tools.includes(SECRETS)) return findings;
+  const { value, problem } = await hideSecretsInText(repository, findings);
+  return problem ? stop(`The minor findings could not be searched for secrets. ${problem}`) : value;
+}
+
 function checkScreenshots(repository, settings, base, { rows, videos, reason }) {
   if (rows.length + videos.length > 0 && reason) {
     stop('Use --screenshot or --video, or --no-screenshot, not both.');
@@ -102,19 +109,19 @@ export async function openPullRequest(repository, options) {
   ];
   checkTexts(text, extras, settings);
   await checkSecrets(repository, settings, [text.title, text.body, ...extras]);
+  const given = (options.remaining ?? last.remaining ?? []).filter(Boolean);
+  const remaining = await withoutSecrets(repository, settings, given);
   checkScreenshots(repository, settings, base, { rows, videos, reason });
   const images = rows.length + videos.length > 0 ? saveImages(repository, branch, rows, videos) : null;
   await pushSafely(repository, [
     { commit: repository.commitOf('HEAD'), ref: `refs/heads/${branch}` },
     ...(images ? [images] : []),
   ]);
-  saveForNextTime(repository, { target, ...text });
-  const body = compose(text.body, receipt, {
-    commit: images?.commit,
-    rows: images?.rows ?? [],
-    videos: images?.videos ?? [],
-    reason,
-  });
+  const { title, body: words } = text;
+  const protectedFiles = (options.protected ?? last.protectedFiles ?? []).filter(Boolean);
+  saveForNextTime(repository, { target, title, body: words, remaining, protectedFiles });
+  const screens = { commit: images?.commit, rows: images?.rows ?? [], videos: images?.videos ?? [], reason };
+  const body = compose(text.body, receipt, screens, { remaining, protectedFiles });
   const bodyFile = join(
     repository.mainFolder,
     '.checks',
@@ -123,7 +130,12 @@ export async function openPullRequest(repository, options) {
   );
   writeWhole(bodyFile, body);
   const request = { project, base: target, branch, title: text.title, body, bodyFile };
-  return (await canUseGh(repository.folder))
-    ? { url: await openWithGh(repository.folder, request) }
-    : { ...linkFor(request), bodyFile };
+  if (!(await canUseGh(repository.folder))) return { ...linkFor(request), bodyFile };
+  const url = await openWithGh(repository.folder, request);
+  if (settings.findingsIssue !== true) return { url };
+  const issueFile = bodyFile.replace(/\.md$/, '-issue.md');
+  return {
+    url,
+    ...(await saveFindings(repository.folder, { project, url, findings: remaining, bodyFile: issueFile })),
+  };
 }

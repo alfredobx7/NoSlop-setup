@@ -1,3 +1,6 @@
+import { aiMentionsIn } from '../hooks/ai-mentions.mjs';
+import { PROTECTED, REMAINING } from './description.mjs';
+
 const STATES = { passed: 'passed', warned: 'look at this', skipped: 'did not run' };
 const MOST_TO_LOOK_AT = 5;
 
@@ -22,6 +25,41 @@ function lookAtLines(lookAt) {
     ...(more > 0 ? [`- and ${more} more`] : []),
   ];
 }
+
+const replaceAiNames = (text) => aiMentionsIn(text).reduce((now, name) => now.replaceAll(name, 'the agent'), text);
+
+function withoutAiNames(text) {
+  const replaced = replaceAiNames(text);
+  return aiMentionsIn(replaced).length === 0 ? replaced : replaceAiNames(replaced.replace(/[*_]/g, ''));
+}
+
+const asCode = (text) => `\`${withoutAiNames(plain(text).replaceAll('`', "'"))}\``;
+
+export const findingLines = (findings) => findings.map((finding) => `- ${asCode(finding)}`);
+
+const remainingLines = (remaining) =>
+  remaining.length === 0
+    ? []
+    : [
+        '',
+        `## ${REMAINING}`,
+        '',
+        'The review found nothing serious. These did not stop the change:',
+        '',
+        ...findingLines(remaining),
+      ];
+
+const protectedLines = (files) =>
+  files.length === 0
+    ? []
+    : [
+        `## ${PROTECTED}`,
+        '',
+        'Warning: look at these files yourself before you merge. They decide what is installed, what an agent is told or what judges the code. The user approved this content. Any other code also passes the checks without these changes:',
+        '',
+        ...files.map((file) => `- \`${plain(file).replaceAll('`', "'")}\``),
+        '',
+      ];
 
 const cell = (text) => plain(text).replaceAll('|', '\\|');
 const image = (name, commit) =>
@@ -54,14 +92,16 @@ function screenshotLines({ commit, rows, videos, reason }) {
       ];
 }
 
-export const compose = (body, receipt, screenshots) =>
+export const compose = (body, receipt, screenshots, { remaining = [], protectedFiles = [] } = {}) =>
   [
     body.trim(),
     '',
+    ...protectedLines(protectedFiles),
     '## Tests run',
     '',
     ...receipt.checks.map(testLine),
     ...lookAtLines(receipt.lookAt),
+    ...remainingLines(remaining),
     ...screenshotLines(screenshots),
     '',
   ].join('\n');

@@ -30,7 +30,7 @@ test('build has an optional choice to continue, only for when the user asked for
   const { tools } = await scene(t).ask('tools/list');
   assert.deepEqual(
     tools.map(({ name }) => name),
-    ['build', 'status'],
+    ['build', 'queue', 'cancel', 'terminal', 'status'],
   );
   const { properties, required } = tools[0].inputSchema;
   assert.equal(properties.continue?.type, 'boolean');

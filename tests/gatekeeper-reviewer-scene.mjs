@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { GOOD, sceneWithChecks } from './gatekeeper-checks-scene.mjs';
 
 export const REVIEWER = 'judge-box';
-export const APPROVE = 'Nothing is wrong.\nVERDICT {word} approve\n';
+export const APPROVE = 'Nothing is wrong.\n## Serious\n- None\n## Minor\n- None\nVERDICT {word} approve\n';
 export const WORD = /VERDICT ([\w-]+) approve/;
 
 const FAKE_SBX = `
@@ -56,8 +56,11 @@ export function useFakeReviewer(scene, given) {
 }
 
 export function reviewScene(t, given = {}) {
-  const { reviewer = {}, attempts = 10, say = APPROVE, exit = 0, otherExit = 0, entry = {} } = given;
-  const scene = sceneWithChecks(t, { gatekeeper: { attempts, reviewer: { sandbox: REVIEWER, ...reviewer } } });
+  const { reviewer = {}, attempts = 10, say = APPROVE, exit = 0, otherExit = 0, entry = {}, settings = {} } = given;
+  const scene = sceneWithChecks(t, {
+    ...settings,
+    gatekeeper: { attempts, reviewer: { sandbox: REVIEWER, ...reviewer } },
+  });
   useFakeReviewer(scene, { say, exit, otherExit, entry });
   const commit = scene.build(GOOD);
   return Object.assign(scene, { built: commit });

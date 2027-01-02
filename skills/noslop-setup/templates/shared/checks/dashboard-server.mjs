@@ -16,11 +16,13 @@ import { DashboardPlace } from './dashboard-place.mjs';
 import { environmentPage } from './environment/page/environment-page.mjs';
 import { Repository } from './git.mjs';
 import { localBranches } from './log-page/branch-list.mjs';
-import { ENVIRONMENT } from './log-page/navigation/navigation.mjs';
+import { ENVIRONMENT, TASKS } from './log-page/navigation/navigation.mjs';
 import { openPage } from './log-page/open-page.mjs';
 import { renderEmptyPage, renderPage } from './log-page/page.mjs';
 import { Log } from './log.mjs';
 import { settingsFor } from './settings-for.mjs';
+import { readTasks } from './task-page/read-tasks.mjs';
+import { renderTasks } from './task-page/render-tasks.mjs';
 
 const NOTHING = 'There is no such check. Run node checks/check.mjs first.';
 const UNTIL_STOPPED = '/until-stopped';
@@ -81,18 +83,19 @@ export class Dashboard {
     return this.log.tryTo(() => localBranches(this.repository, this.findBase()), null);
   }
 
-  async readBranches() {
+  readBranches() {
     return { runs: this.log.tryTo(() => this.log.readRuns().reverse(), []), local: this.readLocal() };
   }
 
   readEnvironment() {
-    this.reading ??= environmentPage(this.repository, () => this.readBranches()).finally(() => {
+    this.reading ??= environmentPage(this.repository, async () => this.readBranches()).finally(() => {
       this.reading = null;
     });
     return this.reading;
   }
 
   pageFor(path) {
+    if (path === TASKS) return renderTasks(this.project, readTasks(this.repository), this.readBranches());
     const runs = this.log.readRuns().reverse();
     const id = /^\/runs\/([\w-]+)\.html$/.exec(path)?.[1];
     const isStart = ['/', '/latest.html'].includes(path);

@@ -1,6 +1,6 @@
 # The gatekeeper
 
-A program on the user's computer that stands between the agent and GitHub. It fetches one commit from the [sandbox of the agent](agent-sandbox.md), sees that the tests are unchanged, runs the checks, and asks another agent to review it. The reviewer stops a commit only for errors that matter in practice, and reports all of them at once. Rare cases that do not harm security or data are remarks, and do not stop it. Only an approved commit leaves the computer, exactly as it was judged. Only a person merges.
+A program on the user's computer that stands between the agent and GitHub. It fetches one commit from the [sandbox of the agent](agent-sandbox.md), sees that the tests are unchanged, runs the checks, and asks another agent to review it. The reviewer stops a commit only for errors that matter in practice, and reports all of them at once. Rare cases that do not harm security or data are minor remarks. They are sent back once to be corrected, and do not stop the commit after that. What remains is listed in the pull request. When the user also wants it in one issue per pull request on GitHub, set `"findingsIssue": true` in `checks/settings.json`. It is off by default, and anyone who can see the project can read the issue. Only an approved commit leaves the computer, exactly as it was judged. Only a person merges.
 
 ## Offer it
 
@@ -88,6 +88,22 @@ With the tool `build`, [all of this happens by itself](protected-launcher.md#fro
 
 A branch that is already on this computer with another commit is never moved. A branch whose name cannot exist next to the new one, such as `work` next to `work/fix`, also stops it. A person removes or renames that branch first.
 
+## When a task changes protected files
+
+Settings of tools, lists of packages, instructions to agents and files for GitHub are protected. The first time, the agent is asked to leave them out. If the task needs them, it waits for the user, who reads the change and approves it in a terminal:
+
+```
+node checks/gatekeeper/approve-files.mjs <task>
+```
+
+An agent in a sandbox cannot give this answer. The terminal shows every character of the change, also passwords and characters that are normally invisible. The approval covers exactly that content of the named files, in that task. The checks then run twice: first with the protected files as they are on main, and then with the change. So code never passes only because a rule was changed.
+
+Packages follow the same rule. When code needs a new package, the package is a task of its own. The user approves and merges it, and then the code can use it. A commit with only protected files and their locked tests has no other code to judge, so its checks run once, with the change.
+
+With `toolsOnComputer`, an agent cannot change protected files at all.
+
+The pull request has a warning that names the files.
+
 ## What the exit code means
 
 | Code | Meaning                                                                                         | What to do                                                 |
@@ -118,7 +134,7 @@ Private repositories may need a paid plan.
 ## What it does not do
 
 - It does not prove that the code is right. The reviewer can miss a mistake, so a person still reads the change.
-- It does not let an agent change `checks/`, settings, packages or other files that judge the code. A person makes those changes. This includes a `Makefile`, `vitest.setup.ts` and similar files, and the files that the commands for the tests, the build and your own checks name on main, also through the scripts in `package.json`. A program in the folder of the locked tests must be the same as on main. A command like `esbuild src/index.ts` names ordinary code, so let the build read its settings from a file when an agent must change that code. A file that such a program loads itself is not included, so the reviewer reads it.
+- It does not let an agent change `checks/`, installed packages or the programs that run the tests. A person makes those changes. Other protected files need [an approval](#when-a-task-changes-protected-files). The programs include a `Makefile`, `vitest.setup.ts` and similar files, and the files that the commands for the tests, the build and your own checks name on main, also through the scripts in `package.json`. A program in the folder of the locked tests must be the same as on main. A command like `esbuild src/index.ts` names ordinary code, so let the build read its settings from a file when an agent must change that code. A file that such a program loads itself is not included, so the reviewer reads it.
 - It does not publish with a `pre-push` hook that differs from the one `checks/hooks/turn-on.mjs` writes, because that hook would not run. While it publishes, git starts only our own `pre-push`, from a new folder outside the code of the agent. It also refuses a `core.hooksPath` that is not a full path. After an update of the checks, run `node checks/hooks/turn-on.mjs` again. With a hook of the project, leave out `--publish`. A person pushes the commit after the approval.
 - It does not check other programs that the user's own git settings start, such as a filter, `core.sshCommand` or a credential helper. When such a setting names a file in the project, git could run the agent's version of that file on the computer. Use full paths outside the project there.
 - It never merges, never forces a push and never skips our own `pre-push` hook.

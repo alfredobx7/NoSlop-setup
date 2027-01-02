@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { realpathSync } from 'node:fs';
+import { mkdirSync, realpathSync } from 'node:fs';
+import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { stepsFor } from '../skills/noslop-setup/scripts/flow/steps.mjs';
+import { saveSetup } from '../skills/noslop-setup/scripts/flow/record.mjs';
+import { Repository } from '../skills/noslop-setup/templates/shared/checks/git.mjs';
 import { createAgreedProject } from './walk-the-flow.mjs';
 
 const setupFile = '.git/noslop/setup.json';
@@ -57,32 +60,39 @@ const input = (tool, command = 'node run.mjs') => ({
   tool_input: { command },
 });
 
-function checkGuard(project) {
-  for (const file of files) {
+function guardAnswers(project, folder = '.') {
+  return files.map((file) => {
     const entries = JSON.parse(project.read(file)).hooks.PreToolUse;
     const guards = entries.filter(({ matcher }) => !matcher || new RegExp(matcher).test('exec_command'));
     assert.equal(guards.length, 1);
-    const [{ command }] = guards[0].hooks;
     const judge = (tool, words) =>
-      spawnSync(command, {
-        cwd: project.folder,
+      spawnSync(guards[0].hooks[0].command, {
+        cwd: join(project.folder, folder),
         input: JSON.stringify(input(tool, words)),
         shell: true,
         encoding: 'utf8',
+        env: { ...process.env, CLAUDE_PROJECT_DIR: '' },
       });
     assert.equal(judge('Bash', 'git status').stdout, '');
     const result = judge('exec_command', 'node run.mjs');
     assert.equal(result.status, 0, result.stderr);
-    const answer = JSON.parse(result.stdout).hookSpecificOutput;
-    assert.equal(answer.permissionDecision, 'deny');
-    assert.match(answer.permissionDecisionReason, /work\.mjs/);
+    return result.stdout;
+  });
+}
+
+function checkGuard(project) {
+  for (const answer of guardAnswers(project)) {
+    const { permissionDecision, permissionDecisionReason } = JSON.parse(answer).hookSpecificOutput;
+    assert.equal(permissionDecision, 'deny');
+    assert.match(permissionDecisionReason, /work\.mjs/);
   }
 }
 
 for (const mode of ['sandbox', 'gatekeeper']) {
   test(`${mode} installs and verifies the host guard even without optional hooks`, (t) => {
     const { project, setup } = install(t, mode);
-    assert.ok(stepsFor(setup).includes('agent-hooks'));
+    assert.deepEqual(stepsFor(setup).slice(-2), ['report', 'agent-hooks']);
+    finishAgentHooks(project);
     checkGuard(project);
     project.removeSetup();
     checkGuard(project);
@@ -90,6 +100,7 @@ for (const mode of ['sandbox', 'gatekeeper']) {
 
   test(`${mode} keeps the host guard when changing optional hooks and updating`, (t) => {
     const { project, run } = install(t, mode, 'no-bypass');
+    finishAgentHooks(project);
     checkGuard(project);
     run('flow', 'hooks', '--off', 'no-bypass', '--answer', 'Remove only the optional hook');
     checkGuard(project);
@@ -101,7 +112,7 @@ for (const mode of ['sandbox', 'gatekeeper']) {
 function finishAgentHooks(project) {
   const setup = JSON.parse(project.read(setupFile));
   setup.records['agent-hooks'] = { state: 'done' };
-  project.write(setupFile, JSON.stringify(setup));
+  saveSetup(new Repository(project.folder), setup);
 }
 
 test('hooks from an earlier setup let the agent finish the setup, and lock when the step agent-hooks is done', (t) => {
@@ -115,6 +126,51 @@ test('hooks from an earlier setup let the agent finish the setup, and lock when 
   finishAgentHooks(project);
   assert.equal(isStopped('Bash'), true);
   assert.equal(isStopped('Write'), true);
+});
+
+test('the guard in the shared files lets the agent finish the first setup, and never opens again', (t) => {
+  const { project } = install(t, 'gatekeeper');
+  assert.deepEqual(guardAnswers(project), ['', '']);
+  mkdirSync(join(project.folder, 'src'), { recursive: true });
+  assert.deepEqual(guardAnswers(project, 'src'), ['', '']);
+  const first = project.read(setupFile);
+  finishAgentHooks(project);
+  checkGuard(project);
+  assert.equal(project.runScript('flow.mjs', 'start', '--again').status, 0);
+  checkGuard(project);
+  const { records } = JSON.parse(first);
+  saveSetup(new Repository(project.folder), { ...JSON.parse(project.read(setupFile)), records });
+  checkGuard(project);
+  assert.match(project.runHook(input('Bash')), /"deny"/);
+});
+
+test('the guard in the shared files is locked without a setup that can be read', (t) => {
+  const { project } = install(t, 'gatekeeper');
+  const setup = JSON.parse(project.read(setupFile));
+  const { consent, ...before } = setup.records;
+  for (const text of ['{', '{}', JSON.stringify({ ...setup, records: before })]) {
+    project.write(setupFile, text);
+    checkGuard(project);
+  }
+});
+
+test('a record that is damaged keeps the lock when the setup starts over', (t) => {
+  const { project, setup } = install(t, 'gatekeeper');
+  finishAgentHooks(project);
+  project.write(setupFile, '{');
+  assert.equal(project.runScript('flow.mjs', 'start', '--again').status, 0);
+  saveSetup(new Repository(project.folder), { ...JSON.parse(project.read(setupFile)), records: setup.records });
+  checkGuard(project);
+});
+
+test('the lock is gone when the user chooses to work without protection', (t) => {
+  const { project } = install(t, 'gatekeeper');
+  const repository = new Repository(project.folder);
+  finishAgentHooks(project);
+  const setup = JSON.parse(project.read(setupFile));
+  const consent = { ...setup.records.consent, agentMode: 'local' };
+  saveSetup(repository, { ...setup, records: { consent } });
+  assert.equal(JSON.parse(project.read(setupFile)).locked, undefined);
 });
 
 test('direct edit and command hooks stop for protected and damaged setup records', (t) => {

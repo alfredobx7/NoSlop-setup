@@ -6,10 +6,12 @@ const LONGEST_LINK = 8000;
 
 const commandFor = () => (process.env.NOSLOP_GH ? JSON.parse(process.env.NOSLOP_GH) : ['gh']);
 
-async function gh(folder, ...args) {
+export async function runGh(args, options) {
   const [program, ...first] = commandFor();
-  return run(program, [...first, ...args], { folder });
+  return run(program, [...first, ...args], options);
 }
+
+const gh = (folder, ...args) => runGh(args, { folder });
 
 export function projectIn(address) {
   const [, owner, name] = GITHUB.exec(address) ?? [];

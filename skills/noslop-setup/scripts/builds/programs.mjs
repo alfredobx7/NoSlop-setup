@@ -14,13 +14,13 @@ const listWithSbx = () => sbx(['ls', '--json'], { mostSeconds: SECONDS_TO_ANSWER
 
 const isGood = ({ exitCode }) => exitCode === 0;
 
-async function startTests(program, run) {
+export async function startTests(program, run = runOutside) {
   const isOn = async () => isGood(await run(program, ['info'], SECONDS_TO_ANSWER));
   if (await isOn()) return async () => undefined;
   const started = await run(program, [TURN[program], 'start'], SECONDS_TO_START);
   if (!(await isOn())) {
     throw new Error(
-      `${program} is not running and could not be started, so no agent was started. Start it, and call build again with only the same name.\n${outputOf(started)}`,
+      `${program} is not running and could not be started, so nothing ran. Start it, and call the same tool again. For build, give only the same name.\n${outputOf(started)}`,
     );
   }
   return async () => {

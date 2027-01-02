@@ -1,7 +1,8 @@
 import { AREAS } from '../environment/tools/known-tools.mjs';
 import { changesBetween, isInside, readTree } from './git-data.mjs';
 import { nameOnWindows } from './path-names.mjs';
-import { nameFirst, Stop } from './stop.mjs';
+import { areApproved, isFirstTime, isNeverByAnAgent, saveRequest } from './protected-files.mjs';
+import { nameFirst, Stop, WaitsForUser } from './stop.mjs';
 import { programsOfTheTests } from './test-programs.mjs';
 
 const GUARDED_PATHS = [
@@ -17,18 +18,44 @@ const TOOL_SETTINGS = AREAS.flatMap(({ tools }) => tools.map((tool) => tool.file
   .filter(Boolean)
   .map(({ source }) => new RegExp(source.replace(/^\^/, '(^|/)'), 'i'));
 
-const isGuarded = (path) => [...GUARDED_PATHS, ...TOOL_SETTINGS].some((pattern) => pattern.test(nameOnWindows(path)));
+export const isGuarded = (path) =>
+  [...GUARDED_PATHS, ...TOOL_SETTINGS].some((pattern) => pattern.test(nameOnWindows(path)));
+
+function demandApproval(facts, paths) {
+  if (areApproved(facts, paths)) return;
+  saveRequest(facts, paths);
+  const { task, attempt, attempts } = facts;
+  if (isFirstTime(facts) && attempt < attempts) {
+    throw new Stop(
+      `The commit is sent back: it changes protected files (${nameFirst(paths)}), and only a person can approve that. Leave them out. If the task cannot be done without them, keep only the ones it needs, and the user is asked.`,
+    );
+  }
+  throw new WaitsForUser(
+    `The task "${task}" waits for the user: it changes protected files (${nameFirst(paths)}), and only a person can approve that. The user reads and approves them in a terminal: node checks/gatekeeper/approve-files.mjs ${task}`,
+  );
+}
 
 export function stopGuardedFiles(facts) {
   const { repository, mainCommit, changes, lock } = facts;
-  const isProgram = programsOfTheTests(facts, readTree(repository, mainCommit));
+  const mainTree = readTree(repository, mainCommit);
+  const isProgram = programsOfTheTests(facts, mainTree);
   const isLocked = (path) => lock.tests.some((wanted) => isInside(path, wanted.path));
-  const guarded = changes.filter((path) => isGuarded(path) || (isProgram(path) && !isLocked(path)));
-  if (guarded.length > 0) {
+  const isNever = (path) => isNeverByAnAgent(path) || (isProgram(path) && !isLocked(path));
+  const never = changes.filter(isNever);
+  if (never.length > 0) {
     throw new Stop(
-      `The commit is stopped: it changes what is installed or what judges it (${nameFirst(guarded)}), so it could switch off its own checks or run code on this computer. Leave these files out. A person makes such a change on main.`,
+      `The commit is stopped: it changes the programs that judge it (${nameFirst(never)}), so it could switch off its own checks or run code on this computer. Leave these files out. A person makes such a change on main.`,
     );
   }
+  const protectedFiles = changes.filter(isGuarded);
+  if (protectedFiles.length > 0 && facts.settings.sandbox?.toolsOnComputer) {
+    throw new Stop(
+      `The commit is stopped: it changes protected files (${nameFirst(protectedFiles)}), and "toolsOnComputer" lets tools read them outside the sandbox. Leave these files out. A person makes such a change on main.`,
+    );
+  }
+  if (protectedFiles.length > 0) demandApproval({ ...facts, mainTree }, protectedFiles);
+  const hasOtherCode = changes.some((path) => !protectedFiles.includes(path) && !isLocked(path));
+  return { mainTree, protectedFiles, rules: hasOtherCode ? protectedFiles : [] };
 }
 
 export function demandGuardedFilesOfMain(facts, mainTree, tree, tests) {

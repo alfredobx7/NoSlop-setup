@@ -1,0 +1,18 @@
+import { LINES_OF_TWO_REPORTS, lastLines } from '../../templates/shared/checks/gatekeeper/stop.mjs';
+
+const PLACES = {
+  tests: 'An agent writes the tests.',
+  lock: 'The tests are being locked.',
+  code: 'An agent writes the code.',
+  judge: 'The checks and the independent review are running.',
+  done: 'Finished. Only the user merges.',
+  stopped:
+    'Stopped. The user decides what happens next. To go on with a new round of tries, call build with the same name and continue: true.',
+};
+
+const wholeReport = (text) => lastLines(text, LINES_OF_TWO_REPORTS).map((line) => `  ${line}`);
+
+export const describe = ({ name, state, problem, result, note }) =>
+  [`${name}: ${PLACES[state] ?? state}`, ...[problem, result, note].filter(Boolean).flatMap(wholeReport)].join('\n');
+
+export const isFinished = ({ state }) => ['done', 'stopped'].includes(state);

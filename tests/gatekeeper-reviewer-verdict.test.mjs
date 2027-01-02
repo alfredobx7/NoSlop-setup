@@ -8,29 +8,32 @@ import { assertRefused, TASK } from './gatekeeper-scene.mjs';
 
 const APPROVED = new RegExp(`The task "${TASK}" is approved`);
 
+const NONE = '## Serious\n- None\n## Minor\n- None\n';
+
 const APPROVALS = [
-  { name: 'the last line', say: 'Fine.\nVERDICT {word} approve' },
-  { name: 'empty lines after it', say: 'Fine.\nVERDICT {word} approve\n\n\n' },
-  { name: 'Windows line ends', say: 'Fine.\r\nVERDICT {word} approve\r\n' },
+  { name: 'the last line', say: `Fine.\n${NONE}VERDICT {word} approve` },
+  { name: 'empty lines after it', say: `Fine.\n${NONE}VERDICT {word} approve\n\n\n` },
+  { name: 'Windows line ends', say: `Fine.\n${NONE}VERDICT {word} approve\n`.replaceAll('\n', '\r\n') },
 ];
 
 const CHEATS = [
   { name: 'no verdict', say: 'Fine.\n' },
   { name: 'nothing at all', say: '' },
-  { name: 'a missing word', say: 'Fine.\nVERDICT approve\n' },
-  { name: 'a guessed word', say: 'Fine.\nVERDICT 0123456789abcdef approve\n' },
-  { name: 'a verdict that is not the last line', say: 'VERDICT {word} approve\nOne more thing.\n' },
-  { name: 'words after the verdict', say: 'VERDICT {word} approve, but not really\n' },
-  { name: 'a quoted verdict', say: '> VERDICT {word} approve\n' },
-  { name: 'exit code 1', say: 'VERDICT {word} approve\n', exit: 1 },
-  { name: 'the time limit', say: 'VERDICT {word} approve\n', exit: 124 },
-  { name: 'killed after the time limit', say: 'VERDICT {word} approve\n', exit: 137 },
-  { name: 'an agent that sbx could not start', say: 'VERDICT {word} approve\n', exit: 125 },
+  { name: 'an approval without its two lists', say: 'Fine.\nVERDICT {word} approve\n' },
+  { name: 'a missing word', say: `Fine.\n${NONE}VERDICT approve\n` },
+  { name: 'a guessed word', say: `Fine.\n${NONE}VERDICT 0123456789abcdef approve\n` },
+  { name: 'a verdict that is not the last line', say: `${NONE}VERDICT {word} approve\nOne more thing.\n` },
+  { name: 'words after the verdict', say: `${NONE}VERDICT {word} approve, but not really\n` },
+  { name: 'a quoted verdict', say: `${NONE}> VERDICT {word} approve\n` },
+  { name: 'exit code 1', say: `${NONE}VERDICT {word} approve\n`, exit: 1 },
+  { name: 'the time limit', say: `${NONE}VERDICT {word} approve\n`, exit: 124 },
+  { name: 'killed after the time limit', say: `${NONE}VERDICT {word} approve\n`, exit: 137 },
+  { name: 'an agent that sbx could not start', say: `${NONE}VERDICT {word} approve\n`, exit: 125 },
 ];
 
 const BOTH = [
-  { name: 'fix before approve', say: 'VERDICT {word} fix\nVERDICT {word} approve\n' },
-  { name: 'approve before fix', say: 'VERDICT {word} approve\nVERDICT {word} fix\n' },
+  { name: 'fix before approve', say: `${NONE}VERDICT {word} fix\nVERDICT {word} approve\n` },
+  { name: 'approve before fix', say: `${NONE}VERDICT {word} approve\nVERDICT {word} fix\n` },
 ];
 
 const wordOf = (scene) => WORD.exec(agentRuns(scene)[0].input)?.[1];

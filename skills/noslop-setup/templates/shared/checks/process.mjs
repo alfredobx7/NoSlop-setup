@@ -70,6 +70,19 @@ function stopWhenAborted(child, limit, whenStopped) {
   child.on('error', () => limit.removeEventListener('abort', stop));
 }
 
+function stopWhenTooMuch(child, mostBytes, whenStopped) {
+  let bytes = 0;
+  const count = (chunk) => {
+    const isWithin = bytes <= mostBytes;
+    bytes += chunk.length;
+    if (!isWithin || bytes <= mostBytes) return;
+    whenStopped();
+    stopWithChildren(child);
+  };
+  child.stdout.on('data', count);
+  child.stderr.on('data', count);
+}
+
 function sendInput(child, input) {
   const problem = { error: null };
   if (input) {
@@ -81,7 +94,15 @@ function sendInput(child, input) {
 }
 
 export function run(command, args, options) {
-  const { folder, shell = false, mostSeconds = 0, variables = {}, input = null, signal = null } = options;
+  const {
+    folder,
+    shell = false,
+    mostSeconds = 0,
+    variables = {},
+    input = null,
+    signal = null,
+    mostBytes = 0,
+  } = options;
   const started = Date.now();
   return new Promise((resolve) => {
     const child = spawn(command, args, {
@@ -95,12 +116,13 @@ export function run(command, args, options) {
     const sent = sendInput(child, input);
     const stdout = [];
     const stderr = [];
-    const finish = (exitCode, startError = null, isTooSlow = false) => {
+    const finish = (exitCode, startError = null, { isTooSlow = false, isTooMuch = false } = {}) => {
       resolve({
         command: [command, ...args].join(' '),
         exitCode,
         startError,
         isTooSlow,
+        isTooMuch,
         seconds: (Date.now() - started) / 1000,
         stdout: Buffer.concat(stdout).toString('utf8'),
         stderr: Buffer.concat(stderr).toString('utf8'),
@@ -112,7 +134,13 @@ export function run(command, args, options) {
     child.on('close', (exitCode) => finish(exitCode, sent.error));
     if (mostSeconds > 0) {
       stopWhenAborted(child, AbortSignal.timeout(Math.round(mostSeconds * 1000)), () => {
-        finish(null, null, true);
+        finish(null, null, { isTooSlow: true });
+        child.unref();
+      });
+    }
+    if (mostBytes > 0) {
+      stopWhenTooMuch(child, mostBytes, () => {
+        finish(null, null, { isTooMuch: true });
         child.unref();
       });
     }

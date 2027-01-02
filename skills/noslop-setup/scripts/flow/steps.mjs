@@ -96,6 +96,8 @@ function withoutLockingOutTheAgent(order) {
   return [...steps, 'agent-hooks'];
 }
 
+const withTheLockLast = (order) => [...order.filter((name) => name !== 'agent-hooks'), 'agent-hooks'];
+
 export function stepsFor(setup) {
   const { steps } = PATHS[setup.path];
   const hooks = chosenHooks(setup);
@@ -111,6 +113,7 @@ export function stepsFor(setup) {
           hooksIn(hooks, STEPS[name].needs).length > 0;
   const order = steps.filter((name) => isNeeded(name) && !(keepsItsOwnTools(setup) && INSTALL.includes(name)));
   if (isPersonal && protectedMode) return withoutLockingOutTheAgent(order);
+  if (!setup.draft && protectedMode && order.includes('agent-hooks')) return withTheLockLast(order);
   if (!setup.draft || !order.includes('checks')) return order;
   const phased = order.filter((name) => name !== 'agent-sandbox');
   if (setup.records.consent?.agentMode === 'gatekeeper') phased.splice(phased.indexOf('checks') + 1, 0, 'reviewer');

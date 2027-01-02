@@ -117,6 +117,16 @@ test('an approved task is published, and a private copy only gets a local branch
   }
 });
 
+test('a question to the user is remembered, and is not a no', async () => {
+  const { steps } = scene({ answer: { exitCode: 3, output: 'The task waits for the user' } });
+  const saved = [];
+  await assert.rejects(
+    steps.judge(BUILD, (change) => saved.push(change)),
+    /waits for the user/,
+  );
+  assert.deepEqual(saved, [{ waitsForUser: true }]);
+});
+
 test('a no goes back to the agent, and no judgement stops the work', async () => {
   const no = scene({ answer: { exitCode: 1, output: 'A bug' } });
   assert.deepEqual(await no.steps.judge(BUILD), { again: 'code', advice: 'A bug' });

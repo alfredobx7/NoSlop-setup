@@ -9,6 +9,10 @@ const SETTINGS = {
   mostMinutes: ['Longest time', 'How many minutes one command may run'],
   mostCodeLines: ['Largest pull request', 'How many lines of code a pull request may change before it gets a warning'],
   screenshots: ['Screenshots', 'A pull request that changes the look must have them'],
+  findingsIssue: [
+    'Issue with minor findings',
+    'The minor findings that remain are also saved in one issue per pull request',
+  ],
   pullRequestLanguage: ['Language of pull requests', 'The language of the description'],
   openLog: ['Open the dashboard', 'The dashboard opens by itself in the browser'],
   alsoCopy: ['Files outside git', 'They are copied in before the checks run'],

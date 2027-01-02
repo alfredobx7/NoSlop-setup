@@ -37,7 +37,7 @@ export function createProject(test, files = {}) {
   const started = [];
   test.after(async () => {
     await Promise.all(started.map(stopAndWait));
-    rmSync(folder, { recursive: true, force: true });
+    rmSync(folder, { recursive: true, force: true, maxRetries: 10 });
   });
   const startInside = (args, inside = folder) => {
     const child = spawn(process.execPath, args, { cwd: inside });
