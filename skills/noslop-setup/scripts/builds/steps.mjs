@@ -7,6 +7,7 @@ const MINUTES = '30';
 const MOST_DOLLARS = '2';
 const BOX = /^Private task: (noslop-[0-9a-f-]{36})\./;
 const NO_VERDICT = 2;
+const WAITS_FOR_USER = 3;
 
 async function withTaskFile(text, work) {
   const folder = mkdtempSync(join(tmpdir(), 'noslop-build-'));
@@ -72,11 +73,12 @@ export function stepsFor({ call, isPrivate, updateMain, comparedBranch, isLocked
       await letAgentWork(call, build, codePrompt({ ...build, base: comparedBranch() }), save);
       return { state: 'judge' };
     },
-    async judge({ name, task }) {
+    async judge({ name, task }, save) {
       const end = isPrivate ? '--local' : '--publish';
       const { exitCode, output } = await withTaskFile(task, (file) => call('judge', [name, end, '--asked', file]));
       if (exitCode === 0) return { state: 'done', result: output };
-      if (exitCode === NO_VERDICT || exitCode === null) throw new Error(output);
+      if (exitCode === WAITS_FOR_USER) save({ waitsForUser: true });
+      if ([NO_VERDICT, WAITS_FOR_USER].includes(exitCode) || exitCode === null) throw new Error(output);
       return { again: 'code', advice: output };
     },
   };

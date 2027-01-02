@@ -41,13 +41,14 @@ for (const [name, first] of [
   });
 }
 
-const MORE_WORDS = 'More about this.\n'.repeat(37);
+const MORE_WORDS = 'More about this.\n'.repeat(33);
 const BROKEN = { say: `The password is written in the log.\n${MORE_WORDS}`, exit: 1 };
 const SECOND_FINDING = `The name is odd.\n${MORE_WORDS}`;
 
 for (const [name, second, code] of [
-  ['approves', { say: `${SECOND_FINDING}VERDICT {word} approve\n` }, 0],
+  ['approves', { say: `${SECOND_FINDING}## Serious\n- None\n## Minor\n- None\nVERDICT {word} approve\n` }, 0],
   ['stops the commit', { say: `${SECOND_FINDING}VERDICT {word} fix\n` }, 1],
+  ['approves without its two lists', { say: `${SECOND_FINDING}VERDICT {word} approve\n` }, 2],
   ['breaks too', { say: SECOND_FINDING, exit: 1 }, 2],
 ]) {
   test(`two long reports are both shown to the end when the reserve ${name}`, (t) => {

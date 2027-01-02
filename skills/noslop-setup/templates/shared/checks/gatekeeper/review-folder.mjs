@@ -36,10 +36,15 @@ const STOP_PROGRAMS_AND_REMOVE = `for process in /proc/[0-9]*; do
 done
 rm -rf "$1"`;
 
-function textsFor({ asked }) {
+const toldAbout = (protectedFiles) =>
+  protectedFiles.length === 0
+    ? ''
+    : `\n\nThe user has read and approved the change of these protected files:\n${protectedFiles.map((path) => `- ${path}`).join('\n')}\n`;
+
+function textsFor({ asked, protectedFiles }) {
   const brief = readFileSync(BRIEF, 'utf8');
   const lines = brief.split('\n').length - 1;
-  return `${lines}\n${brief}${asked ?? NOTHING_ASKED}`;
+  return `${lines}\n${brief}${asked ?? NOTHING_ASKED}${toldAbout(protectedFiles)}`;
 }
 
 async function fillFolder(facts, sandbox, folder) {

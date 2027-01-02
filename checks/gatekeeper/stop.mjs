@@ -24,6 +24,10 @@ export class NotJudged extends Stop {
   exitCode = 2;
 }
 
+export class WaitsForUser extends NotJudged {
+  exitCode = 3;
+}
+
 export function nameFirst(paths) {
   const names = paths.slice(0, MOST_NAMES).map((path) => path.slice(0, MOST_CHARACTERS_OF_A_NAME));
   return `${names.join(', ')}${paths.length > MOST_NAMES ? ` and ${paths.length - MOST_NAMES} more` : ''}`;
