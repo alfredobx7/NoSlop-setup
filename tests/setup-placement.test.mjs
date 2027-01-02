@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { connectClaude, connectCodex } from '../skills/noslop-setup/scripts/builds/connect.mjs';
+import { connectClaude, connectCodex, starterOf } from '../skills/noslop-setup/scripts/builds/connect.mjs';
 import { place } from '../skills/noslop-setup/scripts/flow/placement.mjs';
 import { checkedAt, ready } from './setup-ready-fixture.mjs';
 
@@ -107,7 +107,7 @@ for (const { file, connect } of [
   { file: '.codex/config.toml', connect: connectCodex },
 ]) {
   test(`a folder on this computer in ${file} is never shared, but may stay private`, (t) => {
-    const box = readyWith(t, file, connect(null, true, ON_THIS_COMPUTER));
+    const box = readyWith(t, file, connect(null, true, starterOf(ON_THIS_COMPUTER)));
     for (const keep of ['share', 'local-main']) {
       assert.throws(
         () => place(box.repo, box.read(), keep),
@@ -119,7 +119,7 @@ for (const { file, connect } of [
   });
 
   test(`a skill that is named from the project in ${file} can be shared`, (t) => {
-    const box = readyWith(t, file, connect(null, true, IN_PROJECT));
+    const box = readyWith(t, file, connect(null, true, starterOf(IN_PROJECT)));
     const { commit } = place(box.repo, box.read(), 'share');
     assert.equal(box.project.git('rev-parse', 'setup/noslop'), commit);
   });

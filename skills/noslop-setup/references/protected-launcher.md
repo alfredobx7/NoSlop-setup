@@ -23,9 +23,10 @@ The user runs the chosen command in their host terminal. Replace `<name>` with t
 
 ## Setup
 
-Install Docker Sandboxes with the user's consent. Use a committed base. For a [private setup](private-setup.md), install checks first and verify the reviewer against the checked setup commit. Only the existing in-place Gatekeeper workflow needs a reviewer and the selected test sandbox on origin/main. Follow [the Gatekeeper guide](gatekeeper.md). The host trial runs once for each selected agent and uses a fresh source copy. Run from the project root with the installed skill's path.
+Install Docker Sandboxes with the user's consent. Use a committed base. For a [private setup](private-setup.md), the sandboxes are proven before the checks are installed, with the first command below. Only the in-place Gatekeeper workflow, with the place `shared`, uses the second command and needs a reviewer and the selected test sandbox on origin/main. Follow [the Gatekeeper guide](gatekeeper.md). The host trial runs once for each selected agent and uses a fresh source copy. Run from the project root with the installed skill's path.
 
 ```sh
+node <skill>/scripts/flow.mjs done sandboxes --live --agent-test
 node <skill>/scripts/flow.mjs done agent-sandbox --live --agent-test
 ```
 

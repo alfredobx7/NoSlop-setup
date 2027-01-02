@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Repository } from '../checks/git.mjs';
 import { stopPersonalFiles } from '../checks/hooks/personal-files.mjs';
-import { connectClaude, connectCodex } from '../skills/noslop-setup/scripts/builds/connect.mjs';
+import { connectClaude, connectCodex, starterOf } from '../skills/noslop-setup/scripts/builds/connect.mjs';
 import { hideFromGit, showToGit } from '../skills/noslop-setup/scripts/hidden-files.mjs';
 import { writePersonalHooks } from '../skills/noslop-setup/scripts/personal-choices.mjs';
 import { createProject } from './temporary-project.mjs';
@@ -91,8 +91,8 @@ for (const { file, connect } of [
   };
 
   test(`a folder on this computer in ${file} is never pushed, also not in an older commit`, (t) => {
-    const full = connect(null, true, `C:/Users/somebody/${IN_PROJECT}`);
-    for (const texts of [[full], [full, connect(null, true, IN_PROJECT)]]) {
+    const full = connect(null, true, starterOf(`C:/Users/somebody/${IN_PROJECT}`));
+    for (const texts of [[full], [full, connect(null, true, starterOf(IN_PROJECT))]]) {
       assert.throws(
         push(t, texts),
         ({ message }) => /folder on this computer/.test(message) && !/somebody/.test(message),
@@ -102,13 +102,13 @@ for (const { file, connect } of [
 
   test(`${file} with other servers, or with a tool that the project has, can be pushed`, (t) => {
     const other = file.endsWith('.json') ? '{ "mcpServers": {} }\n' : 'model = "mine"\n';
-    assert.doesNotThrow(push(t, [other, connect(null, true, IN_PROJECT)]));
+    assert.doesNotThrow(push(t, [other, connect(null, true, starterOf(IN_PROJECT))]));
   });
 }
 
 test('our lines are known without a line break at the end', () => {
-  const text = connectCodex('model = "mine"\n', true, IN_PROJECT);
-  assert.equal(connectCodex(text.trimEnd(), true, IN_PROJECT), text);
+  const text = connectCodex('model = "mine"\n', true, starterOf(IN_PROJECT));
+  assert.equal(connectCodex(text.trimEnd(), true, starterOf(IN_PROJECT)), text);
 });
 
 test('a folder on this computer is found in a merged branch that took it away again', (t) => {
@@ -121,7 +121,7 @@ test('a folder on this computer is found in a merged branch that took it away ag
   change('{}\n', 'Start');
   const branch = project.git('branch', '--show-current').trim();
   project.git('switch', '--quiet', '--create', 'side');
-  change(connectClaude('{}\n', true, `C:/Users/somebody/${IN_PROJECT}`), 'Add the tool');
+  change(connectClaude('{}\n', true, starterOf(`C:/Users/somebody/${IN_PROJECT}`)), 'Add the tool');
   change('{}\n', 'Take it away');
   project.git('switch', '--quiet', branch);
   project.write('other.txt', 'Other work');
@@ -137,8 +137,8 @@ test('a folder on this computer is found in a merged branch that took it away ag
 
 test('line breaks from Windows are kept in the settings of the user', () => {
   const mine = 'model = "mine"\r\n';
-  const text = connectCodex(mine, true, IN_PROJECT);
+  const text = connectCodex(mine, true, starterOf(IN_PROJECT));
   assert.doesNotMatch(text, /[^\r]\n/);
-  assert.equal(connectCodex(text, true, IN_PROJECT), text);
-  assert.equal(connectCodex(text, false, IN_PROJECT), mine);
+  assert.equal(connectCodex(text, true, starterOf(IN_PROJECT)), text);
+  assert.equal(connectCodex(text, false, starterOf(IN_PROJECT)), mine);
 });

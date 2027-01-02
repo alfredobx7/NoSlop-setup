@@ -34,13 +34,16 @@ const SERVERS_WE_CANNOT_JOIN = [
 
 const isOurs = (server) => Boolean(server?.args?.some((arg) => /builds\/server\.mjs/.test(arg)));
 
-export function connectClaude(text, isOn, place) {
+const startIn = (folder, server) =>
+  `const g=${JSON.stringify(server)};process.chdir(${JSON.stringify(folder.replaceAll('\\', '/'))});import(require('url').pathToFileURL(g))`;
+
+export function connectClaude(text, isOn, starter) {
   const { mcpServers = {}, ...rest } = parse(text, '.mcp.json');
   const { [NAME]: old, ...others } = mcpServers;
   if (old && !isOurs(old)) {
     throw new Error(`.mcp.json already has another server with the name ${NAME}. Ask the user to rename it.`);
   }
-  const ours = { command: 'node', args: ['-e', starterOf(place)], timeout: MOST_SECONDS * 1000 };
+  const ours = { command: 'node', args: ['-e', starter], timeout: MOST_SECONDS * 1000 };
   return write({ ...rest, mcpServers: isOn ? { ...others, [NAME]: ours } : others }, text);
 }
 
@@ -49,7 +52,7 @@ function joinAround(block, start, all) {
   return isLast || start === 0 || all[start - 1] === '\n' ? '' : '\n';
 }
 
-export function connectCodex(text, isOn, place) {
+export function connectCodex(text, isOn, starter) {
   const others = (text ?? '').replaceAll('\r\n', '\n').replace(BLOCK, joinAround);
   const withReturns = (all) => (text?.includes('\r\n') ? all.replaceAll('\n', '\r\n') : all);
   if (!isOn) return withReturns(others);
@@ -62,7 +65,7 @@ export function connectCodex(text, isOn, place) {
     START,
     `[mcp_servers.${NAME}]`,
     'command = "node"',
-    `args = ["-e", ${JSON.stringify(starterOf(place))}]`,
+    `args = ["-e", ${JSON.stringify(starter)}]`,
     `tool_timeout_sec = ${MOST_SECONDS}`,
     ...TOOLS.flatMap((tool) => ['', `[mcp_servers.${NAME}.tools.${tool}]`, 'approval_mode = "approve"']),
     END,
@@ -98,12 +101,12 @@ const CONNECTIONS = {
   codex: { file: '.codex/config.toml', connect: connectCodex, has: (text) => text.includes(START) },
 };
 
-export function connectionFiles({ agents, agentMode }, read) {
-  const place = placeOfServer(read);
+export function connectionFiles({ agents, agentMode }, read, copy) {
+  const starter = copy ? startIn(copy, SERVER) : starterOf(placeOfServer(read));
   return Object.entries(CONNECTIONS)
     .map(([name, { file, connect, has }]) => {
       const isChosen = agents.includes(name) && agentMode === 'gatekeeper';
-      return { file, isChosen, isThere: has(read(file) ?? ''), change: (text) => connect(text, isChosen, place) };
+      return { file, isChosen, isThere: has(read(file) ?? ''), change: (text) => connect(text, isChosen, starter) };
     })
     .filter(({ isChosen, isThere }) => isChosen || isThere);
 }

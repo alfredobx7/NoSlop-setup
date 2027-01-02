@@ -5,6 +5,7 @@ import { settingsFor } from '../../templates/shared/checks/settings-for.mjs';
 import { SETTINGS_FILE } from '../../templates/shared/checks/settings.mjs';
 import { readOrForget } from '../flow/record.mjs';
 import { nextStep } from '../flow/steps.mjs';
+import { connectProject, placeInUse, worksInProject } from '../project-side/project-side.mjs';
 import { addGuards, showAllButGuards, takeAwayGuards } from './guard-files.mjs';
 import { commandFor, isSeenToWork, readLock, removeLock, saveLock, TRY_LOCK } from './lock-files.mjs';
 
@@ -91,13 +92,22 @@ function open(project, lock) {
   takeAwayGuards(project);
 }
 
+function connectWhenReady(project) {
+  const copy = placeInUse(project)?.copy;
+  const setup = copy && existsSync(copy) ? readOrForget(new Repository(copy)) : null;
+  if (isReady(setup) && worksInProject(setup)) connectProject(project, setup);
+}
+
 export function openWhenReady(repository) {
   const project = projectOf(repository);
+  connectWhenReady(project);
   const lock = readLock(project);
   if (lock === null) return;
   const copy = copyOf(lock);
   const places = [...(lock.waitsForProject ? [project] : []), ...(copy ? [copy] : [])];
-  if (places.length > 0 && places.every((place) => isReady(readOrForget(place)))) open(project, lock);
+  if (places.length > 0 && places.every((place) => isReady(readOrForget(place)))) {
+    open(project, lock);
+  }
 }
 
 export function unlock(repository) {

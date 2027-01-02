@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { startEarlierPlace } from './earlier-place.mjs';
 import { openLockAsUser } from './open-lock.mjs';
 import { createProject } from './temporary-project.mjs';
 
@@ -11,7 +12,7 @@ const SCRIPT = fileURLToPath(new URL('../skills/noslop-setup/scripts/flow.mjs', 
 export const GIT_HOOKS = 'protect-main,review';
 export const WORDS = ['--answer', 'My own words'];
 export const FILE = '.git/noslop/setup.json';
-export const setupIn = (folder) => JSON.parse(readFileSync(join(folder, FILE), 'utf8'));
+export { setupIn } from './setup-in.mjs';
 
 export function bothPlaces(t, files = {}) {
   const home = mkdtempSync(join(tmpdir(), 'noslop-home-'));
@@ -25,7 +26,7 @@ export function bothPlaces(t, files = {}) {
     return { status, output: `${stdout}${stderr}` };
   };
   const flow = (...args) => flowIn(project.folder, ...args);
-  const copy = flow('where', '--use', 'both', ...WORDS).output.match(/^Private setup: (.+)$/m)[1];
+  const { copy } = startEarlierPlace(flow, project.folder, 'both');
   const answer = (...steps) => {
     assert.equal(flow('done', 'retell', '--text', 'A page').status, 0);
     for (const step of steps) assert.equal(flow('done', step, ...WORDS).status, 0);

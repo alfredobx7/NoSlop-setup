@@ -1,6 +1,15 @@
 import { hookList, risksOf } from './hook-choice.mjs';
 import { NO_SANDBOX, SANDBOX_RISK, sandboxList } from '../sandbox-choice.mjs';
-import { chosenHooks, chosenSandbox, keepsItsOwnTools, nextStep, PATHS, stepNamed, stepsFor } from './steps.mjs';
+import {
+  chosenHooks,
+  chosenSandbox,
+  isSandboxesFirst,
+  keepsItsOwnTools,
+  nextStep,
+  PATHS,
+  stepNamed,
+  stepsFor,
+} from './steps.mjs';
 
 const READY = 'Every step is done. The environment is ready.';
 const READY_WITH_OWN_TOOLS =
@@ -10,7 +19,9 @@ const CONSENT =
   'done consent --hooks <names, all or none> --agents <claude, codex, all or none> --sandbox <docker, podman or none> --choices <project or personal> [--reviewer <sandbox>]';
 const WORDS = { answer: ' --answer "<the exact answer of the user>"', text: ' --text "<text>"' };
 
-const usageOf = (name) => {
+const usageOf = (name, setup) => {
+  if (name === 'sandboxes') return 'done sandboxes --live --agent-test';
+  if (name === 'agent-sandbox' && isSandboxesFirst(setup)) return 'done agent-sandbox';
   if (name === 'agent-sandbox') return 'done agent-sandbox --live --agent-test';
   if (name === 'reviewer')
     return 'done reviewer --reviewer <sandbox> [--reserve <another sandbox>] --answer "<user choice>"';
@@ -51,6 +62,8 @@ function guidance(setup, next) {
   if (setup.draft && next === 'confirm')
     return 'Ask whether the project description is correct. If not, run flow.mjs draft in the original project and describe it again.';
   if (setup.draft && next === 'branch') return 'Use the existing private setup/noslop branch.';
+  if (next === 'agent-sandbox' && isSandboxesFirst(setup))
+    return 'This binds the proven sandboxes to the finished rules. No model is used.';
   return stepNamed(next).todo;
 }
 
@@ -66,8 +79,8 @@ function endingOf(setup, broken) {
           ]
         : []),
       ...(next === 'consent' ? [hookList(), sandboxList(), SIGN_IN] : []),
-      ...(next === 'agent-sandbox' ? signInHelp(setup.records.consent) : []),
-      `Then: ${usageOf(next)}`,
+      ...((isSandboxesFirst(setup) ? 'sandboxes' : 'agent-sandbox') === next ? signInHelp(setup.records.consent) : []),
+      `Then: ${usageOf(next, setup)}`,
       '',
       NOT_READY,
     ];

@@ -1,4 +1,9 @@
 import { COMMITTED, demandClosedRun, demandLock, IN_FOLDER, openWhenReady } from '../early-lock/early-lock.mjs';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { Repository } from '../../templates/shared/checks/git.mjs';
+import { SETTINGS_FILE } from '../../templates/shared/checks/settings.mjs';
+import { demandProjectSide, worksInProject } from '../project-side/project-side.mjs';
 import { activate, place } from './placement.mjs';
 import { configureReviewer, verifyDraft } from './draft.mjs';
 import { proveAgentMode } from './protected.mjs';
@@ -13,7 +18,8 @@ import { showAllButGuards } from '../early-lock/guard-files.mjs';
 import { readSandbox } from '../sandbox-choice.mjs';
 import { isFromOlderVersion, readOrForget, readSetup, saveSetup } from './record.mjs';
 import { lastLines, runCommand } from './run-command.mjs';
-import { mayDecline, nextStep, reopen, stepNamed } from './steps.mjs';
+import { bindToRules, proveSandboxes, readReviewers } from './sandboxes-first.mjs';
+import { isSandboxesFirst, mayDecline, nextStep, reopen, stepNamed } from './steps.mjs';
 
 const stop = (message) => {
   throw new Error(message);
@@ -55,7 +61,8 @@ function checkOrder(setup, name) {
   if (!next) {
     stop('Every step is already done. Use "start" to go through the setup once more.');
   }
-  if (name !== next) {
+  const isNewReviewer = name === 'reviewer' && next === 'sandboxes';
+  if (name !== next && !isNewReviewer) {
     stop(`The next step is ${next}, not ${name ?? '(no step given)'}. ${stepNamed(next).todo}`);
   }
 }
@@ -94,7 +101,20 @@ function readChoiceOrExplain(values) {
   }
 }
 
+function writeReviewer(repository, setup) {
+  const { reviewer } = setup.records;
+  if (reviewer && existsSync(join(repository.folder, SETTINGS_FILE))) configureReviewer(repository, setup, reviewer);
+}
+
+const keepsPrivate = (repository, setup) =>
+  isSandboxesFirst(setup) && setup.records.checks
+    ? { placement: { state: 'done', ...place(repository, setup, 'private') } }
+    : {};
+
 function finish(repository, setup, name, values) {
+  if (name === 'sandboxes') return proveSandboxes(repository, setup, values);
+  if (name === 'agent-sandbox' && isSandboxesFirst(setup)) return bindToRules(repository, setup);
+  if (name === 'checks' && isSandboxesFirst(setup)) writeReviewer(repository, setup);
   if (name === 'agent-sandbox')
     return proveAgentMode(repository, setup, values.live, values['agent-test'], values['wait-for-login']);
   if (name === 'agent-hooks' && isPersonal(setup.records.consent))
@@ -107,7 +127,11 @@ function finish(repository, setup, name, values) {
   if (asks === 'command') {
     checkCommand(repository, setup, name, words);
   }
-  if (name === 'reviewer') return { state: 'done', words, sandbox: configureReviewer(repository, setup, values) };
+  if (name === 'reviewer' && isSandboxesFirst(setup)) return { state: 'done', words, ...readReviewers(values) };
+  if (name === 'reviewer') {
+    const { reviewer: sandbox, reserve } = values;
+    return { state: 'done', words, sandbox: configureReviewer(repository, setup, { sandbox, reserve }) };
+  }
   if (name === 'placement') {
     checkThatAllHolds(repository, setup);
     return { state: 'done', words, ...place(repository, setup, values.keep) };
@@ -124,6 +148,7 @@ function finish(repository, setup, name, values) {
       'agentMode' in mode ? mode.agentMode : undefined,
       Boolean(setup.draft),
     );
+    if (worksInProject(setup)) demandProjectSide(new Repository(setup.draft.source), choice, setup.draft);
     if (mode.agentMode && !isPersonal(kept) && !setup.draft) demandChecksOnMain(repository);
     const shown = isPersonal(kept) ? [] : showAllButGuards(repository);
     if (shown.length > 0)
@@ -162,7 +187,8 @@ export async function record(repository, command, name, values) {
   checkOrder(setup, name);
   if (Object.hasOwn(SETTINGS_OF_RUN, name)) demandClosedRun(repository, SETTINGS_OF_RUN[name]);
   const result = command === 'done' ? await finish(repository, setup, name, values) : decline(setup, name, values);
-  const changed = { ...setup, records: { ...setup.records, [name]: result } };
+  const placement = name === 'report' ? keepsPrivate(repository, setup) : {};
+  const changed = { ...setup, records: { ...setup.records, ...placement, [name]: result } };
   if (name === 'report' && setup.draft && changed.records.placement) activate(repository, changed);
   saveSetup(repository, changed);
   openWhenReady(repository);

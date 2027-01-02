@@ -1,19 +1,19 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import { copyIn, startEarlierPlace } from './earlier-place.mjs';
 import { openLockAsUser } from './open-lock.mjs';
+import { setupIn } from './setup-in.mjs';
 import { createProject } from './temporary-project.mjs';
 
 const SCRIPT = fileURLToPath(new URL('../skills/noslop-setup/scripts/flow.mjs', import.meta.url));
 const WORDS = ['--answer', 'My own words'];
 const CONSENT = ['done', 'consent', '--hooks', 'review', '--agents', 'none', '--sandbox', 'none', ...WORDS];
-const setupIn = (folder) => JSON.parse(readFileSync(join(folder, '.git/noslop/setup.json'), 'utf8'));
 const isStarted = (folder) => existsSync(join(folder, '.git/noslop/setup.json'));
-const copyIn = (output) => output.match(/^Private setup: (.+)$/m)?.[1];
 
 function scene(t) {
   const home = mkdtempSync(join(tmpdir(), 'noslop-home-'));
@@ -31,9 +31,9 @@ function scene(t) {
     return { status, output: `${stdout}${stderr}` };
   };
   const flow = (...args) => flowIn(project.folder, ...args);
-  const answerFirst = () => {
-    assert.equal(flow('done', 'retell', '--text', 'A page for neighbours').status, 0);
-    for (const step of ['confirm', 'stack', 'choices']) assert.equal(flow('done', step, ...WORDS).status, 0);
+  const answerFirst = (place = project.folder) => {
+    assert.equal(flowIn(place, 'done', 'retell', '--text', 'A page for neighbours').status, 0);
+    for (const step of ['confirm', 'stack', 'choices']) assert.equal(flowIn(place, 'done', step, ...WORDS).status, 0);
   };
   return { home, project, folder: project.folder, flow, flowIn, answerFirst };
 }
@@ -53,19 +53,19 @@ test('a place needs the words of the user, and has to be one of the four', (t) =
   assert.equal(isStarted(folder), false);
 });
 
-for (const [place, choices] of [
-  ['shared', undefined],
-  ['personal', 'personal'],
+for (const [place, start, choices] of [
+  ['shared', (flow) => flow('where', '--use', 'shared', ...WORDS), undefined],
+  ['personal of an earlier version', (flow, folder) => startEarlierPlace(flow, folder, 'personal'), 'personal'],
 ]) {
   test(`the place ${place} decides where the choices are kept, without a second question`, (t) => {
     const { folder, flow, answerFirst } = scene(t);
-    assert.equal(flow('where', '--use', place, ...WORDS).status, 0);
+    assert.equal(start(flow, folder).status, 0);
     answerFirst();
-    const other = place === 'shared' ? 'personal' : 'project';
+    const other = choices ? 'project' : 'personal';
     assert.match(flow(...CONSENT, '--choices', other).output, /where --use/);
     assert.equal(flow(...CONSENT).status, 0);
     assert.equal(setupIn(folder).records.consent.choices, choices);
-    assert.equal(existsSync(join(folder, '.git/noslop/settings.json')), place === 'personal');
+    assert.equal(existsSync(join(folder, '.git/noslop/settings.json')), choices === 'personal');
   });
 }
 
@@ -78,11 +78,9 @@ test('a copy leaves the project as it was', (t) => {
   assert.equal(project.git('status', '--porcelain'), '');
 });
 
-test('both places are set up from one set of answers, and each is proven on its own', (t) => {
+test('an earlier setup in both places still takes one set of answers', (t) => {
   const { folder, flow, flowIn, answerFirst } = scene(t);
-  const started = flow('where', '--use', 'both', ...WORDS);
-  assert.equal(started.status, 0, started.output);
-  const copy = copyIn(started.output);
+  const { copy } = startEarlierPlace(flow, folder, 'both');
   answerFirst();
   assert.equal(flow(...CONSENT).status, 0);
   const { records } = setupIn(copy);
@@ -93,9 +91,9 @@ test('both places are set up from one set of answers, and each is proven on its 
   assert.match(flowIn(copy, 'status').output, /Next: branch/);
 });
 
-test('both is not ready while the copy is unfinished or gone', (t) => {
+test('an earlier setup in both places is not ready while the copy is unfinished or gone', (t) => {
   const { folder, flow } = scene(t);
-  const copy = copyIn(flow('where', '--use', 'both', ...WORDS).output);
+  const { copy } = startEarlierPlace(flow, folder, 'both');
   const setup = setupIn(folder);
   setup.path = 'existing';
   setup.records = {
@@ -127,8 +125,11 @@ test('a started setup is not replaced without --again, and no copy is left behin
   assert.equal(flow('where', '--use', 'shared', ...WORDS).status, 0);
   assert.match(flow('where', '--use', 'both', ...WORDS).output, /--again/);
   assert.equal(existsSync(join(home, '.noslop')), false);
-  assert.equal(flow('where', '--use', 'personal', '--again', ...WORDS).status, 0);
-  assert.equal(setupIn(folder).where.use, 'personal');
+  const next = flow('where', '--use', 'personal', '--again', ...WORDS);
+  assert.equal(setupIn(copyIn(next.output)).where.use, 'personal');
+  assert.equal(setupIn(folder).where.use, 'shared');
+  const second = flow('where', '--use', 'personal', ...WORDS);
+  assert.match(second.output, /--again/);
 });
 
 test('a new copy after main has moved keeps the answers and repeats every proof', (t) => {
@@ -160,23 +161,24 @@ test('answers are taken only from a copy of the same project', (t) => {
 });
 
 test('a damaged setup can be started over in the place that the user chooses', (t) => {
-  const { project, folder, flow } = scene(t);
+  const { project, flow } = scene(t);
   project.write('.git/noslop/setup.json', '{');
   assert.match(flow('where', '--use', 'personal', ...WORDS).output, /damaged|JSON/);
-  assert.equal(flow('where', '--use', 'personal', '--again', ...WORDS).status, 0);
-  assert.equal(setupIn(folder).where.use, 'personal');
+  const next = flow('where', '--use', 'personal', '--again', ...WORDS);
+  assert.equal(setupIn(copyIn(next.output)).where.use, 'personal');
 });
 
-for (const place of ['shared', 'personal']) {
+for (const place of ['shared', 'personal', 'copy', 'both']) {
   test(`an agent never writes code on the computer with the place ${place}`, (t) => {
-    const { folder, flow, answerFirst } = scene(t);
-    assert.equal(flow('where', '--use', place, ...WORDS).status, 0);
-    answerFirst();
+    const { folder, flowIn, answerFirst, flow } = scene(t);
+    const started = flow('where', '--use', place, ...WORDS);
+    const setup = copyIn(started.output) ?? folder;
+    answerFirst(setup);
     for (const more of [[], ['--agent-mode', 'local']]) {
       const options = ['--hooks', 'all', '--agents', 'claude', '--sandbox', 'none', ...more, ...WORDS];
-      const { status, output } = flow('done', 'consent', ...options);
+      const { status, output } = flowIn(setup, 'done', 'consent', ...options);
       assert.notEqual(status, 0, output);
-      assert.equal(setupIn(folder).records.consent, undefined);
+      assert.equal(setupIn(setup).records.consent, undefined);
     }
   });
 }

@@ -5,16 +5,17 @@ import { createDraft } from './draft.mjs';
 import { firstBroken } from './proofs.mjs';
 import { readOrForget, readSetup, saveSetup } from './record.mjs';
 import { nextStep } from './steps.mjs';
+import { forgetPlace, placeInUse, problemWithProject } from '../project-side/project-side.mjs';
 
 const PLACES = {
   shared: `In the project, for everyone. The hooks, the sandbox and the reviewer are saved in files that git sends.
             Good for a team that wants the same rules. Everyone who opens the project gets your hooks.`,
-  personal: `In the project, only on this computer. Git never sends your hooks, sandbox and reviewer.
-            The folder checks/ and the rules in AGENTS.md are still files of the project. The hooks for the agents work in this folder, not in another worktree.`,
-  copy: `In a separate copy on this computer. The project, its hooks and its remotes are not touched.
-            You work in the copy. It does not protect the original folder. The copy follows main by itself: a new task starts from the newest code, and the rules stay the same.`,
-  both: `In the project, only on this computer, and in a separate copy too.
-            The questions are asked once. Each place is proven on its own, so it takes about twice as long.`,
+  personal: `Only on this computer, and the agent works in the project folder as usual.
+            The rules are kept in a locked folder outside the project. Only the code of the project reaches git.`,
+  copy: `Only on this computer, in a separate folder. You open that folder and work with the agent there.
+            The project folder is left as it was, and no agent is guarded in it.`,
+  both: `Only on this computer, and the agent may work in the project folder or in the separate folder.
+            Both use the same locked rules, so the setup is done once.`,
 };
 
 export const whereQuestion = () =>
@@ -24,11 +25,19 @@ export const whereQuestion = () =>
     ...Object.entries(PLACES).map(([name, text]) => `  ${name.padEnd(9)} ${text}`),
     '',
     'Recommend personal when others can see the project, because nothing of the user is sent to them.',
-    'The checks are the same in every place.',
-    'With the gatekeeper in the project, main on GitHub must already have the folder checks/. Otherwise recommend copy.',
+    'The checks are the same in every place. personal, copy and both never send anything of the environment to GitHub.',
+    'With shared and an agent, main on GitHub must already have the folder checks/.',
     '',
     'Then: where --use <shared, personal, copy or both> --answer "<the exact answer of the user>"',
   ].join('\n');
+
+function demandNoPlaceInUse(repository) {
+  const copy = placeInUse(repository)?.copy;
+  if (!copy || !existsSync(copy)) return;
+  throw new Error(
+    `This project already has a setup in ${copy}. Go on there with flow.mjs status, or start over with where --use <place> --again after a yes.`,
+  );
+}
 
 function demandNothingStarted(repository, again) {
   const old = again ? readOrForget(repository) : readSetup(repository);
@@ -40,25 +49,18 @@ function demandNothingStarted(repository, again) {
   }
 }
 
-function saveWhere(repository, setup, more) {
-  const placed = { ...setup, ...more };
-  saveSetup(repository, placed);
-  return placed;
-}
-
 export function chooseWhere(repository, { use, answer, again, main }) {
   if (!Object.hasOwn(PLACES, use)) throw new Error('Choose shared, personal, copy or both with --use.');
   const words = answer?.trim();
   if (!words) throw new Error('Give the exact answer of the user with --answer.');
   const where = { use, words };
   if (use !== 'copy' || readOrForget(repository)?.draft) demandNothingStarted(repository, again);
-  const draft = ['copy', 'both'].includes(use) ? createDraft(repository) : null;
-  if (draft) {
-    const copied = saveWhere(new Repository(draft.draft.folder), draft, { where: { use: 'copy', words } });
-    if (use === 'copy') return copied;
-  }
-  const started = start(repository, { again, main });
-  return saveWhere(repository, started, { where, copy: draft?.draft.folder });
+  if (!again) demandNoPlaceInUse(repository);
+  if (use !== 'shared') return createDraft(repository, { where });
+  const placed = { ...start(repository, { again, main }), where };
+  saveSetup(repository, placed);
+  forgetPlace(repository);
+  return placed;
 }
 
 function problemWithCopy(copy) {
@@ -74,7 +76,10 @@ function problemWithCopy(copy) {
   return broken ? `The copy ${copy} no longer holds, because of ${broken.name}. ${broken.problem}` : null;
 }
 
-export function brokenCopy(setup) {
-  const problem = setup.copy && nextStep(setup) === null ? problemWithCopy(setup.copy) : null;
-  return problem ? { name: 'copy', problem } : null;
+export function brokenPlace(setup) {
+  if (nextStep(setup) !== null) return null;
+  const inCopy = setup.copy ? problemWithCopy(setup.copy) : null;
+  if (inCopy) return { name: 'copy', problem: inCopy };
+  const inProject = problemWithProject(setup);
+  return inProject ? { name: 'project', problem: inProject } : null;
 }

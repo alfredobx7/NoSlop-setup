@@ -1,18 +1,18 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { copyIn, startEarlierPlace } from './earlier-place.mjs';
 import { openLockAsUser } from './open-lock.mjs';
+import { setupIn } from './setup-in.mjs';
 import { createProject } from './temporary-project.mjs';
 
 const SCRIPT = fileURLToPath(new URL('../skills/noslop-setup/scripts/flow.mjs', import.meta.url));
 const WORDS = ['--answer', 'My own words'];
 const CONSENT = ['done', 'consent', '--hooks', 'review', '--agents', 'none', '--sandbox', 'none', ...WORDS];
-const setupIn = (folder) => JSON.parse(readFileSync(join(folder, '.git/noslop/setup.json'), 'utf8'));
-const copyIn = (output) => output.match(/^Private setup: (.+)$/m)?.[1];
 
 function scene(t) {
   const home = mkdtempSync(join(tmpdir(), 'noslop-home-'));
@@ -34,7 +34,7 @@ function scene(t) {
 
 test('retelling the project once more keeps the choices on this computer', (t) => {
   const { folder, flow, answerIn } = scene(t);
-  assert.equal(flow('where', '--use', 'personal', ...WORDS).status, 0);
+  startEarlierPlace(flow, folder, 'personal');
   assert.equal(flow('done', 'retell', '--text', 'Wrong').status, 0);
   assert.equal(flow('start', '--again').status, 0);
   answerIn(folder);
@@ -42,13 +42,15 @@ test('retelling the project once more keeps the choices on this computer', (t) =
   assert.equal(setupIn(folder).records.consent.choices, 'personal');
 });
 
-test('retelling the project once more does not forget the copy', (t) => {
+test('an earlier setup keeps its copy, and a new choice changes nothing in it before the new one is ready', (t) => {
   const { folder, flow } = scene(t);
-  const copy = copyIn(flow('where', '--use', 'both', ...WORDS).output);
+  const { copy } = startEarlierPlace(flow, folder, 'both');
   assert.equal(flow('start', '--again').status, 0);
   assert.equal(setupIn(folder).copy, copy);
+  const before = setupIn(folder);
+  assert.match(flow('where', '--use', 'personal', ...WORDS).output, /--again/);
   assert.equal(flow('where', '--use', 'personal', '--again', ...WORDS).status, 0);
-  assert.equal(setupIn(folder).copy, undefined);
+  assert.deepEqual(setupIn(folder), before);
 });
 
 test('personal hooks are never moved to the project in silence', (t) => {
@@ -63,8 +65,8 @@ test('personal hooks are never moved to the project in silence', (t) => {
 });
 
 test('the copy of both can also be answered in the copy itself', (t) => {
-  const { flow, flowIn, answerIn } = scene(t);
-  const copy = copyIn(flow('where', '--use', 'both', ...WORDS).output);
+  const { folder, flow, flowIn, answerIn } = scene(t);
+  const { copy } = startEarlierPlace(flow, folder, 'both');
   answerIn(copy);
   const { status, output } = flowIn(copy, ...CONSENT);
   assert.equal(status, 0, output);
@@ -73,7 +75,7 @@ test('the copy of both can also be answered in the copy itself', (t) => {
 
 test('the project follows the new copy after main has moved', (t) => {
   const { project, folder, flow } = scene(t);
-  const first = copyIn(flow('where', '--use', 'both', ...WORDS).output);
+  const { copy: first } = startEarlierPlace(flow, folder, 'both');
   project.commit('Main has moved');
   const next = flow('draft', '--from', first);
   assert.equal(next.status, 0, next.output);
@@ -84,7 +86,7 @@ test('the project follows the new copy after main has moved', (t) => {
 
 test('an agent without a sandbox is refused after a new start too, and the place is kept', (t) => {
   const { folder, flow, answerIn } = scene(t);
-  assert.equal(flow('where', '--use', 'personal', ...WORDS).status, 0);
+  startEarlierPlace(flow, folder, 'personal');
   assert.equal(flow('start', '--again').status, 0);
   answerIn(folder);
   const { status, output } = flow(

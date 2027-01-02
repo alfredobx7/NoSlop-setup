@@ -8,6 +8,7 @@ import {
   demandMainFolder,
   lockAgents,
   lockNote,
+  openWhenReady,
   unlockAsUser,
   WITHOUT_LOCK,
 } from './early-lock/early-lock.mjs';
@@ -19,7 +20,8 @@ import { hookList, risksOf } from './flow/hook-choice.mjs';
 import { firstBroken } from './flow/proofs.mjs';
 import { readOrForget } from './flow/record.mjs';
 import { nextStep } from './flow/steps.mjs';
-import { brokenCopy, chooseWhere, whereQuestion } from './flow/where.mjs';
+import { brokenPlace, chooseWhere, whereQuestion } from './flow/where.mjs';
+import { placeInUse, whereItIs } from './project-side/project-side.mjs';
 import { CHECKS } from './update/check-files.mjs';
 import { readList } from './update/installed-files.mjs';
 
@@ -81,9 +83,15 @@ function keptNote({ folder }) {
 }
 
 function showStatus(repository) {
+  const place = readOrForget(repository) ? null : placeInUse(repository);
+  if (place) {
+    console.log(whereItIs(place));
+    return 1;
+  }
+  openWhenReady(repository);
   const setup = readStarted(repository);
   const isFinished = nextStep(setup) === null;
-  const broken = isFinished ? (firstBroken(repository, setup, { isFinished }) ?? brokenCopy(setup)) : null;
+  const broken = isFinished ? (firstBroken(repository, setup, { isFinished }) ?? brokenPlace(setup)) : null;
   console.log(`${describe(setup, broken)}${keptNote(repository)}${lockNote(repository)}`);
   return isFinished && !broken ? 0 : 1;
 }
@@ -102,14 +110,14 @@ function showChange({ hooks }) {
 
 function locksFor(repository, command, setup) {
   if (!setup.draft) return { copy: setup.copy, waitsForProject: true };
-  const hasBoth = command === 'draft' && readOrForget(repository)?.where?.use === 'both';
+  const hasBoth = command === 'draft' && !placeInUse(repository) && readOrForget(repository)?.where?.use === 'both';
   return { copy: setup.draft.folder, waitsForProject: hasBoth };
 }
 
 function begin(repository, command, startSetup) {
   demandMainFolder(repository);
   const setup = startSetup();
-  console.log(`${describe(setup, brokenCopy(setup))}${keptNote(repository)}`);
+  console.log(`${describe(setup, brokenPlace(setup))}${keptNote(repository)}`);
   console.log(`\n${lockAgents(repository, locksFor(repository, command, setup))}`);
   return 0;
 }
@@ -151,8 +159,8 @@ async function main() {
   const [command, name] = positionals;
   if (values['wait-for-login'] && !values['agent-test']) throw new Error('Use --wait-for-login with --agent-test.');
   if (values['agent-test'] && !values.live) throw new Error('Use --agent-test with --live.');
-  if (values.live && (command !== 'done' || name !== 'agent-sandbox'))
-    throw new Error('Use --live with done agent-sandbox.');
+  if (values.live && (command !== 'done' || !['sandboxes', 'agent-sandbox'].includes(name)))
+    throw new Error('Use --live with done sandboxes or done agent-sandbox.');
   if (values['agent-mode'] !== undefined && (command !== 'done' || name !== 'consent')) {
     throw new Error('Use --agent-mode only with done consent.');
   }
@@ -191,7 +199,7 @@ async function main() {
     return 0;
   }
   if (command === 'draft') {
-    return begin(repository, command, () => createDraft(repository, values.from));
+    return begin(repository, command, () => createDraft(repository, { from: values.from }));
   }
   if (command === 'hooks') {
     demandLock(repository);
@@ -208,9 +216,13 @@ async function main() {
   if (command === 'status') {
     return showStatus(repository);
   }
-  if (command === 'start') return begin(repository, command, () => start(repository, values));
+  if (command === 'start') {
+    const place = placeInUse(repository);
+    if (place) throw new Error(whereItIs(place));
+    return begin(repository, command, () => start(repository, values));
+  }
   const setup = await record(repository, command, name, values);
-  console.log(`${describe(setup, brokenCopy(setup))}${keptNote(repository)}${lockNote(repository)}`);
+  console.log(`${describe(setup, brokenPlace(setup))}${keptNote(repository)}${lockNote(repository)}`);
   return 0;
 }
 
