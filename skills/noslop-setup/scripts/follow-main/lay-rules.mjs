@@ -1,28 +1,9 @@
-import { hasSameRules, rulesIn } from '../../templates/shared/checks/agents/rules-of-copy.mjs';
+import { hasSameRules, inTheWay, rulesIn } from '../../templates/shared/checks/agents/rules-of-copy.mjs';
 import { changesBetween, readGit, readTree } from '../../templates/shared/checks/gatekeeper/git-data.mjs';
 import { judgesCode } from '../../templates/shared/checks/gatekeeper/guarded-files.mjs';
-import { nameOnWindows } from '../../templates/shared/checks/gatekeeper/path-names.mjs';
 
 const MOST_SHOWN = 5;
 const NO_RENAMES = ['-c', 'merge.renames=false', '-c', 'merge.directoryRenames=false'];
-
-const foldersOf = (path) =>
-  path
-    .split('/')
-    .slice(0, -1)
-    .map((_, index, parts) => parts.slice(0, index + 1).join('/'));
-
-function inTheWay(changes, rules) {
-  const places = new Map(
-    rules.flatMap(([path]) => [...foldersOf(path), path]).map((path) => [nameOnWindows(path), path]),
-  );
-  const files = new Set(rules.map(([path]) => nameOnWindows(path)));
-  const isOnRule = (path) => [...foldersOf(path), path].some((part) => files.has(nameOnWindows(part)));
-  const isOnFolder = (path) => places.has(nameOnWindows(path));
-  const hasOtherCase = (path) =>
-    foldersOf(path).some((folder) => (places.get(nameOnWindows(folder)) ?? folder) !== folder);
-  return changes.filter((path) => isOnRule(path) || isOnFolder(path) || hasOtherCase(path));
-}
 
 function demandSameRules(repository, { main, now }, rules) {
   const changes = changesBetween(readTree(repository, `${now}^1`), readTree(repository, main));

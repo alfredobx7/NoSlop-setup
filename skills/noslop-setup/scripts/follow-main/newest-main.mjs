@@ -3,11 +3,12 @@ import { readGit } from '../../templates/shared/checks/gatekeeper/git-data.mjs';
 const MAIN = 'refs/heads/main';
 const LEAVE_NO_TRACE = ['--quiet', '--no-tags', '--no-recurse-submodules', '--no-write-fetch-head', '--refmap='];
 
-const isPartOf = (source, earlier, later) => source.tryGit('merge-base', '--is-ancestor', earlier, later) !== null;
+export const isPartOf = (source, earlier, later) =>
+  source.tryGit('merge-base', '--is-ancestor', earlier, later) !== null;
 
-function mainOnOrigin(source) {
+export function mainOnOrigin(source) {
   const problem =
-    'Nothing was started: git got no answer from origin, so the newest code is not known. Check the connection and the sign-in, and run it again.';
+    'Git got no answer from origin, so the newest code is not known. Check the connection and the sign-in, and run it again.';
   const [commit] = readGit(source, ['ls-remote', '--', 'origin', MAIN], problem).toString().split('\t');
   if (commit) readGit(source, ['fetch', ...LEAVE_NO_TRACE, '--', 'origin', MAIN], problem);
   return commit || null;

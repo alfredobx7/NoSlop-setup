@@ -47,7 +47,7 @@ function checkTexts(text, extras, settings) {
   }
 }
 
-async function checkSecrets(repository, settings, texts) {
+export async function checkSecrets(repository, settings, texts) {
   if (!settings.tools.includes(SECRETS)) {
     return;
   }
@@ -61,7 +61,7 @@ async function checkSecrets(repository, settings, texts) {
   }
 }
 
-async function withoutSecrets(repository, settings, findings) {
+export async function withoutSecrets(repository, settings, findings) {
   if (findings.length === 0 || !settings.tools.includes(SECRETS)) return findings;
   const { value, problem } = await hideSecretsInText(repository, findings);
   return problem ? stop(`The minor findings could not be searched for secrets. ${problem}`) : value;

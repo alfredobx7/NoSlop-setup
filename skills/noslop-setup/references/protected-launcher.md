@@ -45,7 +45,7 @@ With the gatekeeper, the step `agent-hooks` connects the tool `build` to Claude 
 2. The tests are locked.
 3. An agent writes the code in the same sandbox.
 4. The gatekeeper runs the checks and asks the independent reviewer. The reasons of a no go back to the agent, within the attempts of the project.
-5. The approved commit becomes a pull request. In a private copy it becomes a local branch. Only the user merges.
+5. The approved commit becomes a pull request. From a private copy, [only the files of the project](where.md#from-a-copy-to-a-pull-request) are in it. Only the user merges.
 
 - A new task without the user's yes is refused. The agents that write tests and code get the approved description and nothing else of the chat.
 - A large task is shown as a list of parts and approved once. Each part does one thing and can be reverted alone.
@@ -78,7 +78,7 @@ For Claude Code use `--agent claude` and the agreed `--limit`. The launcher star
 
 The builder uses the project's committed files. Local changes, untracked secrets and host Git configuration are excluded from the builder. Create the separate reviewer with a read-only source mount from the exact folder used for work. For a draft this is the printed private folder. Keep sensitive local files outside that checkout. The host stores task registrations in `~/.noslop/private-tasks`. Only the operator should have write access. Keep the source directory while the task is active.
 
-Use the test-first and review procedure in [the Gatekeeper guide](gatekeeper.md). With a locked task, `node checks/gatekeeper/judge.mjs <task> --local` requests a local branch after approval. Private environments refuse `--publish`. For in-place setups use it only with authorization. Only the user merges. A plain judgement leaves the branch inside the sandbox.
+Use the test-first and review procedure in [the Gatekeeper guide](gatekeeper.md). With a locked task, `node checks/gatekeeper/judge.mjs <task> --local` requests a branch in the same folder after approval. Private environments refuse `--publish`. For in-place setups use it only with authorization. Only the user merges. A plain judgement leaves the branch inside the sandbox.
 
 ### When the time runs out, or main moves
 

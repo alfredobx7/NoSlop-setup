@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { ghCalls, hasApproval, onOrigin, publishScene } from './gatekeeper-publish-scene.mjs';
-import { BRANCH } from './gatekeeper-scene.mjs';
+import { BRANCH, TASK } from './gatekeeper-scene.mjs';
 
 const local = (scene) => scene.git('project', ['for-each-ref', '--format=%(objectname)', `refs/heads/${BRANCH}`]);
 
@@ -15,6 +15,8 @@ test('hands off the reviewed commit locally without pushing or switching branche
   assert.match(output, /local branch/i);
   assert.equal(local(scene), scene.built);
   assert.ok(hasApproval(scene));
+  const record = scene.at('project', '.git', 'noslop', 'gatekeeper', 'handoff', `${TASK}.json`);
+  assert.equal(JSON.parse(readFileSync(record, 'utf8')).commit, scene.built);
   assert.equal(onOrigin(scene), remote);
   assert.equal(scene.git('project', ['rev-parse', 'HEAD']), before);
   assert.equal(ghCalls(scene), '');

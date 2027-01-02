@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { activeBase } from '../../templates/shared/checks/agents/activation.mjs';
 import { callScript } from './call-script.mjs';
 import { allBuilds } from './records.mjs';
 import { claimTurn, whoseTurn } from './turn.mjs';
@@ -17,6 +18,11 @@ function partOf({ exitCode, output }) {
 }
 
 export async function recheckAll(repository, { openPrograms }) {
+  if (activeBase(repository) !== null) {
+    throw new Error(
+      'A local setup does not check open pull requests again. Merge them one at a time. The next new task starts from the newest main, and every test runs there.',
+    );
+  }
   const script = join(repository.folder, 'checks', 'gatekeeper', 'recheck.mjs');
   if (!existsSync(script)) {
     throw new Error(

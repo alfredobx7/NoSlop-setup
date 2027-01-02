@@ -1,7 +1,8 @@
+import { writeFileSync } from 'node:fs';
 import { checkedAt, ready } from './setup-ready-fixture.mjs';
 
-export function activeCopy(t, files = {}) {
-  const box = ready(t, false, files);
+export function activeCopy(t, files = {}, hooks = []) {
+  const box = ready(t, false, files, hooks);
   checkedAt(box, box.commit);
   box.done('placement', '--keep', 'private', '--answer', 'Private');
   box.done('report', '--text', 'Ready');
@@ -22,4 +23,15 @@ export function newOnMain({ project }, file, text = 'New work\n') {
   project.git('add', '--force', '--', file);
   project.git('commit', '--quiet', '-m', `Add ${file}`);
   return project.git('rev-parse', 'main');
+}
+
+export function withoutCheck({ repo, folder, read, save }, file) {
+  repo.git('rm', '--quiet', file);
+  repo.git('commit', '--quiet', '--amend', '--no-edit');
+  const commit = repo.commitOf('HEAD');
+  const setup = read();
+  setup.records.placement.commit = commit;
+  save(setup);
+  writeFileSync(`${folder}.active.json`, JSON.stringify({ commit, approved: setup }));
+  return commit;
 }

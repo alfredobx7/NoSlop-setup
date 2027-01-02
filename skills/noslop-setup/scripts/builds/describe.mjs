@@ -5,6 +5,7 @@ const PLACES = {
   lock: 'The tests are being locked.',
   code: 'An agent writes the code.',
   judge: 'The checks and the independent review are running.',
+  handOver: 'The approved code is on its way to a pull request.',
   done: 'Finished. Only the user merges.',
   stopped:
     'Stopped. The user decides what happens next. To go on with a new round of tries, call build with the same name and continue: true.',

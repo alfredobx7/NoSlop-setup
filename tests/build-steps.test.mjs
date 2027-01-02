@@ -17,6 +17,7 @@ function scene({ answer = {}, tests = ['tests/sum.test.js'], isLocked = false, i
   const steps = stepsFor({
     call,
     isPrivate,
+    handOver: async (name) => ({ state: 'done', result: `Handed over ${name}` }),
     updateMain: ({ isNewTask }) => calls.push({ script: 'fetch', isNewTask }),
     comparedBranch: () => 'origin/main',
     isLocked: () => isLocked,
@@ -104,12 +105,13 @@ test('tests that are locked already are not locked again', async () => {
   assert.equal(calls.length, 0);
 });
 
-test('an approved task is published, and a private copy only gets a local branch', async () => {
+test('an approved task is published, and a private copy hands over its local branch', async () => {
   const open = scene({ answer: { output: 'https://example.test/pull/1' } });
   assert.deepEqual(await open.steps.judge(BUILD), { state: 'done', result: 'https://example.test/pull/1' });
   assert.deepEqual(open.calls[0].args.slice(0, 2), ['sum', '--publish']);
   const closed = scene({ isPrivate: true });
-  await closed.steps.judge(BUILD);
+  assert.equal((await closed.steps.judge(BUILD)).state, 'handOver');
+  assert.deepEqual(await closed.steps.handOver(BUILD), { state: 'done', result: 'Handed over sum' });
   assert.deepEqual(closed.calls[0].args.slice(0, 2), ['sum', '--local']);
   for (const { args, text } of [...open.calls, ...closed.calls]) {
     assert.equal(args[2], '--asked');
@@ -161,6 +163,12 @@ test('the agents run only the tests of their change, because the gatekeeper runs
     assert.match(text, /gatekeeper runs every test/i, step);
     assert.doesNotMatch(text, /every test of the project/, step);
   }
+});
+
+test('the agent knows the limits of the text before it writes it', async () => {
+  const { calls, steps } = scene();
+  await steps.code(BUILD, () => {});
+  assert.match(workOf(calls).text, /at most 200 words, and in English/);
 });
 
 test('only the start of a task may move a private copy to a new base', async () => {

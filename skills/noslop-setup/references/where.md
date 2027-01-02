@@ -26,6 +26,15 @@ Follow the steps in the project folder. With `personal`:
 
 Follow [private setup](private-setup.md) in the folder that is printed. The copy follows main: when a new task starts, the tool `build` fetches the newest main and lays the same approved rules on top, without new proofs. A task that is under way gets the new code when it goes on. Without main on GitHub the copy follows main on this computer. It stops and changes nothing when main has another version of a file that is a rule of the copy or that decides how code is judged, such as `checks/` or the settings of a lint tool, and when the history of main was changed. The same holds for the files of this skill. Settings inside files such as `package.json`, `pyproject.toml` and `.npmrc` follow main, as everywhere else, unless the setup changed those files itself. Then every later change of them on main stops the copy, and so it is for `.gitignore`. When the copy has stopped like this, run `flow.mjs draft --from <the old copy>` in the project. It makes a new copy with the same answers, and every proof is done again. Remove the old copy only after a yes, and only when no task in it is unfinished. Never edit files in the copy by hand, because an interrupted move replaces them.
 
+### From a copy to a pull request
+
+The gatekeeper judges in the copy. After the approval, the tool `build` makes one new commit of the newest main that the task was built on and the files that the task changed. It has the same author and text, and nothing of the environment. The branch is pushed from the project, and the pull request is opened with `gh`. Without `gh` the user gets a link.
+
+- A task cannot change a file of the environment. It is sent back before the user is asked. In a project with JavaScript tools the setup itself changes `package.json`, so a task cannot add a package there. Say this before the user chooses a copy.
+- The approved code becomes a branch in the project, and nothing is pushed, when the project has no address on GitHub, when main is not there yet, when main on this computer has commits that are not there, when git pushes to another address than it fetches from, or when the project has a `pre-push` hook. The answer says which one it is.
+- A branch that has other work is never overwritten, here or on GitHub.
+- GitHub does not have the checks, so it cannot run them. The gatekeeper on this computer is the only one that judges. Merge open pull requests one at a time.
+
 ## In both
 
 1. `where --use both` makes the copy first and then starts in the project. If the copy cannot be made, nothing is started.
