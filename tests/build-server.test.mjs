@@ -21,7 +21,9 @@ function scene(t, { state = 'done', problem = '', note = '' } = {}) {
     saveBuild(repository, { ...readBuild(repository, name), ...end });
   };
   const ask = async (method, params) =>
-    JSON.parse(JSON.stringify(await answerTo({ method, params }, { repository, agents: ['claude', 'codex'], run })));
+    JSON.parse(
+      JSON.stringify(await answerTo({ method, params }, { repository, agents: ['claude', 'codex'], run, start: run })),
+    );
   const callAsIs = async (name, given) => {
     const { content, isError } = await ask('tools/call', { name, arguments: given });
     return { text: content[0].text, isError: Boolean(isError) };
@@ -34,7 +36,7 @@ test('the tools are only to build and to see how it goes', async (t) => {
   const { tools } = await scene(t).ask('tools/list');
   assert.deepEqual(
     tools.map(({ name }) => name),
-    ['build', 'status'],
+    ['build', 'queue', 'cancel', 'status'],
   );
 });
 
@@ -84,10 +86,12 @@ test('only one task runs at a time', async (t) => {
   const { repository, started, call } = scene(t);
   const release = await claimTurn(repository, 'other');
   t.after(release);
-  assert.match((await call('build', { name: 'sum', task: 'Add a sum' })).text, /other/);
+  const { text, isError } = await call('build', { name: 'sum', task: 'Add a sum' });
+  assert.match(text, /other is running now, so sum waits/);
+  assert.equal(isError, false);
   assert.deepEqual(started, []);
   await release();
-  await call('build', { name: 'sum', task: 'Add a sum' });
+  await call('build', { name: 'sum' });
   assert.deepEqual(started, ['sum']);
 });
 
@@ -106,12 +110,11 @@ test('two calls at the same moment never run two tasks at once', async (t) => {
   const call = (name) =>
     answerTo(
       { method: 'tools/call', params: { name: 'build', arguments: { name, task: 'Add a sum', approval: APPROVAL } } },
-      { repository, agents: ['claude'], run },
+      { repository, agents: ['claude'], run, start: run },
     );
   const answers = JSON.parse(JSON.stringify(await Promise.all([call('one'), call('two')])));
   assert.equal(started.length, 1);
-  const refused = answers.find(({ isError }) => isError);
-  assert.match(refused.content[0].text, /running|starting/);
+  assert.equal(answers.filter(({ content }) => /waits for its turn/.test(content[0].text)).length, 1);
 });
 
 test('a task that finished while the call waited is not started again', async (t) => {
@@ -151,7 +154,7 @@ test('another agent for a task that has one is refused, and an old problem or no
   };
   await answerTo(
     { method: 'tools/call', params: { name: 'build', arguments: given } },
-    { repository, agents: ['claude'], run },
+    { repository, agents: ['claude'], run, start: run },
   );
   assert.deepEqual(seen, [undefined, undefined]);
 });

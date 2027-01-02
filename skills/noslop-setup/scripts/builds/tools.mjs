@@ -1,26 +1,27 @@
-import { cleanLine, LINES_OF_TWO_REPORTS, lastLines } from '../../templates/shared/checks/gatekeeper/stop.mjs';
+import { cleanLine, warn } from '../../templates/shared/checks/gatekeeper/stop.mjs';
 import { isProtected } from '../../templates/shared/checks/hooks/protected-branches.mjs';
-import { giveNewRound } from './new-round.mjs';
-import { allBuilds, readBuild, saveBuild } from './records.mjs';
-import { claimTurn, portOf, whoseTurn } from './turn.mjs';
+import { describe, isFinished } from './describe.mjs';
+import { addToQueue, removeFromQueue, waitingTasks } from './queue.mjs';
+import { allBuilds, readBuild } from './records.mjs';
+import { demandStart, isAnswered, prepareStart, RETELL, runningTask, startNext, whyNotContinued } from './start.mjs';
+import { whoseTurn } from './turn.mjs';
 
 const NAME = /^[a-z0-9][a-z0-9-]{0,59}$/;
 const MOST_CHARACTERS = 20_000;
-const MOST_CHARACTERS_OF_APPROVAL = 2000;
-const MOST_STARTS = 5;
-const RETELL =
-  'Before a new task, retell it to the user in your own words: what, why, what is not included and when it is done. Ask all your questions in the same answer, and wait for a yes. A few sentences are enough for a small task. Show a large task as a list of parts that each do one thing and can be reverted alone, and get one yes to the whole list. Ask first when it cannot be divided like that. Suggest other corrections as tasks of their own.';
-const PLACES = {
-  tests: 'An agent writes the tests.',
-  lock: 'The tests are being locked.',
-  code: 'An agent writes the code.',
-  judge: 'The checks and the independent review are running.',
-  done: 'Finished. Only the user merges.',
-  stopped:
-    'Stopped. The user decides what happens next. To go on with a new round of tries, call build with the same name and continue: true.',
-};
-
 const text = (description) => ({ type: 'string', description });
+
+const STARTS_BY_ITSELF = 'They run one at a time, and start by themselves, also when this chat is closed.';
+const STANDS_STILL =
+  'Nothing is running. To go on, call build with only the name of the task that was interrupted, or of the first one that waits.';
+const NAME_OF_A_TASK = 'A short name in English, with small letters, digits and -. It is also the name of the branch.';
+const APPROVED_TEXT =
+  'The description that the user approved: what, why, what is not included and when it is done. The agent in the sandbox sees nothing else of the chat.';
+const WORDS_OF_THE_USER = 'The exact words that the user approved the description with. Never write them yourself.';
+const agentAmong = (agents) => ({
+  type: 'string',
+  enum: agents,
+  description: 'Who writes the code. Leave it out for the usual one.',
+});
 
 const toolsFor = (agents) => [
   {
@@ -29,18 +30,50 @@ const toolsFor = (agents) => [
     inputSchema: {
       type: 'object',
       properties: {
-        name: text('A short name in English, with small letters, digits and -. It is also the name of the branch.'),
-        task: text(
-          'The description that the user approved: what, why, what is not included and when it is done. The agent in the sandbox sees nothing else of the chat.',
-        ),
-        approval: text('The exact words that the user approved the description with. Never write them yourself.'),
-        agent: { type: 'string', enum: agents, description: 'Who writes the code. Leave it out for the usual one.' },
+        name: text(NAME_OF_A_TASK),
+        task: text(APPROVED_TEXT),
+        approval: text(WORDS_OF_THE_USER),
+        agent: agentAmong(agents),
         continue: {
           type: 'boolean',
           description:
             'Use true only when the user has asked to go on with a stopped task. It gives the task one new round of tries.',
         },
       },
+      required: ['name'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'queue',
+    description:
+      'Saves several approved tasks and answers at once. They run one at a time, in this order, also when the chat is closed. Use it for the parts of a large task that the user approved as one list, or for a long run. Each part must work on its own, because it starts from the newest main. Use status to see how it goes.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        tasks: {
+          type: 'array',
+          minItems: 1,
+          items: {
+            type: 'object',
+            properties: { name: text(NAME_OF_A_TASK), task: text(APPROVED_TEXT), agent: agentAmong(agents) },
+            required: ['name', 'task'],
+            additionalProperties: false,
+          },
+        },
+        approval: text(WORDS_OF_THE_USER),
+      },
+      required: ['tasks', 'approval'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'cancel',
+    description:
+      'Removes one task that waits in the queue, when the user asks for it. It does not stop a task that runs.',
+    inputSchema: {
+      type: 'object',
+      properties: { name: text('The name of the task.') },
       required: ['name'],
       additionalProperties: false,
     },
@@ -63,96 +96,89 @@ function problemWith(given, agents, known) {
   return null;
 }
 
-const wholeReport = (text) => lastLines(text, LINES_OF_TWO_REPORTS);
-
-const describe = ({ name, state, problem, result, note }) =>
-  [`${name}: ${PLACES[state] ?? state}`, ...[problem, result, note].filter(Boolean).flatMap(wholeReport)].join('\n');
-
-function whyNotContinued(known, { name, continue: goesOn = false }) {
-  if (typeof goesOn !== 'boolean') return '"continue" must be true or false.';
-  if (!goesOn) return null;
-  if (!known) return `There is no task ${name}, so it cannot be continued.`;
-  return known.state === 'stopped' ? null : `Only a stopped task can be continued.\n${describe(known)}`;
-}
-
-const isFinished = ({ state }) => ['done', 'stopped'].includes(state);
-
-function demandStart(known, given) {
-  const { task, agent, approval } = given;
-  const whyNot = whyNotContinued(known, given);
-  if (whyNot) throw new Error(whyNot);
-  if (!known && !isApproval(approval)) {
-    throw new Error(`Nothing was started, because the user has not approved this task. ${RETELL}`);
-  }
-  if (known && known.task !== task) {
-    throw new Error('This name belongs to another task. Use a new name.');
-  }
-  if (known && agent && known.agent !== agent) {
-    throw new Error(`${known.agent} already works on this task. Leave out "agent" to go on.`);
-  }
-  if (!given.continue && known?.starts >= MOST_STARTS) {
-    throw new Error(`${describe(known)}\nIt was started ${MOST_STARTS} times. Ask the user what to do.`);
-  }
-}
-
-const isAnswered = (known, { task, continue: goesOn }) =>
-  !goesOn && Boolean(known) && isFinished(known) && known.task === task;
-
-const inNewRound = ({ refused, problem, ...known }) => ({
-  ...known,
-  state: refused?.code ? 'code' : 'tests',
-  advice: problem,
-  starts: 0,
-});
-
-async function prepareStart(repository, given, usualAgent) {
-  const { name, task, approval, agent = usualAgent } = given;
-  const release = await claimTurn(repository, name);
-  if (!release) {
-    const other = await whoseTurn(repository);
-    throw new Error(
-      other
-        ? `The task ${other} is running now. Wait until it is finished.`
-        : `Another task is starting, or the computer keeps port ${portOf(repository)} for itself. Try once more, and then tell the user.`,
-    );
-  }
-  try {
-    const known = readBuild(repository, name);
-    if (isAnswered(known, given)) return false;
-    demandStart(known, given);
-    if (given.continue) await giveNewRound(repository, name);
-    const fresh = { name, task, approval, agent, state: 'tests', starts: 0 };
-    const start = given.continue ? inNewRound(known) : (known ?? fresh);
-    saveBuild(repository, { ...start, starts: start.starts + 1, problem: undefined, note: undefined });
-    return true;
-  } finally {
-    await release();
-  }
-}
-
-const isApproval = (words) =>
-  typeof words === 'string' && words.trim() !== '' && words.length <= MOST_CHARACTERS_OF_APPROVAL;
-
 const isName = (name) => typeof name === 'string' && NAME.test(name);
 
-async function build(asked, { repository, agents, run }) {
+function checkedTask(asked, { repository, agents }) {
   if (agents.length === 0) throw new Error('This tool needs a finished setup with the gatekeeper and an agent.');
   const saved = isName(asked.name) ? readBuild(repository, asked.name) : null;
-  const given = { ...asked, task: asked.task ?? saved?.task };
+  const waiting = waitingTasks(repository).find(({ name }) => name === asked.name);
+  const given = { ...asked, task: asked.task ?? saved?.task ?? waiting?.task };
   const problem = problemWith(given, agents, saved);
   if (problem) throw new Error(problem);
-  const { name } = given;
-  if (isProtected(repository, name)) throw new Error(`${name} is a protected branch. Use another name.`);
-  const known = readBuild(repository, name);
-  if (isAnswered(known, given)) return describe(known);
-  if (await prepareStart(repository, given, agents[0])) await run(name);
+  if (isProtected(repository, given.name)) throw new Error(`${given.name} is a protected branch. Use another name.`);
+  if (waiting && waiting.task !== given.task) throw new Error('This name belongs to another task. Use a new name.');
+  const task = { ...waiting, ...given, agent: given.agent ?? saved?.agent ?? waiting?.agent ?? agents[0] };
+  if (!isAnswered(saved, task)) demandStart(saved, task);
+  return task;
+}
+
+function describeWaiting(repository, whatHappens) {
+  const names = waitingTasks(repository).map(({ name }) => name);
+  return names.length === 0 ? '' : `Waiting, in this order: ${names.join(', ')}. ${whatHappens}`;
+}
+
+function startQueue({ repository, start }) {
+  const answer = describeWaiting(repository, STARTS_BY_ITSELF);
+  startNext(repository, start).catch((error) => warn(error.message));
+  return answer;
+}
+
+async function waitForTurn(task, { repository }) {
+  const running = await runningTask(repository);
+  if (running === task.name) throw new Error(`The task ${task.name} is running now. Wait until it is finished.`);
+  addToQueue(repository, task);
+  return `${running ?? 'Another task'} is running now, so ${task.name} waits for its turn.`;
+}
+
+async function buildNow(name, { repository, run }) {
+  removeFromQueue(repository, name);
+  await run(name);
   const end = readBuild(repository, name);
   return isFinished(end) ? describe(end) : `${describe(end)}\nCall build again with only the same name to go on.`;
 }
 
-const status = (_given, { repository }) => allBuilds(repository).map(describe).join('\n\n') || 'There is no task yet.';
+async function build(asked, context) {
+  const { repository } = context;
+  const task = checkedTask(asked, context);
+  const known = readBuild(repository, task.name);
+  if (isAnswered(known, task)) return describe(known);
+  let outcome = 'refused';
+  try {
+    outcome = await prepareStart(repository, task);
+    if (outcome === 'taken') return `${await waitForTurn(task, context)}\n${startQueue(context)}`;
+  } finally {
+    if (['answered', 'refused'].includes(outcome)) startQueue(context);
+  }
+  return outcome === 'started' ? buildNow(task.name, context) : describe(readBuild(repository, task.name));
+}
 
-const WORK = { build, status };
+async function queue({ tasks, approval }, context) {
+  const { repository } = context;
+  if (!Array.isArray(tasks) || tasks.length === 0) throw new Error('Give the approved parts in "tasks", in order.');
+  const checked = tasks.map((task) => checkedTask({ ...task, approval }, context));
+  if (new Set(checked.map(({ name }) => name)).size < checked.length) throw new Error('Two tasks have the same name.');
+  const running = await runningTask(repository);
+  if (checked.some(({ name }) => name === running))
+    throw new Error(`The task ${running} is running now. Leave it out.`);
+  for (const task of checked) addToQueue(repository, task);
+  return startQueue(context);
+}
+
+function cancel({ name }, { repository }) {
+  if (!waitingTasks(repository).some((task) => task.name === name)) {
+    throw new Error(`No task with the name ${cleanLine(String(name))} waits in the queue, so nothing was removed.`);
+  }
+  removeFromQueue(repository, name);
+  return `${name} was removed from the queue. Nothing of it was built.`;
+}
+
+async function status(_given, { repository }) {
+  const tasks = allBuilds(repository).map(describe);
+  const whatHappens = (await whoseTurn(repository)) ? STARTS_BY_ITSELF : STANDS_STILL;
+  return [...tasks, describeWaiting(repository, whatHappens)].filter(Boolean).join('\n\n') || 'There is no task yet.';
+}
+
+const WORK = { build, queue, cancel, status };
 
 async function callTool({ name, arguments: given = {} }, context) {
   const answer = (message, isError) => ({
