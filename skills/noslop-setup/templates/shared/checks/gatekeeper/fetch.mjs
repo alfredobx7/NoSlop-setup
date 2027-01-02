@@ -51,7 +51,13 @@ function fetchFromOrigin(facts, source) {
   return fetchRef(facts, 'origin', source, 'main');
 }
 
-export async function fetchFromSandbox(facts, { sandbox, branch }, name) {
+function commitHandedIn({ repository, task }, commit) {
+  if (repository.commitOf(`refs/noslop/hand-in/${task}`) === commit) return commit;
+  throw new NotJudged(`The change "${task}" was handed in again, or is not saved any more. Hand it in again.`);
+}
+
+export async function fetchFromSandbox(facts, { sandbox, branch, handIn }, name) {
+  if (handIn !== undefined) return commitHandedIn(facts, handIn);
   const remote = `sandbox-${sandbox}`;
   let verified;
   try {

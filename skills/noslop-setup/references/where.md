@@ -40,7 +40,7 @@ The user runs `flow.mjs unlock` in an own terminal. For 30 minutes the agents ca
 
 - The agents still cannot run commands, commit, push, change a hook or write in `.git`, `checks/`, folders that start with a dot, the folder of the project's own git hooks, files with secrets or instructions, or files that Windows starts as programs.
 - The code is not approved by this. It stays in the project folder, and a push of it is stopped.
-- After 30 minutes the lock closes by itself, and `flow.mjs lock` closes it at once. What was written stays. The user can open it again.
+- After 30 minutes the lock closes by itself, and `flow.mjs lock` closes it at once. What was written stays. The user can open it again. The agent then gives the files to the gatekeeper with [the tool `hand_in`](protected-launcher.md#from-chat-to-pull-request), and every test, every check and the reviewer must pass.
 
 ### The git hooks from the first answer
 

@@ -49,8 +49,12 @@ function problemWithTests({ files, isTest }) {
     : null;
 }
 
-export function stepsFor({ call, isPrivate, updateMain, comparedBranch, isLocked, changedFiles, handOver }) {
+export function stepsFor({ call, isPrivate, updateMain, comparedBranch, isLocked, changedFiles, handOver, collect }) {
   return {
+    collect(build) {
+      updateMain({ isNewTask: true });
+      return collect(build);
+    },
     async tests(build, save) {
       if (!build.box) updateMain({ isNewTask: true });
       await letAgentWork(call, build, testsPrompt(build), save);

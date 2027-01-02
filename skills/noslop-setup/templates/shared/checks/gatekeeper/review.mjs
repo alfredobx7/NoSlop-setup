@@ -1,5 +1,6 @@
 import { findSandbox } from '../agents/sandbox.mjs';
 import { runAgent, whyItFailed } from '../agents/start.mjs';
+import { isOnlyText } from '../only-text/only-text.mjs';
 import { outputOf } from '../results.mjs';
 import { PERSONAL_PLACE } from '../personal-settings.mjs';
 import { SETTINGS_FILE } from '../settings.mjs';
@@ -23,7 +24,7 @@ function demandReviewer({ task, commit, lock, reviewer }) {
       `The task "${task}" is not approved: its checks are green. No reviewer has looked at it yet, because "gatekeeper" names no "reviewer" in ${PLACES}. Review the commit ${commit} yourself before you merge it.`,
     );
   }
-  const same = allReviewers(reviewer).findIndex((one) => isSameSandbox(one, lock));
+  const same = allReviewers(reviewer).findIndex((one) => lock.handIn === undefined && isSameSandbox(one, lock));
   if (same !== -1) {
     throw new NotJudged(
       `No reviewer was asked: the code was made in the sandbox "${lock.sandbox}", and nobody reviews their own work. A person names another sandbox for the "${ROLES[same]}" in ${PLACES}.`,
@@ -49,7 +50,7 @@ function judgeAnswer(facts, { verdict, result, who }) {
   const { isApproved, needsFix, saysFix, minor } = verdict.read(result.stdout);
   const report = verdict.hideWord(result.stdout);
   if (!problem && isApproved) {
-    if (minor.length > 0 && attempt < attempts && isFirstCorrection(facts)) {
+    if (minor.length > 0 && facts.lock.handIn === undefined && attempt < attempts && isFirstCorrection(facts)) {
       throw new Stop(
         `The commit is sent back once: ${who} found nothing serious, only minor things. Correct them. What remains after that does not stop the commit.`,
         report,
@@ -97,7 +98,16 @@ async function askReserve(facts, before) {
   }
 }
 
+const approvalOfText = ({ task, commit }) => ({
+  result: 'approved',
+  commit,
+  message: `The task "${task}" is approved: the commit ${commit} changes only ordinary text, and its checks are green. A person reads the text and merges exactly this commit.`,
+  output: 'Only ordinary text is changed, so no reviewer was asked.',
+  minor: [],
+});
+
 export async function askReviewer(facts) {
+  if (isOnlyText(facts.repository, facts.mainCommit, facts.commit)) return { approval: approvalOfText(facts) };
   demandReviewer(facts);
   const { reviewer, signal } = facts;
   try {

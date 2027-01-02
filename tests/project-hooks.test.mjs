@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -226,6 +226,7 @@ test('the own hooks that the checks start count as hooks of the project, and a f
   assert.equal(hasOtherHooks(new Repository(scene(t, 'personal', own).folder)), true);
   const { folder } = scene(t, 'personal');
   mkdirSync(hookIn(folder, 'lib'));
+  symlinkSync(hookIn(folder, 'lib'), hookIn(folder, 'linked'), 'junction');
   assert.equal(hasOtherHooks(new Repository(folder)), false);
 });
 

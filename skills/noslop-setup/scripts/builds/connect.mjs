@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url';
 import { parse, write } from '../merge.mjs';
 
 const NAME = 'noslop';
-const TOOLS = ['build', 'queue', 'cancel', 'status', 'terminal', 'rules'];
+const TOOLS = ['build', 'queue', 'cancel', 'status', 'terminal', 'rules', 'hand_in'];
 const MOST_SECONDS = 14_400;
 const SERVER = fileURLToPath(new URL('./server.mjs', import.meta.url)).replaceAll('\\', '/');
 const INSTALLED = /\.(claude|agents)\/skills\/noslop-setup\/scripts\/builds\/server\.mjs$/;

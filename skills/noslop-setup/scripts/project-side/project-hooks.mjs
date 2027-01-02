@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Repository } from '../../templates/shared/checks/git.mjs';
 import { areGitHooksOn } from '../../templates/shared/checks/hooks/git-hooks-on.mjs';
@@ -92,9 +92,8 @@ export function hasOtherHooks(project) {
   const folder = folderOf(project);
   return (
     existsSync(folder) &&
-    readdirSync(folder, { withFileTypes: true }).some(
-      (entry) =>
-        !entry.isDirectory() && /^[a-z-]+$/.test(entry.name) && !textOf(join(folder, entry.name))?.includes(SIGN),
-    )
+    readdirSync(folder)
+      .filter((name) => /^[a-z-]+$/.test(name) && statSync(join(folder, name), { throwIfNoEntry: false })?.isFile())
+      .some((name) => !textOf(join(folder, name))?.includes(SIGN))
   );
 }
