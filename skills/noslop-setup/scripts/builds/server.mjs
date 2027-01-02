@@ -6,6 +6,7 @@ import { Repository } from '../../templates/shared/checks/git.mjs';
 import { readSetup } from '../flow/record.mjs';
 import { startPrograms } from './programs.mjs';
 import { runInBackground, startInBackground } from './run-in-background.mjs';
+import { keepTestsOn } from './tests-on.mjs';
 import { answerTo } from './tools.mjs';
 
 const NOT_A_REQUEST = -32700;
@@ -24,6 +25,8 @@ async function openPrograms() {
   return settings.sandbox ? startPrograms(settings.sandbox.program) : async () => undefined;
 }
 
+const { openTests, closeTests } = keepTestsOn(repository);
+
 async function answer(line) {
   let message;
   try {
@@ -35,11 +38,11 @@ async function answer(line) {
   try {
     const { agentMode, agents = [] } = readSetup(repository)?.records.consent ?? {};
     const approved = agentMode === 'gatekeeper' ? agents : [];
-    const context = { repository, agents: approved, run, start, openPrograms };
+    const context = { repository, agents: approved, run, start, openPrograms, openTests };
     send({ id: message.id, result: await answerTo(message, context) });
   } catch (error) {
     send({ id: message.id, error: { code: REFUSED, message: error.message } });
   }
 }
 
-createInterface({ input: process.stdin }).on('line', answer);
+createInterface({ input: process.stdin }).on('line', answer).on('close', closeTests);
