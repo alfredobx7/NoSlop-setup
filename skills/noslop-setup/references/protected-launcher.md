@@ -43,7 +43,7 @@ Record the printed sandbox names and source paths. Stop and remove only disposab
 
 ## From chat to pull request
 
-With the gatekeeper, the step `agent-hooks` connects the tool `build` to Claude Code and Codex. The user says what they want in chat. The agent calls `build` with a name and the whole task, and the tool does the rest. The agents in the sandbox run only the tests of their change. The gatekeeper always runs every test and check:
+With the gatekeeper, the step `agent-hooks` connects the tool `build` to Claude Code and Codex. The user says what they want in chat. The agent retells the task in its own words: what, why, what is not included and when it is done. It asks its questions in the same answer. After the user's yes it calls `build` with a name, the approved description and the exact words of the yes, and the tool does the rest. The agents in the sandbox run only the tests of their change. The gatekeeper always runs every test and check:
 
 1. An agent writes only the tests in a new sandbox.
 2. The tests are locked.
@@ -51,7 +51,8 @@ With the gatekeeper, the step `agent-hooks` connects the tool `build` to Claude 
 4. The gatekeeper runs the checks and asks the independent reviewer. The reasons of a no go back to the agent, within the attempts of the project.
 5. The approved commit becomes a pull request. In a private copy it becomes a local branch. Only the user merges.
 
-- Write the task so that it can be understood without the chat: what the user wants, why, and when it is done. Divide large work into several tasks. Only one runs at a time.
+- A new task without the user's yes is refused. The agents that write tests and code get the approved description and nothing else of the chat.
+- A large task is shown as a list of parts and approved once. Each part does one thing and can be reverted alone. Only one runs at a time.
 - The tool starts Docker or Podman when it is off, and sees that Docker Sandboxes answers, before any agent starts. At the end it stops only what it started itself.
 - The tool answers when it is finished. After an interruption, call it again with only the same name. After five starts the user decides.
 - A task stops when all its tries are refused. The user decides what happens next. When the user asks to go on, call `build` with the same name and `continue: true`. The task gets one new round, with as many tries as the settings allow and five new starts. It goes on in the same sandbox with the same task, agent, locked tests and code, at the step that was refused, and the agent gets the last reason. After an interruption in the new round, call `build` with only the name. When the new round is used up, the task stops again.

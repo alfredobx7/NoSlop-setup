@@ -6,7 +6,10 @@ import { claimTurn, portOf, whoseTurn } from './turn.mjs';
 
 const NAME = /^[a-z0-9][a-z0-9-]{0,59}$/;
 const MOST_CHARACTERS = 20_000;
+const MOST_CHARACTERS_OF_APPROVAL = 2000;
 const MOST_STARTS = 5;
+const RETELL =
+  'Before a new task, retell it to the user in your own words: what, why, what is not included and when it is done. Ask all your questions in the same answer, and wait for a yes. A few sentences are enough for a small task. Show a large task as a list of parts that each do one thing and can be reverted alone, and get one yes to the whole list. Ask first when it cannot be divided like that. Suggest other corrections as tasks of their own.';
 const PLACES = {
   tests: 'An agent writes the tests.',
   lock: 'The tests are being locked.',
@@ -22,15 +25,15 @@ const text = (description) => ({ type: 'string', description });
 const toolsFor = (agents) => [
   {
     name: 'build',
-    description:
-      'Builds one change from start to pull request: tests, code in a closed sandbox, checks and an independent review. It answers when it is finished, which can take an hour. After an interruption, call it again with only the same name, and it goes on. Only the user merges.',
+    description: `Builds one change from start to pull request: tests, code in a closed sandbox, checks and an independent review. ${RETELL} It answers when it is finished, which can take an hour. After an interruption, call it again with only the same name, and it goes on. Only the user merges.`,
     inputSchema: {
       type: 'object',
       properties: {
         name: text('A short name in English, with small letters, digits and -. It is also the name of the branch.'),
         task: text(
-          'What the user wants, why, and when it is done. The agent in the sandbox sees nothing else of the chat.',
+          'The description that the user approved: what, why, what is not included and when it is done. The agent in the sandbox sees nothing else of the chat.',
         ),
+        approval: text('The exact words that the user approved the description with. Never write them yourself.'),
         agent: { type: 'string', enum: agents, description: 'Who writes the code. Leave it out for the usual one.' },
         continue: {
           type: 'boolean',
@@ -75,9 +78,12 @@ function whyNotContinued(known, { name, continue: goesOn = false }) {
 const isFinished = ({ state }) => ['done', 'stopped'].includes(state);
 
 function demandStart(known, given) {
-  const { task, agent } = given;
+  const { task, agent, approval } = given;
   const whyNot = whyNotContinued(known, given);
   if (whyNot) throw new Error(whyNot);
+  if (!known && !isApproval(approval)) {
+    throw new Error(`Nothing was started, because the user has not approved this task. ${RETELL}`);
+  }
   if (known && known.task !== task) {
     throw new Error('This name belongs to another task. Use a new name.');
   }
@@ -100,7 +106,7 @@ const inNewRound = ({ refused, problem, ...known }) => ({
 });
 
 async function prepareStart(repository, given, usualAgent) {
-  const { name, task, agent = usualAgent } = given;
+  const { name, task, approval, agent = usualAgent } = given;
   const release = await claimTurn(repository, name);
   if (!release) {
     const other = await whoseTurn(repository);
@@ -115,13 +121,17 @@ async function prepareStart(repository, given, usualAgent) {
     if (isAnswered(known, given)) return false;
     demandStart(known, given);
     if (given.continue) await giveNewRound(repository, name);
-    const start = given.continue ? inNewRound(known) : (known ?? { name, task, agent, state: 'tests', starts: 0 });
+    const fresh = { name, task, approval, agent, state: 'tests', starts: 0 };
+    const start = given.continue ? inNewRound(known) : (known ?? fresh);
     saveBuild(repository, { ...start, starts: start.starts + 1, problem: undefined, note: undefined });
     return true;
   } finally {
     await release();
   }
 }
+
+const isApproval = (words) =>
+  typeof words === 'string' && words.trim() !== '' && words.length <= MOST_CHARACTERS_OF_APPROVAL;
 
 const isName = (name) => typeof name === 'string' && NAME.test(name);
 
