@@ -7,10 +7,11 @@ import { Repository } from '../checks/git.mjs';
 import { CODEX, install } from './installed-skill.mjs';
 import { createProject } from './temporary-project.mjs';
 
-export function draft(t, hosted = false) {
+export function draft(t, hosted = false, files = {}) {
   const home = mkdtempSync(join(tmpdir(), 'noslop-home-'));
   t.after(() => rmSync(home, { recursive: true, force: true }));
   const project = createProject(t);
+  for (const [file, text] of Object.entries(files)) project.write(file, text);
   project.commit('Initial commit');
   const download = install(project, '--agents', 'codex');
   assert.equal(download.status, 0, download.output);

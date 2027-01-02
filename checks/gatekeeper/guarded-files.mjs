@@ -18,6 +18,21 @@ const TOOL_SETTINGS = AREAS.flatMap(({ tools }) => tools.map((tool) => tool.file
   .filter(Boolean)
   .map(({ source }) => new RegExp(source.replace(/^\^/, '(^|/)'), 'i'));
 
+const JUDGES = [
+  /(^|\/)(checks\/|\.claude\/settings[^/]*\.json$|\.codex\/(hooks\.json|config\.toml)$)/,
+  /(^|\/)(\.gitleaksignore|\.gitattributes|\.gitmodules|\.mcp\.json|sgconfig\.ya?ml)$/,
+  /(^|\/)(vitest\.workspace\.[^/]+|\.(?!git|docker)[a-z]+ignore)$/,
+  ...TOOL_SETTINGS,
+];
+
+const IN_A_SKILL = /^\.[a-z]+\/skills\//;
+const IN_THIS_SKILL = /^\.[a-z]+\/skills\/noslop-setup(\/|$)/;
+
+export function judgesCode(path) {
+  const name = nameOnWindows(path);
+  return IN_THIS_SKILL.test(name) || (!IN_A_SKILL.test(name) && JUDGES.some((pattern) => pattern.test(name)));
+}
+
 export const isGuarded = (path) =>
   [...GUARDED_PATHS, ...TOOL_SETTINGS].some((pattern) => pattern.test(nameOnWindows(path)));
 

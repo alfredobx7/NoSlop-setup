@@ -12,7 +12,7 @@ const PLACES = {
   personal: `In the project, only on this computer. Git never sends your hooks, sandbox and reviewer.
             The folder checks/ and the rules in AGENTS.md are still files of the project. The hooks for the agents work in this folder, not in another worktree.`,
   copy: `In a separate copy on this computer. The project, its hooks and its remotes are not touched.
-            You work in the copy. It does not protect the original folder. When main has moved, make a new copy: your answers are kept, and every proof is done again.`,
+            You work in the copy. It does not protect the original folder. The copy follows main by itself: a new task starts from the newest code, and the rules stay the same.`,
   both: `In the project, only on this computer, and in a separate copy too.
             The questions are asked once. Each place is proven on its own, so it takes about twice as long.`,
 };

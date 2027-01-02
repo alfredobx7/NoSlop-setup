@@ -52,7 +52,7 @@ function problemWithTests({ files, isTest }) {
 export function stepsFor({ call, isPrivate, updateMain, comparedBranch, isLocked, changedFiles }) {
   return {
     async tests(build, save) {
-      if (!build.box) updateMain();
+      if (!build.box) updateMain({ isNewTask: true });
       await letAgentWork(call, build, testsPrompt(build), save);
       return { state: 'lock' };
     },
@@ -69,7 +69,7 @@ export function stepsFor({ call, isPrivate, updateMain, comparedBranch, isLocked
       return locked;
     },
     async code(build, save) {
-      updateMain();
+      updateMain({ isNewTask: false });
       await letAgentWork(call, build, codePrompt({ ...build, base: comparedBranch() }), save);
       return { state: 'judge' };
     },

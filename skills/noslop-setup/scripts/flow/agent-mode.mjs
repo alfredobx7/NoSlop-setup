@@ -3,6 +3,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { reviewerOnThisComputer } from '../../templates/shared/checks/agents/registered.mjs';
+import { provenCommit } from '../../templates/shared/checks/agents/rules-of-copy.mjs';
 import { readSetup } from './record.mjs';
 export function agentModeChoice(mode, agents, sandbox) {
   if (mode === undefined) return {};
@@ -69,7 +70,11 @@ export function problemWithMode(repository, setup) {
   try {
     const file = join(hostRoot(), `verified-${proof.id}.json`);
     const receipt = JSON.parse(readFileSync(file, 'utf8'));
-    const expected = verifiedBinding(repository, consent, setup.draft ? repository.commitOf('HEAD') : null);
+    const expected = verifiedBinding(
+      repository,
+      consent,
+      setup.draft ? provenCommit(setup, repository.commitOf('HEAD')) : null,
+    );
     if (!isDeepStrictEqual(receipt, expected)) return missing;
     return null;
   } catch {
