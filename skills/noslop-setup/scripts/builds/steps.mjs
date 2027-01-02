@@ -72,8 +72,9 @@ export function stepsFor({ call, isPrivate, updateMain, comparedBranch, isLocked
       await letAgentWork(call, build, codePrompt({ ...build, base: comparedBranch() }), save);
       return { state: 'judge' };
     },
-    async judge({ name }) {
-      const { exitCode, output } = await call('judge', [name, isPrivate ? '--local' : '--publish']);
+    async judge({ name, task }) {
+      const end = isPrivate ? '--local' : '--publish';
+      const { exitCode, output } = await withTaskFile(task, (file) => call('judge', [name, end, '--asked', file]));
       if (exitCode === 0) return { state: 'done', result: output };
       if (exitCode === NO_VERDICT || exitCode === null) throw new Error(output);
       return { again: 'code', advice: output };

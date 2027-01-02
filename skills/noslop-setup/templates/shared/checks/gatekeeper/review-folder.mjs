@@ -6,14 +6,19 @@ import { NotJudged, warn } from './stop.mjs';
 
 const MOST_SECONDS = 300;
 const BRIEF = new URL('brief.md', import.meta.url);
+const NOTHING_ASKED = 'No description was given. Judge by the commit message what the task was.\n';
 
 const FILL_FOLDER = `set -eu
 umask 077
-brief=$(cat)
+given=$(cat; echo .)
 folder=$1 base=$2 commit=$3
 mkdir "$folder" "$folder/code"
 cd "$folder"
-printf '%s\\n' "$brief" > brief.md
+printf '%s' "\${given%.}" > given
+lines=$(sed -n 1p given)
+sed -n "2,$((lines + 1))p" given > brief.md
+sed "1,$((lines + 1))d" given > task.md
+rm given
 export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_NO_REPLACE_OBJECTS=1
 export GIT_ALTERNATE_OBJECT_DIRECTORIES=/run/sandbox/source/.git/objects
 export GIT_DIR="$folder/git" GIT_WORK_TREE="$folder/code"
@@ -31,9 +36,16 @@ const STOP_PROGRAMS_AND_REMOVE = `for process in /proc/[0-9]*; do
 done
 rm -rf "$1"`;
 
-async function fillFolder({ mainCommit, commit, signal }, sandbox, folder) {
+function textsFor({ asked }) {
+  const brief = readFileSync(BRIEF, 'utf8');
+  const lines = brief.split('\n').length - 1;
+  return `${lines}\n${brief}${asked ?? NOTHING_ASKED}`;
+}
+
+async function fillFolder(facts, sandbox, folder) {
+  const { mainCommit, commit, signal } = facts;
   const command = ['sh', '-c', FILL_FOLDER, 'sh', folder, mainCommit, commit];
-  const limits = { mostSeconds: MOST_SECONDS, input: readFileSync(BRIEF, 'utf8'), signal };
+  const limits = { mostSeconds: MOST_SECONDS, input: textsFor(facts), signal };
   const result = await sbx(['exec', '-i', sandbox.name, ...command], limits);
   if (result.exitCode !== 0 || result.startError) {
     throw new NotJudged(
