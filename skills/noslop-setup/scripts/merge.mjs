@@ -72,14 +72,18 @@ export function addRules(text, given) {
     : `${text.trimEnd()}${isWindows ? '\r\n\r\n' : '\n\n'}${rules}`;
 }
 
+const EARLY_GUARD = /The agent is locked while NoSlop is being set up/;
+const LASTING_GUARD = /Direct host tools are blocked by NoSlop/;
 const OUR_HOOK =
   /Direct host tools are blocked by NoSlop|checks\W+hooks\W+(claude-hook|start-dashboard|run-dashboard)\.mjs/;
 
 function mergeHooks(old = {}, ours) {
   const events = [...new Set([...Object.keys(old), ...Object.keys(ours)])];
+  const replacesEarlyGuard = LASTING_GUARD.test(JSON.stringify(ours));
+  const isOurs = ({ command = '' }) => OUR_HOOK.test(command) || (replacesEarlyGuard && EARLY_GUARD.test(command));
   const entriesFor = (event) => {
     const others = (old[event] ?? [])
-      .map((entry) => ({ ...entry, hooks: (entry.hooks ?? []).filter(({ command }) => !OUR_HOOK.test(command ?? '')) }))
+      .map((entry) => ({ ...entry, hooks: (entry.hooks ?? []).filter((hook) => !isOurs(hook)) }))
       .filter((entry) => entry.hooks.length > 0);
     return [...others, ...(ours[event] ?? [])];
   };

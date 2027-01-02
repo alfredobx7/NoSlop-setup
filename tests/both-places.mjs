@@ -4,6 +4,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { openLockAsUser } from './open-lock.mjs';
 import { createProject } from './temporary-project.mjs';
 
 const SCRIPT = fileURLToPath(new URL('../skills/noslop-setup/scripts/flow.mjs', import.meta.url));
@@ -20,6 +21,7 @@ export function bothPlaces(t, files = {}) {
   const flowIn = (cwd, ...args) => {
     const env = { ...process.env, HOME: home, USERPROFILE: home };
     const { status, stdout, stderr } = spawnSync(process.execPath, [SCRIPT, ...args], { cwd, encoding: 'utf8', env });
+    openLockAsUser(project.folder);
     return { status, output: `${stdout}${stderr}` };
   };
   const flow = (...args) => flowIn(project.folder, ...args);

@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import { openLockAsUser } from './open-lock.mjs';
 import { createProject } from './temporary-project.mjs';
 
 const SCRIPT = fileURLToPath(new URL('../skills/noslop-setup/scripts/flow.mjs', import.meta.url));
@@ -26,6 +27,7 @@ function scene(t) {
       encoding: 'utf8',
       env,
     });
+    openLockAsUser(project.folder);
     return { status, output: `${stdout}${stderr}` };
   };
   const flow = (...args) => flowIn(project.folder, ...args);

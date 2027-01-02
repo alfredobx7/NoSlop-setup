@@ -24,6 +24,7 @@ The program `scripts/flow.mjs` keeps the order. It is the only thing that decide
 2. It shows one step at a time. Do only that step, with the guide in the table below. Then run the command it shows.
 3. Repeat until it says **The environment is ready**.
 
+- The answer about the place [locks the agent in chat](references/where.md#the-lock-from-the-first-answer). From then on, run only the steps of this skill, with `flow.mjs do` for the branch, the commit, the git hooks and the check. The user runs everything else in an own terminal.
 - Never say that the setup is done, ready or finished before the program says so. If you have to stop, show the user the output of `flow.mjs status`.
 - `--answer` is the exact answer of the user in chat. Never write one yourself. No answer means that you wait.
 - A step that is proven runs a real check. When it stops, fix the cause and run it again. Never change `setup.json`, the hooks or the program to get past it.
@@ -69,6 +70,7 @@ The folder counts as empty when it has no code. `.git`, agent folders, a README 
 Run `node <this skill's folder>/scripts/check-computer.mjs --for <kinds> --tools <names>`, with the kinds `web`, `typescript` and `python` that the project needs, and the tools that the user chose. It prints one list: what is already here, what is missing, why it is needed, and the exact command.
 
 - Show the list and ask once. The yes covers everything on the list, and nothing else.
+- During a setup the agent is locked, so the user runs the commands in an own terminal. Otherwise run them yourself.
 - Run the commands one at a time, then run the script again and show that everything is in place.
 - If Node.js itself is missing, install it first, with its own yes, because the script needs it.
 - Tell the user before an administrator prompt, a password or a license agreement appears. The user answers it. The agent never types passwords or accepts agreements.

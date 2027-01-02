@@ -2,11 +2,16 @@ import assert from 'node:assert/strict';
 import { Repository } from '../checks/git.mjs';
 import { readChoice } from '../skills/noslop-setup/scripts/flow/hook-choice.mjs';
 import { isPersonal, savePersonal } from '../skills/noslop-setup/scripts/personal-choices.mjs';
+import { openLockAsUser } from './open-lock.mjs';
 import { createProject } from './temporary-project.mjs';
 
 const RETELLING = 'A page where neighbours borrow tools from each other, for one street, on the web.';
 
-export const flow = (project, ...args) => project.runScript('flow.mjs', ...args);
+export function flow(project, ...args) {
+  const result = project.runScript('flow.mjs', ...args);
+  openLockAsUser(project.folder);
+  return result;
+}
 
 export function createNewProject(t) {
   const project = createProject(t);

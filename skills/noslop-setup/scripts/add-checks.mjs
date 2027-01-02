@@ -8,6 +8,7 @@ import { GIT, HOOK_NAMES, hooksIn } from '../templates/shared/checks/hooks/catal
 import { KINDS } from './programs.mjs';
 import { chooseTools, usesRuff } from './chosen-tools.mjs';
 import { AGENT_NAMES, dashboardNote } from './agent-hooks.mjs';
+import { demandLock, keepGuardsOutOfGit } from './early-lock/early-lock.mjs';
 import { readConsent, readConsentOr } from './consent.mjs';
 import { forTheProject, isPersonal, savePersonalSandbox } from './personal-choices.mjs';
 import { hasPrivateTools, needsOwnRuff, planFiles, settingsElsewhere, writeFiles } from './project-files.mjs';
@@ -139,6 +140,7 @@ function shortList(files) {
 
 try {
   const options = readOptions();
+  if (!options.list) demandLock(new Repository(options.project));
   const { added, extended, kept } = writeFiles(options.project, planFiles(forTheProject(options)), options.list);
   console.log(
     `${options.list ? 'Would add' : 'Added'} ${added.length} files${options.list ? `:\n${shortList(added)}` : ''}\n${options.list ? 'Would add lines to' : 'Added lines to'}: ${extended.join(', ') || 'nothing'}`,
@@ -164,6 +166,7 @@ try {
       next: filesInChecks(isThere, options.tools),
       older: olderChecks(),
     });
+    keepGuardsOutOfGit(new Repository(options.project));
     console.log(`\nNext, in this order:\n${nextSteps(options)}`);
   }
 } catch (error) {

@@ -1,9 +1,9 @@
 import { existsSync } from 'node:fs';
 import { Repository } from '../../templates/shared/checks/git.mjs';
-import { readOrForget, start } from './change.mjs';
+import { start } from './change.mjs';
 import { createDraft } from './draft.mjs';
 import { firstBroken } from './proofs.mjs';
-import { readSetup, saveSetup } from './record.mjs';
+import { readOrForget, readSetup, saveSetup } from './record.mjs';
 import { nextStep } from './steps.mjs';
 
 const PLACES = {

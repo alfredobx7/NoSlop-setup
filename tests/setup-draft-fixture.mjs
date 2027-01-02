@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Repository } from '../checks/git.mjs';
 import { CODEX, install } from './installed-skill.mjs';
+import { openLockAsUser } from './open-lock.mjs';
 import { createProject } from './temporary-project.mjs';
 
 export function draft(t, hosted = false, files = {}) {
@@ -23,6 +24,7 @@ export function draft(t, hosted = false, files = {}) {
       encoding: 'utf8',
       env: { ...process.env, HOME: home, USERPROFILE: home },
     });
+    openLockAsUser(project.folder);
     return { status, text: stdout + stderr };
   };
   const result = run(project.folder, 'flow.mjs', 'draft');

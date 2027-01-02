@@ -26,6 +26,14 @@ export function readSetup(repository) {
   return setup;
 }
 
+export function readOrForget(repository) {
+  try {
+    return readSetup(repository);
+  } catch {
+    return null;
+  }
+}
+
 export const isFromOlderVersion = ({ records: { consent } }) =>
   consent?.state === 'done' && !(Array.isArray(consent.hooks) && Array.isArray(consent.agents));
 

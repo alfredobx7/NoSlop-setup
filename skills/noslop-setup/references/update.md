@@ -4,6 +4,8 @@ The checks in a project are copies. Updating NoSlop itself does not change them.
 
 ## Update
 
+While the setup is going on, [the agent is locked](where.md#the-lock-from-the-first-answer). Where this guide says to install, write or run something, use the steps of `flow.mjs`, and give the user the other commands to run in an own terminal.
+
 With an agent in the setup, a guard stops the agent from running these commands. Show the user each command, and let them run it in a terminal.
 
 1. The user runs `npx github:alfredobx7/NoSlop-setup` in the project, so this skill is the newest version. It asks before it overwrites or removes anything. Never choose `--keep` or `--replace` for the user. If `look-at-project.mjs` names uncommitted files, they are committed first. The folder of this skill does not count.

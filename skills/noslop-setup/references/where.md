@@ -13,6 +13,27 @@ Run `node <skill>/scripts/flow.mjs where`. It prints four places. Show the user 
 
 The checks, the gatekeeper and the proofs are the same in every place. If nothing at all may be added to the project, the answer is `copy`.
 
+## The lock from the first answer
+
+As soon as the place is chosen, `flow.mjs` locks the agent in chat in the project folder, for Claude Code and Codex. The hooks are hidden from git. From then on the agent can talk, read, search the web and write documents, but no code. In the terminal it can only run the steps of this skill, written exactly like this, from the top folder of the project:
+
+```sh
+node "<skill>/scripts/flow.mjs" done confirm --answer "<words>"
+```
+
+- One command at a time, with nothing before or after it. Only `flow.mjs`, `look-at-project.mjs`, `check-computer.mjs`, `add-checks.mjs` and `update-checks.mjs` can run. Write words with spaces in double quotes, and leave out `"`, `\`, `$`, `%` and backticks inside them.
+- For a copy, write `cd "<the copy>" && ` before the command, or `cd "<the copy>"; ` in PowerShell.
+- First run the `try-lock` command that is printed. It must be refused. If it is not, the chat does not use the lock yet: ask the user to start a new chat in the same folder. In Codex the user trusts the hooks with `/hooks` first. No step goes on before that.
+- `flow.mjs do branch`, `do hooks`, `do commit --text "<message>"`, `do check` and `do reviewer --reviewer <name> --agents <claude or codex>` do what the guides otherwise ask the agent to do with git, `checks/hooks/turn-on.mjs`, `checks/check.mjs` and `sbx create`. They run only after the consent, and only when the tests run in the sandbox that the user chose. In a copy, `do commit` replaces the setup commit, so there is always one. With the hook `review`, `do commit` answers with a command for the user instead, because an agent cannot approve its own setup.
+- Everything else that installs, writes code or runs a free command is for the user: show the exact command, and let the user run it in an own terminal. That goes for programs, packages, `done tests-today --command`, `git init`, `--project` and the files that the checks need.
+- Never look for a way around the lock. If a step cannot be done, say so.
+
+The lock ends by itself when the setup is ready. The guard that the user chose for the agents then takes over, and with `copy` the project folder is as it was before. When the user chooses `--agents none`, the code of the project runs directly on the computer, so the setup stops after the consent until the user has opened the lock in an own terminal with `flow.mjs unlock`. The same command opens it when the user wants to stop a setup halfway. Never run it for the user.
+
+If the folder of this skill was moved or removed during a setup, put it back in the same place and go on. Otherwise the user deletes the entry with the text `The agent is locked while NoSlop is being set up` in `.claude/settings.local.json` and `.codex/hooks.json`, and the file `noslop/lock.json` in the git folder.
+
+A file with hooks that the project already shares in git is never changed. That agent is then not locked, and the program says so. Tell the user. The setup goes on with the other agent, or when the user has opened the lock with `flow.mjs unlock`.
+
 ## In the project
 
 Follow the steps in the project folder. With `personal`:
