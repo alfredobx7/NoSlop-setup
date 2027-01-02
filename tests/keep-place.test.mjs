@@ -9,7 +9,7 @@ import { createProject } from './temporary-project.mjs';
 
 const SCRIPT = fileURLToPath(new URL('../skills/noslop-setup/scripts/flow.mjs', import.meta.url));
 const WORDS = ['--answer', 'My own words'];
-const CONSENT = ['done', 'consent', '--hooks', 'all', '--agents', 'claude', '--sandbox', 'none', ...WORDS];
+const CONSENT = ['done', 'consent', '--hooks', 'review', '--agents', 'none', '--sandbox', 'none', ...WORDS];
 const setupIn = (folder) => JSON.parse(readFileSync(join(folder, '.git/noslop/setup.json'), 'utf8'));
 const copyIn = (output) => output.match(/^Private setup: (.+)$/m)?.[1];
 
@@ -78,4 +78,26 @@ test('the project follows the new copy after main has moved', (t) => {
   const second = copyIn(next.output);
   assert.notEqual(second, first);
   assert.equal(setupIn(folder).copy, second);
+});
+
+test('an agent without a sandbox is refused after a new start too, and the place is kept', (t) => {
+  const { folder, flow, answerIn } = scene(t);
+  assert.equal(flow('where', '--use', 'personal', ...WORDS).status, 0);
+  assert.equal(flow('start', '--again').status, 0);
+  answerIn(folder);
+  const { status, output } = flow(
+    'done',
+    'consent',
+    '--hooks',
+    'all',
+    '--agents',
+    'claude',
+    '--sandbox',
+    'none',
+    ...WORDS,
+  );
+  assert.notEqual(status, 0, output);
+  assert.equal(setupIn(folder).records.consent, undefined);
+  assert.equal(flow(...CONSENT).status, 0);
+  assert.equal(setupIn(folder).records.consent.choices, 'personal');
 });

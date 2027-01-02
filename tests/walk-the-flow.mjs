@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import { Repository } from '../checks/git.mjs';
+import { readChoice } from '../skills/noslop-setup/scripts/flow/hook-choice.mjs';
+import { isPersonal, savePersonal } from '../skills/noslop-setup/scripts/personal-choices.mjs';
 import { createProject } from './temporary-project.mjs';
 
 const RETELLING = 'A page where neighbours borrow tools from each other, for one street, on the web.';
@@ -19,13 +22,34 @@ export function createExistingProject(t) {
   return project;
 }
 
+export function putChecksOnMain(project) {
+  project.write('checks/settings.json', '{}');
+  project.commit('Add the checks');
+  project.git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  project.git('reset', '--quiet', '--hard', 'HEAD~1');
+}
+
+function saveAsEarlierSetup(project, { hooks, agents, agentMode }) {
+  const choice = readChoice({ hooks, agents });
+  const setup = JSON.parse(project.read('.git/noslop/setup.json'));
+  Object.assign(setup.records.consent, { ...choice, agentMode });
+  project.write('.git/noslop/setup.json', JSON.stringify(setup));
+  if (isPersonal(setup.records.consent)) savePersonal(new Repository(project.folder), { hooks: choice.hooks });
+}
+
+export function consentOfEarlierSetup(project, { hooks, agents, agentMode, sandbox = 'none', more = [] }) {
+  const nothing = ['--hooks', 'none', '--agents', 'none', '--sandbox', sandbox];
+  const { status, output } = flow(project, 'done', 'consent', '--answer', 'Yes, install it', ...nothing, ...more);
+  assert.equal(status, 0, output);
+  saveAsEarlierSetup(project, { hooks, agents, agentMode });
+}
+
 export function answerUntil(project, last, { hooks = 'all', agents = 'codex', sandbox = 'none' } = {}) {
   const answers = [
     ['retell', '--text', RETELLING],
     ['confirm', '--answer', 'Yes, that is right'],
     ['stack', '--answer', 'Yes, plain JavaScript'],
     ['choices', '--answer', 'Take all your recommendations'],
-    ['consent', '--answer', 'Yes, install it', '--hooks', hooks, '--agents', agents, '--sandbox', sandbox],
   ];
   for (const [step, ...rest] of answers) {
     const { status, output } = flow(project, 'done', step, ...rest);
@@ -34,6 +58,7 @@ export function answerUntil(project, last, { hooks = 'all', agents = 'codex', sa
       return;
     }
   }
+  consentOfEarlierSetup(project, { hooks, agents, sandbox });
 }
 
 export function addChecks(project, ...extra) {

@@ -118,9 +118,9 @@ Formatting all the old code at once changes almost every file. Do it in a pull r
 
 ## Sandbox
 
-Choose where the agent writes code separately. Follow [the protected launcher](protected-launcher.md) before choosing the test runner.
+An agent writes its code in [a sandbox of its own](protected-launcher.md), behind the gatekeeper. That needs Docker or Podman here. The user says no to both, or to none of them: without them, choose `--agents none`.
 
-This sandbox is where the checks run; the one where the agent writes the code is a separate choice, in [agent-sandbox.md](agent-sandbox.md).
+This sandbox is where the checks run; the one where the agent writes the code is described in [agent-sandbox.md](agent-sandbox.md).
 
 Ask where everything of the project should run: lint, formatting, types, the build, the own checks and the tests. A lint tool is a program from the packages of the project, so it can do harm too. Recommend Docker, and say why in plain words: they run in a closed Linux container that has no files from the computer, no internet and no secrets. Only the packages are installed with the internet, when the image is made, before the code is there. The files in `alsoCopy` go in too. Then take the answer as it is.
 

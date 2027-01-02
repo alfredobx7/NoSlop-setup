@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
-import { bothPlaces, FILE, setupIn, WORDS } from './both-places.mjs';
+import { bothPlaces, FILE, setupIn, WORDS, GIT_HOOKS } from './both-places.mjs';
 
 const CODE = { 'src/start.js': 'export const start = 1;\n' };
 
@@ -25,7 +25,7 @@ test('the user is told when only the project says no to every tool', (t) => {
 test('new answers reach a copy that was made from an older copy', (t) => {
   const { project, folder, flow, answer, consent } = bothPlaces(t);
   answer('confirm', 'stack', 'choices');
-  assert.equal(consent('all').status, 0);
+  assert.equal(consent(GIT_HOOKS).status, 0);
   project.commit('Main has moved');
   assert.equal(flow('draft', '--from', setupIn(folder).copy).status, 0);
   assert.equal(flow('start', '--again').status, 0);
@@ -50,7 +50,7 @@ test('answers that were given in the copy itself are never replaced in silence',
   const { project, folder, copy, flow, flowIn, answer, consent } = bothPlaces(t);
   assert.equal(flowIn(copy, 'done', 'retell', '--text', 'Told in the copy').status, 0);
   for (const step of ['confirm', 'stack', 'choices']) assert.equal(flowIn(copy, 'done', step, ...WORDS).status, 0);
-  const own = ['--hooks', 'all', '--agents', 'claude', '--sandbox', 'none', ...WORDS];
+  const own = ['--hooks', 'protect-main', '--agents', 'none', '--sandbox', 'none', ...WORDS];
   assert.equal(flowIn(copy, 'done', 'consent', ...own).status, 0);
   project.commit('Main has moved');
   assert.equal(flow('draft', '--from', copy).status, 0);
@@ -63,15 +63,15 @@ test('answers that were given in the copy itself are never replaced in silence',
 test('a hook that was turned off in an older copy stays off in the next one', (t) => {
   const { project, folder, copy, flow, flowIn, answer, consent } = bothPlaces(t);
   answer('confirm', 'stack', 'choices');
-  assert.equal(consent('all').status, 0);
-  assert.equal(flowIn(copy, 'hooks', '--off', 'dashboard', ...WORDS).status, 0);
+  assert.equal(consent(GIT_HOOKS).status, 0);
+  assert.equal(flowIn(copy, 'hooks', '--off', 'protect-main', ...WORDS).status, 0);
   project.commit('Main has moved');
   assert.equal(flow('draft', '--from', copy).status, 0);
   const next = setupIn(folder).copy;
   assert.equal(flow('start', '--again').status, 0);
   answer('confirm', 'stack', 'choices');
-  assert.match(consent('all').output, /copy keeps its own choices/);
-  assert.equal(setupIn(next).records.consent.hooks.includes('dashboard'), false);
+  assert.match(consent(GIT_HOOKS).output, /copy keeps its own choices/);
+  assert.equal(setupIn(next).records.consent.hooks.includes('protect-main'), false);
 });
 
 test('a finished project gives the same advice about a copy without its own record', (t) => {

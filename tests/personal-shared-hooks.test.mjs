@@ -5,7 +5,7 @@ import test from 'node:test';
 import { Repository } from '../checks/git.mjs';
 import { verifiedBinding } from '../skills/noslop-setup/scripts/flow/agent-mode.mjs';
 import { createProject } from './temporary-project.mjs';
-import { addChecks, answerUntil, createNewProject, flow } from './walk-the-flow.mjs';
+import { addChecks, answerUntil, consentOfEarlierSetup, createNewProject, flow } from './walk-the-flow.mjs';
 
 const CODEX = '.codex/hooks.json';
 const CLAUDE = '.claude/settings.local.json';
@@ -19,9 +19,8 @@ function projectWithSharedCodexHooks(t, agents) {
   project.commit('Share the hooks for Codex');
   assert.equal(flow(project, 'start', '--again').status, 0);
   answerUntil(project, 'choices');
-  const chosen = ['--hooks', 'review,protect-main', '--agents', agents, '--sandbox', 'none'];
-  const consent = flow(project, 'done', 'consent', ...chosen, '--choices', 'personal', '--answer', 'Yes');
-  assert.equal(consent.status, 0, consent.output);
+  const more = ['--choices', 'personal'];
+  consentOfEarlierSetup(project, { hooks: 'review,protect-main', agents, more });
   return project;
 }
 

@@ -1,7 +1,7 @@
 import { activate, place } from './placement.mjs';
 import { configureReviewer, verifyDraft } from './draft.mjs';
 import { proveAgentMode } from './protected.mjs';
-import { agentModeChoice } from './agent-mode.mjs';
+import { demandChecksOnMain, newAgentMode } from './agent-mode.mjs';
 import { carryToCopy } from './carry-answers.mjs';
 import { findPath } from './find-path.mjs';
 import { firstBroken, prove } from './proofs.mjs';
@@ -125,12 +125,13 @@ function finish(repository, setup, name, values) {
   if (name === 'consent') {
     const choice = readChoiceOrExplain(values);
     const sandbox = readSandbox(values.sandbox);
-    const mode = agentModeChoice(values['agent-mode'], choice.agents, sandbox);
+    const mode = newAgentMode(values['agent-mode'], choice.agents, sandbox);
     const kept = readPlace(
       { ...values, choices: choicesFor(repository, setup, values.choices) },
       'agentMode' in mode ? mode.agentMode : undefined,
       Boolean(setup.draft),
     );
+    if (mode.agentMode && !isPersonal(kept) && !setup.draft) demandChecksOnMain(repository);
     const shown = isPersonal(kept) ? [] : showToGit(repository);
     if (shown.length > 0)
       console.log(

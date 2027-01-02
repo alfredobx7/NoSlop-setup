@@ -5,9 +5,9 @@ import { describe } from '../skills/noslop-setup/scripts/flow/describe.mjs';
 const done = { state: 'done' };
 const initial = { retell: done, confirm: done };
 
-test('consent explains sign-in scope before choosing either protected mode', () => {
+test('consent explains sign-in scope and the only way for an agent before the choice', () => {
   const text = describe({ path: 'update', records: initial });
-  assert.match(text, /sandbox and gatekeeper/i);
+  assert.match(text, /only in a sandbox behind the gatekeeper/i);
   assert.match(text, /each new sandbox/i);
   assert.match(text, /other sandboxes/i);
   assert.match(text, /usage/i);

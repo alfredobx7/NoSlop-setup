@@ -18,6 +18,22 @@ export function agentModeChoice(mode, agents, sandbox) {
   return { agentMode: mode };
 }
 
+export function newAgentMode(mode, agents, sandbox) {
+  if (mode !== undefined && mode !== 'gatekeeper') {
+    throw new Error(
+      'An agent writes code only in a sandbox behind the gatekeeper. Leave out --agent-mode, or choose --agents none to set up the checks without an agent.',
+    );
+  }
+  return mode === undefined && agents.length === 0 ? {} : agentModeChoice('gatekeeper', agents, sandbox);
+}
+
+export function demandChecksOnMain(repository) {
+  if (repository.tryGit('show', 'origin/main:checks/settings.json') !== null) return;
+  throw new Error(
+    'Nothing was saved. The gatekeeper compares with main on GitHub, and it has no checks yet. Ask the user: run where --use personal --again or where --use copy --again, or set up the checks with --agents none first, merge them, and run the setup again for the agent.',
+  );
+}
+
 export const hostRoot = () => join(homedir(), '.noslop', 'private-tasks');
 
 export function binding(repository, consent, commit = null) {

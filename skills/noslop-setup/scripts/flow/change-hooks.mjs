@@ -68,11 +68,14 @@ export function changeHooks(repository, values) {
     throw new Error('There are no hooks to change yet. The user chooses them in the step "consent".');
   }
   const hooks = changedNames(text === null || isPersonal(consent) ? consent.hooks : readSettings(text).hooks, values);
-  const agents = values.agents
-    ? readNames(values.agents, 'agents', AGENT_NAMES)
-    : (consent?.agents ?? agentsWithOurHooks(read));
+  const known = consent?.agents ?? agentsWithOurHooks(read);
+  const agents = values.agents ? readNames(values.agents, 'agents', AGENT_NAMES) : known;
   const choice = readChoice({ hooks: hooks.join(',') || 'none', agents: agents.join(',') || 'none' });
   agentModeChoice(consent?.agentMode, choice.agents, consent?.sandbox);
+  if (agents.some((name) => !known.includes(name)))
+    throw new Error(
+      'Run the setup again to add an agent, because an agent writes code only in a sandbox behind the gatekeeper.',
+    );
   requireChangeable(repository, setup);
   if (consent?.agentMode && consent.agentMode !== 'local' && agents.join(',') !== consent.agents.join(','))
     throw new Error('Run setup again to verify different agents.');

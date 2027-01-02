@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { createProject } from './temporary-project.mjs';
 
 const SCRIPT = fileURLToPath(new URL('../skills/noslop-setup/scripts/flow.mjs', import.meta.url));
+export const GIT_HOOKS = 'protect-main,review';
 export const WORDS = ['--answer', 'My own words'];
 export const FILE = '.git/noslop/setup.json';
 export const setupIn = (folder) => JSON.parse(readFileSync(join(folder, FILE), 'utf8'));
@@ -28,6 +29,6 @@ export function bothPlaces(t, files = {}) {
     for (const step of steps) assert.equal(flow('done', step, ...WORDS).status, 0);
   };
   const consent = (hooks) =>
-    flow('done', 'consent', '--hooks', hooks, '--agents', 'claude', '--sandbox', 'none', ...WORDS);
+    flow('done', 'consent', '--hooks', hooks, '--agents', 'none', '--sandbox', 'none', ...WORDS);
   return { project, folder: project.folder, copy, flow, flowIn, answer, consent };
 }

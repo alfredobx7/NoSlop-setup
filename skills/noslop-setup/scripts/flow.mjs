@@ -35,7 +35,7 @@ Keeps the setup in order. A step that can be proven is proven here, and cannot b
                                      An error that this tool or check should stop. Can be repeated.
   decline <step> --answer "<words>"  The user said no to an optional step.
   done consent --hooks <names, all or none> --agents <claude, codex, all or none>
-               --sandbox <docker, podman or none> [--agent-mode <local, sandbox or gatekeeper>] --answer "<words>"
+               --sandbox <docker, podman or none> --answer "<words>"
                [--choices <project or personal> [--reviewer <sandbox> [--reserve <sandbox>]]]
                                      One yes to the whole list, without what the user said no to.
                                      With personal, the choices stay on this computer and git never sends them.
