@@ -38,7 +38,7 @@ export function bringAlong(repository, revision, copy, alsoCopy) {
 
 const LINES_AS_COMMITTED = ['-c', 'core.autocrlf=false', '-c', 'core.eol=lf'];
 
-export const withCopyOf = (repository, revision, alsoCopy, work) =>
+export const withFilesOf = (repository, revision, work) =>
   withFolder((folder) => {
     const copy = join(folder, 'project');
     mkdirSync(copy);
@@ -51,6 +51,11 @@ export const withCopyOf = (repository, revision, alsoCopy, work) =>
     const writeFiles = () => repository.gitWith(index, ...inCopy, 'checkout-index', '--all', '--force', '--index');
     repository.gitWith(index, 'read-tree', '--no-sparse-checkout', revision);
     writeFiles();
+    return work(copy, writeFiles);
+  });
+
+export const withCopyOf = (repository, revision, alsoCopy, work) =>
+  withFilesOf(repository, revision, (copy, writeFiles) => {
     bringAlong(repository, revision, copy, alsoCopy);
     if (repository.tree && alsoCopy.length > 0) {
       writeFiles();

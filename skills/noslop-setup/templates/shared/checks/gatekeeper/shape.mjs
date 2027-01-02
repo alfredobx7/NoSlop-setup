@@ -28,9 +28,7 @@ function stopWhenFound(paths, problem, advice) {
   }
 }
 
-export function checkShape(facts) {
-  demandOneCommitOnMain(facts);
-  demandAuthor(facts);
+export function checkPaths(facts) {
   const tree = readTree(facts.repository, facts.commit);
   const changes = changesBetween(readTree(facts.repository, facts.mainCommit), tree);
   const present = changes.filter((path) => tree.has(path));
@@ -53,4 +51,10 @@ export function checkShape(facts) {
     'Give each file a name of its own.',
   );
   return { tree, changes };
+}
+
+export function checkShape(facts) {
+  demandOneCommitOnMain(facts);
+  demandAuthor(facts);
+  return checkPaths(facts);
 }

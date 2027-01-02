@@ -83,7 +83,10 @@ function startContainer(program, image, mainFolder) {
     child.on('close', () =>
       reject(new SettingsError(`The sandbox could not start. ${Buffer.concat(problems).toString('utf8').trim()}`)),
     );
-    child.stdout.once('data', () => resolve({ name, child }));
+    child.stdout.once('data', () => {
+      child.stderr.removeAllListeners('data').resume();
+      resolve({ name, child });
+    });
   });
 }
 
@@ -102,7 +105,10 @@ function withStartError(result) {
     : result;
 }
 
-export function inContainer({ sandbox, mostSeconds }, { folder, files, packagesFrom, mainFolder, alsoCopy }) {
+export function inContainer(
+  { sandbox, mostSeconds, mostBytes },
+  { folder, files, packagesFrom, mainFolder, alsoCopy },
+) {
   const { program } = sandbox;
   const change = packagesFrom ? withPackageManagerOf(packagesFrom) : undefined;
   let starting = null;
@@ -139,7 +145,7 @@ export function inContainer({ sandbox, mostSeconds }, { folder, files, packagesF
   };
 
   const exec = async (args) => {
-    const result = await execIn(await ready(), args, { mostSeconds });
+    const result = await execIn(await ready(), args, { mostSeconds, mostBytes });
     return { ...withStartError(result), command: args.join(' ') };
   };
 

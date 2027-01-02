@@ -10,7 +10,11 @@ import { comparedBranch } from '../flow/continue-task.mjs';
 import { callScript } from './call-script.mjs';
 import { runChain } from './chain.mjs';
 import { startPrograms } from './programs.mjs';
+import { goOnWithQueue } from './go-on.mjs';
+import { putFirstInQueue } from './queue.mjs';
 import { readBuild, saveBuild } from './records.mjs';
+import { startInBackground } from './run-in-background.mjs';
+import { startNext } from './start.mjs';
 import { stepsFor } from './steps.mjs';
 import { claimTurn, whoseTurn } from './turn.mjs';
 
@@ -58,15 +62,21 @@ function realSteps() {
   });
 }
 
+const startWaiting = () => startNext(repository, (next) => startInBackground(repository, next));
+
 async function tellWhoHasTheTurn(name) {
   const build = readBuild(repository, name);
-  const save = (problem) => saveBuild(repository, { ...build, starts: build.starts - 1, problem });
+  const putBack = (problem) => {
+    saveBuild(repository, { ...build, starts: build.starts - 1, problem });
+    putFirstInQueue(repository, build);
+  };
   try {
     const other = await whoseTurn(repository);
-    if (other !== name)
-      save(`The task ${other ?? 'before this one'} had the turn. Start this one again when it is done.`);
+    if (other === name) return;
+    putBack(`The task ${other ?? 'before this one'} had the turn. This one waits, and starts by itself.`);
+    await startWaiting();
   } catch (error) {
-    save(error.message);
+    putBack(error.message);
   }
 }
 
@@ -81,7 +91,7 @@ async function turnOffSandbox({ box }) {
 async function turnOff(stopPrograms) {
   const build = readBuild(repository, name);
   const notes = [await turnOffSandbox(build), await stopPrograms()].filter(Boolean);
-  saveBuild(repository, { ...build, note: notes.join('\n') || undefined });
+  saveBuild(repository, { ...build, ended: Date.now(), note: notes.join('\n') || undefined });
 }
 
 const name = process.argv[2];
@@ -99,6 +109,7 @@ if (release) {
     await turnOff(stopPrograms);
     await release();
   }
+  await goOnWithQueue(repository, name, startWaiting);
 } else {
   await tellWhoHasTheTurn(name);
 }

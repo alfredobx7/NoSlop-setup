@@ -18,7 +18,8 @@ const TOOL_SETTINGS = AREAS.flatMap(({ tools }) => tools.map((tool) => tool.file
   .filter(Boolean)
   .map(({ source }) => new RegExp(source.replace(/^\^/, '(^|/)'), 'i'));
 
-const isGuarded = (path) => [...GUARDED_PATHS, ...TOOL_SETTINGS].some((pattern) => pattern.test(nameOnWindows(path)));
+export const isGuarded = (path) =>
+  [...GUARDED_PATHS, ...TOOL_SETTINGS].some((pattern) => pattern.test(nameOnWindows(path)));
 
 function demandApproval(facts, paths) {
   if (areApproved(facts, paths)) return;

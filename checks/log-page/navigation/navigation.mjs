@@ -28,8 +28,13 @@ const branchLink = (branch, current, folder) =>
 
 export const ENVIRONMENT = '/environment';
 
-export const environmentLink = (isHere = false) =>
-  html`<a class="environment" href="${ENVIRONMENT}"${isHere ? new Html(' aria-current="page"') : ''}>Development environment</a>`;
+export const TASKS = '/tasks';
+
+const servedLink = (address, title, here) =>
+  html`<a class="environment" href="${address}"${address === here ? new Html(' aria-current="page"') : ''}>${title}</a>`;
+
+export const servedLinks = (here) =>
+  html`${servedLink(ENVIRONMENT, 'Development environment', here)} ${servedLink(TASKS, 'Tasks', here)}`;
 
 export function navigation(project, branches, current, folder, link = new Html('')) {
   const checked = branches.filter(({ latest }) => latest);
