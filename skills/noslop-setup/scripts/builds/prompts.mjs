@@ -24,7 +24,7 @@ export const codePrompt = ({ name, task, advice, base }) => `${AGREEMENT}
 Continue on the branch ${name}. Its tests are committed and locked. Never change, move or remove a test.
 Write the smallest code that solves the task below and makes the tests pass. Run the linter on the files that you changed, the locked tests, and the older tests of the code that you changed. ${ONLY_RELATED_TESTS}
 Then make the tests and the code exactly one commit on top of ${base}: git reset --soft ${base}, and git commit --cleanup=verbatim -F <a file outside the project>.
-The message has a short title, an empty line, "## What's new" and "## Why", each with an empty line and a few plain sentences below it.
+The message has a short title, an empty line, "## What's new" and "## Why", each with an empty line and a few plain sentences below it. It becomes the text of the pull request: at most 200 words, and in English unless the project says otherwise.
 
 The task:
 ${task}${withAdvice(advice)}`;

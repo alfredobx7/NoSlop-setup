@@ -8,6 +8,7 @@ import { confirmApproval, keepLocal } from './handoff.mjs';
 import { compareLockedTests } from './locked-tests.mjs';
 import { publish } from './publish.mjs';
 import { checkLocalBranch, checkPublishBranch } from './publish-branch.mjs';
+import { demandReadyText } from './request-text.mjs';
 import { askReviewer } from './review.mjs';
 import { runSteps } from './run-steps.mjs';
 import { checkShape } from './shape.mjs';
@@ -24,6 +25,7 @@ const STEPS = [
   { name: 'shape', run: checkShape },
   { name: 'locked tests', run: compareLockedTests },
   { name: 'guarded files', run: stopGuardedFiles },
+  { name: 'text', run: demandReadyText, localOnly: true },
   { name: 'local branch', run: checkLocalBranch, localOnly: true },
   { name: 'branch', run: checkPublishBranch, isOnlyToPublish: true },
   { name: 'checks', run: runChecks },

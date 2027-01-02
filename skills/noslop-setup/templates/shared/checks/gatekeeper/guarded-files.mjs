@@ -1,3 +1,4 @@
+import { inTheWay, rulesIn } from '../agents/rules-of-copy.mjs';
 import { AREAS } from '../environment/tools/known-tools.mjs';
 import { changesBetween, isInside, readTree } from './git-data.mjs';
 import { nameOnWindows } from './path-names.mjs';
@@ -50,8 +51,18 @@ function demandApproval(facts, paths) {
   );
 }
 
+export function demandNoRulesOfCopy(repository, setupCommit, changes) {
+  const found = inTheWay(changes, rulesIn(repository, setupCommit));
+  if (found.length > 0) {
+    throw new Stop(
+      `The commit is stopped: it changes files that belong to the local environment (${nameFirst(found)}), and they never leave this computer. Leave them out, and write the code so that it works without the change. Only the user changes the environment.`,
+    );
+  }
+}
+
 export function stopGuardedFiles(facts) {
   const { repository, mainCommit, changes, lock } = facts;
+  if (facts.isCopy) demandNoRulesOfCopy(repository, mainCommit, changes);
   const mainTree = readTree(repository, mainCommit);
   const isProgram = programsOfTheTests(facts, mainTree);
   const isLocked = (path) => lock.tests.some((wanted) => isInside(path, wanted.path));

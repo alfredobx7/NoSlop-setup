@@ -8,6 +8,7 @@ import { readLock } from '../../templates/shared/checks/gatekeeper/lock-file.mjs
 import { Repository } from '../../templates/shared/checks/git.mjs';
 import { comparedBranch } from '../flow/continue-task.mjs';
 import { finishMove, followMain } from '../follow-main/follow-main.mjs';
+import { handOver } from '../hand-over/hand-over.mjs';
 import { callScript } from './call-script.mjs';
 import { runChain } from './chain.mjs';
 import { startPrograms } from './programs.mjs';
@@ -65,6 +66,7 @@ function realSteps() {
     comparedBranch: () => comparedBranch(repository, mainNow()),
     isLocked,
     changedFiles,
+    handOver: (task) => handOver(repository, task),
   });
 }
 

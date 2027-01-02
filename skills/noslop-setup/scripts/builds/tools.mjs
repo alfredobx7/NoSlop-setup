@@ -1,4 +1,6 @@
 import { cleanLine, warn } from '../../templates/shared/checks/gatekeeper/stop.mjs';
+import { isAiBranch } from '../../templates/shared/checks/hooks/ai-names.mjs';
+import { isChosen } from '../../templates/shared/checks/hooks/chosen.mjs';
 import { isProtected } from '../../templates/shared/checks/hooks/protected-branches.mjs';
 import { describe, isFinished } from './describe.mjs';
 import { addToQueue, removeFromQueue, waitingTasks } from './queue.mjs';
@@ -154,6 +156,11 @@ function checkedTask(given, { repository, agents }) {
   if (problem) throw new Error(problem);
   if (isProtected(repository, complete.name)) {
     throw new Error(`${complete.name} is a protected branch. Use another name.`);
+  }
+  if (isAiBranch(complete.name) && isChosen(repository, 'ai-names')) {
+    throw new Error(
+      `The name ${complete.name} names an AI tool, and it becomes the name of the branch. Use another name.`,
+    );
   }
   if (waiting && waiting.task !== complete.task) throw new Error('This name belongs to another task. Use a new name.');
   const approval = waiting?.approval ?? complete.approval;

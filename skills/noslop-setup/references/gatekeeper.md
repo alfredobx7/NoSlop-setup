@@ -12,7 +12,7 @@ Offer it together with the sandbox for agents. We recommend both. Never turn it 
 
 ## Private installations
 
-For [private setup](private-setup.md) use the printed folder and the [verified launcher](protected-launcher.md). Skip the in-place setup below. The private workflow requires no origin, push or pull request. Use the locking and review steps with `--local` only.
+For [private setup](private-setup.md) use the printed folder and the [verified launcher](protected-launcher.md). Skip the in-place setup below. The private folder has no origin, and the gatekeeper only judges there. Use the locking and review steps with `--local` only. The tool `build` then [hands over the code](where.md#from-a-copy-to-a-pull-request).
 
 ## Choices that stay on this computer
 

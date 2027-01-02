@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { activeBase } from '../skills/noslop-setup/templates/shared/checks/agents/activation.mjs';
 import { finishMove, followMain } from '../skills/noslop-setup/scripts/follow-main/follow-main.mjs';
-import { activeCopy, newOnMain } from './active-copy-fixture.mjs';
+import { activeCopy, newOnMain, withoutCheck } from './active-copy-fixture.mjs';
 
 const changed = (repo, from, to) => repo.git('diff', '--name-status', '--no-renames', from, to);
 
@@ -134,20 +134,9 @@ test('the original project gets no new branches or refs', (t) => {
   assert.equal(project.git('for-each-ref'), refs);
 });
 
-function withOlderChecks({ repo, folder, read, save }) {
-  repo.git('rm', '--quiet', 'checks/agents/rules-of-copy.mjs');
-  repo.git('commit', '--quiet', '--amend', '--no-edit');
-  const commit = repo.commitOf('HEAD');
-  const setup = read();
-  setup.records.placement.commit = commit;
-  save(setup);
-  writeFileSync(`${folder}.active.json`, JSON.stringify({ commit, approved: setup }));
-  return commit;
-}
-
 test('a copy with older checks stays where it is and keeps working', (t) => {
   const box = activeCopy(t);
-  const commit = withOlderChecks(box);
+  const commit = withoutCheck(box, 'checks/agents/rules-of-copy.mjs');
   newOnMain(box, 'game.txt');
   assert.equal(followMain(box.repo), null);
   assert.equal(activeBase(box.repo), commit);

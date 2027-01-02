@@ -49,7 +49,7 @@ function problemWithTests({ files, isTest }) {
     : null;
 }
 
-export function stepsFor({ call, isPrivate, updateMain, comparedBranch, isLocked, changedFiles }) {
+export function stepsFor({ call, isPrivate, updateMain, comparedBranch, isLocked, changedFiles, handOver }) {
   return {
     async tests(build, save) {
       if (!build.box) updateMain({ isNewTask: true });
@@ -76,10 +76,11 @@ export function stepsFor({ call, isPrivate, updateMain, comparedBranch, isLocked
     async judge({ name, task }, save) {
       const end = isPrivate ? '--local' : '--publish';
       const { exitCode, output } = await withTaskFile(task, (file) => call('judge', [name, end, '--asked', file]));
-      if (exitCode === 0) return { state: 'done', result: output };
+      if (exitCode === 0) return { state: isPrivate ? 'handOver' : 'done', result: output };
       if (exitCode === WAITS_FOR_USER) save({ waitsForUser: true });
       if ([NO_VERDICT, WAITS_FOR_USER].includes(exitCode) || exitCode === null) throw new Error(output);
       return { again: 'code', advice: output };
     },
+    handOver: ({ name }) => handOver(name),
   };
 }

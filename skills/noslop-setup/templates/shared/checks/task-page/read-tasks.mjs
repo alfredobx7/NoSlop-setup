@@ -7,6 +7,7 @@ const STEPS = {
   lock: 'The tests are being locked.',
   code: 'An agent writes the code.',
   judge: 'The checks and the independent review are running.',
+  handOver: 'The approved code is on its way to a pull request.',
 };
 
 const recordsIn = (folder) =>

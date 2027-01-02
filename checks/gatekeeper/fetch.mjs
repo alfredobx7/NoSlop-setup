@@ -76,7 +76,7 @@ export function fetchBase(facts) {
     const base = readBaseSettings(repository, pinned);
     if (facts.isToBePublished || !base.reviewer || base.baseBranch !== 'main')
       throw new NotJudged('Private setup requires a reviewer and only allows local handoff.');
-    return { ...base, mainCommit: pinned };
+    return { ...base, mainCommit: pinned, isCopy: true };
   }
   const { baseBranch } = readBaseSettings(repository, fetchFromOrigin(facts, 'HEAD'));
   const mainCommit = fetchFromOrigin(facts, `refs/heads/${baseBranch}`);
