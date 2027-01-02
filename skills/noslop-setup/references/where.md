@@ -82,13 +82,13 @@ Only the user changes the rules, and nobody edits them by hand. When the user as
 - Another reviewer, sandbox or agent has to be proven with the agents. Use `flow.mjs draft --from <the old copy>` for that, and for a newer version of this skill.
 - A proposal can change the settings of lint tools, and in `checks/` only `settings.json`, `own-hooks.json` and your own lint rules in `rules/`. The programs that judge and the other rules come with the skill.
 - A proposal cannot change the files that lock the agent, such as `.claude/settings.json` and `.mcp.json`. Only a hook that is turned on or off changes them.
-- Lists of packages, such as `package.json`, belong to the project and cannot be changed here.
+- Lists of packages, such as `package.json`, belong to the project and cannot be changed here. They get [a pull request of their own](protected-launcher.md#packages).
 
 ### From a copy to a pull request
 
 The gatekeeper judges in the copy. After the approval, the tool `build` makes one new commit of the newest main that the task was built on and the files that the task changed. It has the same author and text, and nothing of the environment. The branch is pushed from the project, and the pull request is opened with `gh`. Without `gh` the user gets a link.
 
-- A task cannot change a file of the environment. It is sent back before the user is asked. In a project with JavaScript tools the setup itself changes `package.json`, so a task cannot add a package there. Say this before the user chooses a copy.
+- A task cannot change a file of the environment. It is sent back before the user is asked. `tsconfig.json` and the settings of the lint tools are such files when the setup made them. The package list and `.gitignore` belong to the project: the setup keeps its own tools in `checks/tools.json` and never changes them. In a copy from an earlier version of this skill the setup did change them, and there a task cannot add a package. Make a new copy with `flow.mjs draft --from <the old copy>` for that.
 - The approved code becomes a branch in the project, and nothing is pushed, when the project has no address on GitHub, when main is not there yet, when main on this computer has commits that are not there, when git pushes to another address than it fetches from, or when the project has a `pre-push` hook. The answer says which one it is.
 - A branch that has other work is never overwritten, here or on GitHub.
 - GitHub does not have the checks, so it cannot run them. The gatekeeper on this computer is the only one that judges. Merge open pull requests one at a time.

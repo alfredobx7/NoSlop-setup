@@ -5,6 +5,7 @@ import { withCopyOf } from './code-copy.mjs';
 import { thingsToLookAt } from './look-at.mjs';
 import { isTextForGatekeeper } from './only-text/only-text.mjs';
 import { runOwnCheck } from './own-checks.mjs';
+import { hasNothingToRun } from './nothing-to-run.mjs';
 import { startProof } from './proof.mjs';
 import { outputOf, problemAs, skipped } from './results.mjs';
 import { filesIn, testsIn } from './run-details.mjs';
@@ -58,6 +59,7 @@ async function checkCommand(name, command, commands, { mostMinutes }) {
 }
 
 const PROOF = 'New tests prove the change';
+const NEEDS_CODE = ['Build', 'Tests'];
 
 const planned = (name, command, state) => ({
   ...skipped(name, command, state === 'running' ? 'started' : 'has not started'),
@@ -93,10 +95,15 @@ async function runInOrder(context, changes, noNewTest, onProgress) {
   onProgress([...settings.tools.map((name) => planned(toolTitle(name), toolTitle(name), 'running')), ...waiting]);
   const checks = await checkCode(context);
   const isText = isTextForGatekeeper(context.repository, context.base, 'HEAD');
+  const isEmpty = hasNothingToRun(settings, context.files);
   const ownNames = settings.ownChecks.map(({ name }) => name);
   for (const [index, [name, command, start]] of slow.entries()) {
     if (isText && !ownNames.includes(name)) {
       checks.push(skipped(name, command, 'did not run, because only ordinary text is changed'));
+      continue;
+    }
+    if (isEmpty && NEEDS_CODE.includes(name)) {
+      checks.push(skipped(name, command, 'did not run, because the project has no code yet'));
       continue;
     }
     onProgress([...checks, planned(name, command, 'running'), ...waiting.slice(index + 1)]);

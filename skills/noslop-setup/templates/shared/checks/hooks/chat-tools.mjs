@@ -8,6 +8,7 @@ export function mayUseOnHost(input, fs, path, filesOfPatch) {
     ...[
       'mcp__noslop__build',
       'mcp__noslop__hand_in',
+      'mcp__noslop__packages',
       'mcp__noslop__queue',
       'mcp__noslop__cancel',
       'mcp__noslop__status',

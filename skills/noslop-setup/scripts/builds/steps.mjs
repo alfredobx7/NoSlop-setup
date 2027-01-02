@@ -51,9 +51,9 @@ function problemWithTests({ files, isTest }) {
 
 export function stepsFor({ call, isPrivate, updateMain, comparedBranch, isLocked, changedFiles, handOver, collect }) {
   return {
-    collect(build) {
+    collect(build, save) {
       updateMain({ isNewTask: true });
-      return collect(build);
+      return collect(build, save);
     },
     async tests(build, save) {
       if (!build.box) updateMain({ isNewTask: true });

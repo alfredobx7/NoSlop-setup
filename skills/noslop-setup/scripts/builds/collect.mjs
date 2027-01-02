@@ -109,18 +109,13 @@ function commitWith(repository, { task, mainCommit, changes, message }) {
   });
 }
 
-export async function collect(repository, { name, files, message, refusedCommit }) {
-  const source = new Repository(projectFolder(repository));
-  demandFiles(source, files);
+export function baseFor(repository, name) {
   const facts = { repository, task: name };
-  const base = { ...facts, ...fetchBase(facts) };
-  const { mainCommit, settings } = base;
-  const [main, old] = [readTree(repository, mainCommit), readTree(source, 'HEAD')];
-  stopWhenFound(
-    files.filter((file) => main.get(file)?.id !== old.get(file)?.id),
-    'is another version in the newest code than the one the change was made from. Let the user get the newest code in the project folder first.',
-  );
-  const changes = files.map((file) => ({ file, after: newContent(repository, source, file, fileIn(old, file)) }));
+  return { ...facts, ...fetchBase(facts) };
+}
+
+export async function handInChanges(base, { name, changes, message, refusedCommit }) {
+  const { repository, mainCommit, settings } = base;
   const commit = await commitWith(repository, { task: name, mainCommit, changes, message });
   if (commit === refusedCommit) {
     throw new Error('Nothing was judged: this exact change was refused already. Correct it first.');
@@ -128,8 +123,21 @@ export async function collect(repository, { name, files, message, refusedCommit 
   const tree = readTree(repository, commit);
   const isTest = new RegExp(settings.testFiles);
   const tests = changes.filter(({ file, after }) => after && isTest.test(file)).map(({ file }) => file);
-  demandGuardedFilesOfMain(base, main, tree, tests);
+  demandGuardedFilesOfMain(base, readTree(repository, mainCommit), tree, tests);
   repository.git('update-ref', `refs/noslop/hand-in/${name}`, commit);
   saveHandIn(repository, name, { commit, tests: tests.map((file) => lockPath(repository, tree, file)) });
   return commit;
+}
+
+export async function collect(repository, { files, ...change }) {
+  const source = new Repository(projectFolder(repository));
+  demandFiles(source, files);
+  const base = baseFor(repository, change.name);
+  const [main, old] = [readTree(repository, base.mainCommit), readTree(source, 'HEAD')];
+  stopWhenFound(
+    files.filter((file) => main.get(file)?.id !== old.get(file)?.id),
+    'is another version in the newest code than the one the change was made from. Let the user get the newest code in the project folder first.',
+  );
+  const changes = files.map((file) => ({ file, after: newContent(repository, source, file, fileIn(old, file)) }));
+  return handInChanges(base, { ...change, changes });
 }

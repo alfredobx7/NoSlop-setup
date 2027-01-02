@@ -16,11 +16,18 @@ const wholeReport = (text) => lastLines(text, LINES_OF_TWO_REPORTS).map((line) =
 
 const STOPPED_HAND_IN = 'Stopped. Correct the files in the project folder, and call hand_in again with the same name.';
 
-const placeOf = ({ state, isHandIn }) => (isHandIn && state === 'stopped' ? STOPPED_HAND_IN : (PLACES[state] ?? state));
+const STOPPED_PACKAGES =
+  'Stopped. When the problem below is solved, call packages again with the same name and the same values, or with corrected ones.';
 
-export const describe = ({ name, state, isHandIn, problem, result, note }) =>
-  [`${name}: ${placeOf({ state, isHandIn })}`, ...[problem, result, note].filter(Boolean).flatMap(wholeReport)].join(
-    '\n',
-  );
+function placeOf({ state, isHandIn, packages }) {
+  if (!isHandIn || state !== 'stopped') return PLACES[state] ?? state;
+  return packages ? STOPPED_PACKAGES : STOPPED_HAND_IN;
+}
+
+export const describe = ({ name, state, isHandIn, packages, problem, result, note }) =>
+  [
+    `${name}: ${placeOf({ state, isHandIn, packages })}`,
+    ...[problem, result, note].filter(Boolean).flatMap(wholeReport),
+  ].join('\n');
 
 export const isFinished = ({ state }) => ['done', 'stopped'].includes(state);

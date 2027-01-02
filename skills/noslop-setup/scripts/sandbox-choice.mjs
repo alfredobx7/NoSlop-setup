@@ -12,6 +12,8 @@ const COREPACK = '(command -v corepack || npm install --global corepack) && core
 
 const PNPM = { image: NODE, setup: COREPACK, install: 'pnpm install --frozen-lockfile' };
 
+const UNTIL_THE_FIRST_LIST = { ...PNPM, install: `if [ -f package.json ]; then ${PNPM.install}; fi` };
+
 const USUAL = [
   { file: 'pnpm-lock.yaml', ...PNPM },
   { file: 'yarn.lock', image: NODE, setup: COREPACK, install: 'yarn install --immutable' },
@@ -48,11 +50,12 @@ export function readSandbox(given) {
   return choice;
 }
 
-export function sandboxSettings(project, choice, options = {}, old = null) {
+export function sandboxSettings(project, choice, options = {}, old = null, startsEmpty = false) {
   if (choice === NO_SANDBOX) {
     return null;
   }
-  const { file: _file, ...usual } = USUAL.find(({ file }) => existsSync(join(project, file)));
+  const { file, ...known } = USUAL.find(({ file }) => existsSync(join(project, file)));
+  const usual = file === '.' && startsEmpty ? UNTIL_THE_FIRST_LIST : known;
   const given = Object.entries(options).filter(([name, value]) => OPTIONS.includes(name) && value !== undefined);
   return { ...(old ?? usual), ...Object.fromEntries(given), program: choice };
 }
